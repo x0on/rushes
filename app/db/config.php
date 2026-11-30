@@ -105,6 +105,18 @@ function web_dir(): string     { return s_path('archive.web',   '/share/Web'); }
 // Rushes inside the Rushes app, on the Mac whose drive is the archive (HOW-IT-WORKS.md → Rushes on this Mac)
 function on_mac(): bool        { return (settings()['archive']['runs_on'] ?? '') === 'mac'; }
 function archive_dir(): string { return s_path('archive.local', '/share/VIDEO'); }
+// How another computer usually reaches the archive, so nobody has to type a path (the pull page; Copy path in Search):
+// a Mac mounts the share under /Volumes, and Windows opens it by the server's address. The archive can be a folder
+// inside a share (/Volumes/Share/Folder): then the Mac's path is that whole path, and Windows reaches the folder
+// through the share. 'old' is what was guessed by earlier versions (the archive's last folder only, which is wrong for a
+// folder inside a share): a browser that saved that guess is given the right one.
+function archive_paths(string $arch, string $host): array {
+    $arch = rtrim($arch, '/'); $last = basename($arch);
+    $in   = strpos($arch, '/Volumes/') === 0 ? substr($arch, 9) : '';
+    return ['mac' => $in !== '' ? $arch : '/Volumes/' . $last,
+            'pc'  => '\\\\' . $host . '\\' . ($in !== '' ? str_replace('/', '\\', $in) : $last),
+            'old' => ['/Volumes/' . $last, '\\\\' . $host . '\\' . $last]];
+}
 // Drives that come and go (Setup 01: Leave media on its own drives): what the
 // runner last saw of each (drives.json: name, ID, where it is, plugged in or
 // not), so an unplugged drive's files stay in search and say where they are.
