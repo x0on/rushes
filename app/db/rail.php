@@ -22,22 +22,15 @@ $railItem = function (string $id, string $label, string $ico, string $href, bool
     <h2>Drives</h2>
     <div id="railDrives"></div>
 
-    <!-- The pages that move files: each shows everything first, asks before it moves, records every move, and can put it back -->
-    <h2>Transfer</h2>
+    <!-- What works between drives, or on no drive at all. What works on one drive (Tidy up, File in, Rescue,
+         Duplicates, Cache) is on that drive: its page, its bar, its right-click menu. -->
+    <div class="rail-sep"></div>
     <?= $railItem('transfers',  'Copying',    'transfers', '/db/admin.php#transfers',  true, ' <span class="count" id="nTransfers"></span>') ?>
-    <?= $railItem('structure',  'Reorganize', 'reorganize', '/structure.php#filein',   false) ?>
-    <?= $railItem('tidyup',     'Tidy up',    'projects',  '/structure.php#tidy',     false) ?>
-    <?= $railItem('duplicates', 'Duplicates', 'library',   '/db/admin.php#duplicates', true) ?>
-    <?= $railItem('rescue',     'Rescue',     'rescue',  '/rescue.php',              false) ?>
-    <?= $railItem('cache',      'Cache',      'cache',     '/db/admin.php#cache',      true, ' <span class="count" id="nCache"></span>') ?>
-
-    <h2>Footage</h2>
-    <?= $railItem('describe',   'Describe',   'ai',        '/db/admin.php#describe',   true) ?>
+    <?= $railItem('describe',   'Describe',   'describe',  '/db/admin.php#describe',   true) ?>
     <?= $railItem('projects',   "Editors' projects", 'project', '/db/admin.php#projects', true) ?>
-
-    <h2>System</h2>
-    <?= $railItem('activity',   'Activity',   'activity',  '/db/admin.php#activity',   true) ?>
     <?= $railItem('setup',      'Setup',      'tools',     '/setup.php',               false) ?>
+    <!-- Activity is the strip on the right edge; a narrow window has no room for the strip, so it is here -->
+    <span class="rail-narrow"><?= $railItem('activity', 'Activity', 'activity', '/db/admin.php#activity', true) ?></span>
 
     <div class="rail-foot">
       <div class="note" title="One number for the pages, the helper's code and both apps" style="margin-bottom:4px">Rushes <?= htmlspecialchars(rushes_version()) ?></div>
@@ -68,14 +61,15 @@ window.railFoot = function (s) {
   var b = document.querySelector('[data-fold="rail"]'), on = document.documentElement.classList.contains('rail-min');
   b.textContent = b.dataset[on ? 'on' : 'off']; b.title = b.dataset[on ? 'ton' : 'toff'];
   // the drives, from what the top bar reads every few seconds (head.php: rushes-state)
-  var here = <?= json_encode($RAIL_DRIVE ?? '') ?>;
+  // Reorganize and Rescue work on one drive (the one in ?drive=, else the archive): that drive is where you are
+  var here = <?= json_encode(in_array($RAIL, ['structure', 'rescue'], true)) ?> ? (new URLSearchParams(location.search).get('drive') || 'archive') : '';
   var draw = function (s) {
     window.railFoot(s);
     var el = document.getElementById('railDrives'), e = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
     var ds = window.drivesOf(s);
     el.innerHTML = ds.map(function (x, i) {
       var t = window.driveTabs(x, s);       // no number here: the counts are on the drive's page and its bar
-      return '<a class="nav drv-nav" data-di="' + i + '" href="' + t[0][2] + '" title="' + e(x.name + ' · ' + window.driveKind(x)) + '"' + ((x.root || x.path) === here ? ' aria-current="page"' : '') + '>' +
+      return '<a class="nav drv-nav" data-di="' + i + '" href="' + t[0][2] + '" title="' + e(x.name + ' · ' + window.driveKind(x)) + '"' + ((x.root || x.path) === here || (here === 'archive' && x.kind === 'archive') ? ' aria-current="page"' : '') + '>' +
         '<span class="ico">' + window.driveIcon(x) + '</span> <span class="lb">' + e(x.name) + '</span></a>';
     }).join('') || '<p class="note lb" style="margin:0 9px">None yet</p>';
     el.querySelectorAll('[data-di]').forEach(function (a) { a.oncontextmenu = function (ev) { window.driveMenu(ev, ds[+a.dataset.di], s); }; });

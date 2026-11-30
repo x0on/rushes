@@ -1720,14 +1720,13 @@ put back. **In the code:** `organize.sh`.
 
 Manage is behind the password. Its left column: **Overview** (the dashboard:
 how things are, and every on/off switch), then **Drives** (each drive Rushes covers, the archive first; a click
-opens its page, a right click the same as a menu), then **Transfer** (Copying,
-Reorganize, Duplicates, Cache: the pages that move files, each showing
-everything first, asking first, recording every move, able to put it back),
-**Footage** (Describe, Editors' projects) and **System** (Activity, Setup),
-plus **Sign out**. "Copying" was called Transfers until 0.12.24. Each has its own icon. Search is the top bar's,
-so the column does not repeat it. Activity in full hides the short feed beside
-the other panes. Every pane uses the window's width; paragraphs stay a readable
-width.
+opens its page, a right click the same as a menu), then what works between drives or on none: **Copying**,
+**Describe**, **Editors' projects** and **Setup**, plus **Sign out**. What works on one drive (Tidy up, File in,
+Rescue, Duplicates, Cache) is not in the column: it is on that drive (its page, its bar, its right-click menu),
+and the drive is lit in the column while you are there. Until 0.15.6 those were in the column too, where they
+looked as if they worked without a drive. "Copying" was called Transfers until 0.12.24. Each has its own icon.
+Search is the top bar's, so the column does not repeat it. Every pane uses the window's width; paragraphs stay a
+readable width. On a phone, the menu button lists every page as before.
 
 **Built around the drives.** A drive's page (`db/admin.php#drive=<its folder>`, so a reload or a link comes
 back to it) has its three levels, a **Health** box (the archive's broken files, files waiting to be filed,
@@ -1746,12 +1745,16 @@ guessed by its name; with no such move its row says it is gone, folders of that 
 
 **What is happening now is one list** (`state.php happening`): Rushes' own job and what is asked behind it,
 previews being made or next, describing (running, or folders with previews ready waiting their turn), and the
-helper's copying and checking. The top bar (its line opens the whole list), Overview, the Activity column, a
+helper's copying and checking. The top bar (its line opens the whole list), Overview, Activity, a
 drive's Health and the menu bar all read it, so none can say "nothing running" while another lane works.
 
 **The side panels fold away.** The left column folds to its icons (its « button, or ⌘\); what wants you still
-shows as a count on the icon, and each says its name on hover. Activity folds to a strip (its » button). Both
-are remembered in this browser.
+shows as a count on the icon, and each says its name on hover; remembered in this browser.
+
+**Activity is a strip on the right edge** (`db/side.php`), with a dot while anything is running. A click opens it
+over the page, so it takes no room from the work; its » button, a click outside or Esc closes it. It is never
+remembered open. Until 0.15.6 it was a column a fifth of the page wide. In a window too narrow for the strip,
+Activity is in the left column instead. **all** opens Activity in full.
 
 ### Overview
 

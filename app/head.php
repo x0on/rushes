@@ -32,8 +32,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
 </script>
 <script>
   // The side panels as they were left (folded or open), before first paint, so nothing jumps
-  try { if (localStorage.getItem('rushes-rail-min') === '1') document.documentElement.classList.add('rail-min');
-        if (localStorage.getItem('rushes-side-min') === '1') document.documentElement.classList.add('side-min'); } catch (e) {}
+  try { if (localStorage.getItem('rushes-rail-min') === '1') document.documentElement.classList.add('rail-min'); } catch (e) {}
   // Theme before first paint, so a dark page never flashes white on the way in.
   try { var t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; }
   catch (e) {}
@@ -111,10 +110,10 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
     var p = d.progress, w = d.running_said || d.running || '';
     return w + (!p ? '' : p.said ? ' · ' + p.said : p.pct != null ? ' · ' + p.pct + '%' : '');
   };
-  // ── the side panels: folded (the rail to its icons, Activity to a strip) or open; remembered ──
+  // ── the side panels: the rail folds to its icons (remembered); Activity is a strip that opens over the page (not remembered) ──
   window.foldPanel = function (which) {
-    var c = which === 'rail' ? 'rail-min' : 'side-min', on = document.documentElement.classList.toggle(c);
-    try { localStorage.setItem('rushes-' + c, on ? '1' : '0'); } catch (e) {}
+    var c = which === 'rail' ? 'rail-min' : 'side-open', on = document.documentElement.classList.toggle(c);
+    if (which === 'rail') try { localStorage.setItem('rushes-' + c, on ? '1' : '0'); } catch (e) {}
     document.querySelectorAll('[data-fold="' + which + '"]').forEach(function (b) { b.textContent = b.dataset[on ? 'on' : 'off']; b.title = b.dataset['t' + (on ? 'on' : 'off')]; });
   };
   // ── a drive: everything Rushes can do to it, in one place (its page, its bar, its right-click menu) ──

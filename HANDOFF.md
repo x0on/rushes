@@ -48,7 +48,7 @@ come later ([ROADMAP.md → Order](ROADMAP.md#order)).
   worst bug of October ("nothing running" while previews ran).
 - The interface is **drive-centric**. Drives sit in the rail. Each drive has its
   own page (`#drive=<root>`) with Health, a drive bar and a right-click menu. The
-  rail and the Activity column fold away.
+  rail folds away; Activity is a strip that opens over the page.
 - Rescue (finding files a failed server lost, and copying them back from other
   copies) groups results as Ready to rescue / Check first / No copy found,
   shown as a folder tree.
