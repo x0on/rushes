@@ -3,6 +3,15 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.15.8 — November 2026
+
+- **Overview is lighter.** A drive's card shows its name, how full it is, how much is playable and described, and the one thing that needs you. The rest shows under the card when the pointer is on it, and is always on the drive's page. A click opens the drive.
+- **A card has no buttons any more.** Remove from Rushes, Make this the archive… and Keep playable and described are on the drive's page, where the first and the last already were. Nothing was removed.
+- **"Also on this Mac" is one line** naming the drives; it opens to the same rows and buttons as before.
+- **The helper's switches are one line** that says which are off ("Switches · Off: Check copies") and opens to the same switches.
+- **A drive's Health lists only what needs you**: a number, a sentence, one button. What is fine is one line at the end. Duplicates and Tidy up are no longer rows there: they are the tabs on top.
+- **The three levels say their figure**; the explanation of each is behind its ⓘ.
+
 ## 0.15.7 — November 2026
 
 - **Manage's side menu is shorter.** Overview, the drives, then Copying, Describe, Editors' projects and Setup. Tidy up, File in (Reorganize), Rescue, Duplicates and Cache are no longer in it: each works on one drive, so each is on that drive (its page, the tabs on top, a right click on the drive), exactly where it already was. Nothing was removed and no name changed. While you are in one of them, its drive is lit in the menu.

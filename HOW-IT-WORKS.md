@@ -1729,7 +1729,9 @@ Search is the top bar's, so the column does not repeat it. Every pane uses the w
 readable width. On a phone, the menu button lists every page as before.
 
 **Built around the drives.** A drive's page (`db/admin.php#drive=<its folder>`, so a reload or a link comes
-back to it) has its three levels, a **Health** box (the archive's broken files, files waiting to be filed,
+back to it) has its three levels (the figure on each box, its explanation behind the ⓘ), a **Health** box that lists only
+what needs you, each as a number, a sentence and one button, with what is fine said in one line at the end
+(the archive's broken files, files waiting to be filed,
 editing cache, Recently Removed; duplicates and Tidy up for any drive; what is running, with Stop), and its
 folders. Everything done to a drive opens with the drive's **bar** on top (`head.php driveBar`): its name and
 what can be done to it as tabs (Overview, Tidy up, File in, Rescue, Duplicates, Cache, Back up or Copy, only
@@ -1768,8 +1770,12 @@ answer from the same two places, so they never disagree.
 - One tile for each thing that needs you. Pressing it is the button.
 
 **Drives in Rushes:** one card per drive: the archive, each drive kept where it
-is, and the backup's. Each card has how full it is, what it is for, and three
-levels (`db/drive.php`):
+is, and the backup's. A card shows what matters at a glance: its name and kind, how full it is, how much
+is playable and described, and the one thing that needs you (files waiting to be filed), in colour. The rest
+(files in Search, what it is for, how many videos) shows under the card on hover; all of it is on the drive's
+page too, since a phone has no hover. A click opens the drive; a right click offers what can be done to it.
+Until 0.15.7 a card also carried its buttons (**Remove from Rushes**, **Make this the archive…**, **Keep
+playable and described**): they are on the drive's page. The three levels (`db/drive.php`):
 
 | Level | Means |
 |---|---|
@@ -1860,7 +1866,8 @@ is something to do:
 **Below the cards:**
 
 - **The helper row:** which computer, how it runs, when it was last heard from,
-  and its switches (see [Stopping things](#stopping-things)).
+  and its switches (see [Stopping things](#stopping-things)), folded into one line that says which are
+  off ("Switches · Off: Check copies", or "all 5 on") and opens.
 - **The transfer:** progress, and what is moving now.
 - **What runs by itself:** five rows (the runner, reaching VIDEO, looking for
   updates, the database copy, the helper), each with how often it runs, when it
@@ -2173,7 +2180,7 @@ at `http://<this Mac's name>.local:8642`, and then:
 ### Each drive asked on its own
 
 A drive plugged in that Rushes does nothing with yet is listed under
-Overview → **Also on this Mac**, with the three things it can be:
+Overview → **Also on this Mac** (one line naming them, which opens), with the three things it can be:
 
 - **Add to Rushes** (kept where it is; called Search it where it is before 0.13.30): its files are listed and found in Search by
   name; nothing on it is moved or changed (a source with `how: in_place`).
@@ -2187,7 +2194,8 @@ before it was asked follows Setup 01, which is now only that default
 
 ### Changing the archive
 
-One action, on the drive's own card in Overview: **Make this the archive…**.
+One action, on the drive's own page (for a drive in Rushes) or its row under **Also on this Mac** (for one
+that is not): **Make this the archive…**.
 It asks what the archive now becomes, and asks twice before it happens:
 
 - **A drive Rushes still reads:** it stays in Search, where it is.
