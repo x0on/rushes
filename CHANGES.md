@@ -3,6 +3,12 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.15.9 — November 2026
+
+- **Search: Open folder.** A third button in the large view and in Properties, and in the right-click menu. It shows the folder that file is in, here in Search, as Finder would: its files as the usual tiles, each with Add to pull, and its folders to click into, each with how many files it holds. A line on top shows where you are as steps to click, so you go up to the event and across to its other folders. **Back to …** returns to your search, on the page you were on. The tabs, Sort and Filters work inside a folder; typing in the search box looks everywhere again. No "add all": a folder is for looking and picking.
+- **Add to pull has its own row** in the large view and Properties; Copy path and Open folder sit under it.
+- **The server tests run again.** Since the helper's doors were closed to other machines (November), `tests/test_server.php` stopped at the first such door and ended as a pass with nothing checked. It now runs as the machine Rushes is on (119 checks), and a test that stops early fails.
+
 ## 0.15.8 — November 2026
 
 - **Overview is lighter.** A drive's card shows its name, how full it is, how much is playable and described, and the one thing that needs you. The rest shows under the card when the pointer is on it, and is always on the drive's page. A click opens the drive.

@@ -45,6 +45,16 @@ class OneRule(unittest.TestCase):
         self.assertEqual(mac, nas, "runner.py and proxy.sh"); self.assertEqual(mac, page, "runner.py and prepare.php (the page's count)")
 
 
+class OpenFolder(unittest.TestCase):
+    """Open folder shows a folder as Finder does, in Search: the page asks for it by the same name the server reads,
+    and never offers to add a whole folder to a pull (the point is to look, and pick)."""
+    def test_the_page_and_the_server_use_the_same_name(self):
+        js = read("db", "find.php"); php = read("db", "search.php")
+        self.assertIn("p.set('dir', DIR)", js); self.assertIn("$_GET['dir']", php); self.assertIn("'dirs' => $dirs", php)
+        self.assertIn('data-do="folder"', js); self.assertIn("openFolder(dirOf(r.path))", js)
+        self.assertNotIn("Add all", js, "a folder is looked through and picked from, never added whole")
+
+
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over
     sound, and its shots written into the description of whatever is shown (0.13.58 and before)."""

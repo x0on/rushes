@@ -316,6 +316,16 @@ someone plays.
 Buttons: **Add to pull**, and **Copy path**, which copies the file's path
 written the way your computer sees it.
 
+**Open folder** (the third button, and in the right-click menu) shows the folder a file is in, here in Search,
+as Finder would: the files directly in it as the usual tiles, each with its Add to pull, and the folders in it
+as folders to open, each with how many files it holds. A line on top says where you are, as steps to click
+(the drive or the archive, then each folder down to this one), so one click goes up to the event and across to
+its other camera. **Back to …** returns to the search it was opened from, on the page it was on. The tabs
+(Videos, Images …), Sort and the Filters work inside a folder; typing in the search box leaves it and looks
+everywhere again. A folder lists every file, versions too, by name. There is no "add all": a folder is looked
+through and picked from. In the code: `search.php?dir=<folder>` (the files by the range of paths under it,
+`dirs` for its folders), `find.php` `openFolder`, `dirBar`. Not in the team viewer yet (`viewer.js`).
+
 The left column has shortcuts (Everything, Archive, Projects, Library). Each one
 adds a word to the search; it does not filter by folder. It also shows your
 last five pulls and recent searches.
