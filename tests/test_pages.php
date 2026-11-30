@@ -69,6 +69,10 @@ check(str_contains($html, '<h2>Drives</h2>') && str_contains($html, '<span class
       'the menu: Overview, the drives, then what works between drives (Copying, Describe, Editors\' projects, Setup); the switches only on Overview');
 check(str_contains($html, "['tidy', 'Tidy up'") && str_contains($html, "['dup', 'Duplicates'") && str_contains($html, "['rescue', 'Rescue'") && str_contains($html, "['cache', 'Cache'") && str_contains($html, "['filein', 'File in'"),
       'what left the menu is still on the drive: Tidy up, File in, Rescue, Duplicates, Cache');
+check(str_contains($html, 'class="xtra"') && str_contains($html, 'id="alsoD"') && str_contains($html, 'id="hSw"') && !str_contains($html, 'data-unsource=') && str_contains($html, 'data-dv="unsource"') && str_contains($html, "mkBind($('dvActs')"),
+      'a card has no buttons: the rest of a drive is on hover and on its page (Remove from Rushes, Make this the archive); Also on this Mac and the switches fold');
+check(str_contains($html, "class=\"fine\"") && !str_contains($html, 'duplicates: the same file twice') && str_contains($html, "icon('health')") === false && str_contains($html, 'class="hico"'),
+      'a drive\'s Health lists what needs doing, and says what is fine in one line');
 check(str_contains($html, 'class="side-dot"') && str_contains($html, "'side-open'") && !str_contains($html, 'rushes-side-min') && str_contains($html, "ev.key === 'Escape'"),
       'Activity is a strip that opens over the page: a dot while something runs, closed by Esc or a click outside, never remembered open');
 check(str_contains($html, 'data-fold="rail"') && str_contains($html, 'id="dvHealth"') && str_contains($html, 'id="dvBar"') && str_contains($html, "window.addEventListener('hashchange'"),

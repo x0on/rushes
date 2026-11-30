@@ -3,6 +3,21 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.15.9 — November 2026
+
+- **Search: Open folder.** A third button in the large view and in Properties, and in the right-click menu. It shows the folder that file is in, here in Search, as Finder would: its files as the usual tiles, each with Add to pull, and its folders to click into, each with how many files it holds. A line on top shows where you are as steps to click, so you go up to the event and across to its other folders. **Back to …** returns to your search, on the page you were on. The tabs, Sort and Filters work inside a folder; typing in the search box looks everywhere again. No "add all": a folder is for looking and picking.
+- **Add to pull has its own row** in the large view and Properties; Copy path and Open folder sit under it.
+- **The server tests run again.** Since the helper's doors were closed to other machines (November), `tests/test_server.php` stopped at the first such door and ended as a pass with nothing checked. It now runs as the machine Rushes is on (119 checks), and a test that stops early fails.
+
+## 0.15.8 — November 2026
+
+- **Overview is lighter.** A drive's card shows its name, how full it is, how much is playable and described, and the one thing that needs you. The rest shows under the card when the pointer is on it, and is always on the drive's page. A click opens the drive.
+- **A card has no buttons any more.** Remove from Rushes, Make this the archive… and Keep playable and described are on the drive's page, where the first and the last already were. Nothing was removed.
+- **"Also on this Mac" is one line** naming the drives; it opens to the same rows and buttons as before.
+- **The helper's switches are one line** that says which are off ("Switches · Off: Check copies") and opens to the same switches.
+- **A drive's Health lists only what needs you**: a number, a sentence, one button. What is fine is one line at the end. Duplicates and Tidy up are no longer rows there: they are the tabs on top.
+- **The three levels say their figure**; the explanation of each is behind its ⓘ.
+
 ## 0.15.7 — November 2026
 
 - **Manage's side menu is shorter.** Overview, the drives, then Copying, Describe, Editors' projects and Setup. Tidy up, File in (Reorganize), Rescue, Duplicates and Cache are no longer in it: each works on one drive, so each is on that drive (its page, the tabs on top, a right click on the drive), exactly where it already was. Nothing was removed and no name changed. While you are in one of them, its drive is lit in the menu.

@@ -109,6 +109,13 @@ if ($cond !== '') { $condAt = count($where); $condArg = count($args); $where[] =
 if (($one = (string)($_GET['p'] ?? '')) !== '') { $where[] = 'files.path = ?'; $args[] = $one; }
 // v=<key>: every version of one piece (labels.php version_of), for the panel beside the results
 if (($v = (string)($_GET['v'] ?? '')) !== '') { $where[] = 'EXISTS (SELECT 1 FROM labels l WHERE l.path = files.path AND l.vkey = ?)'; $args[] = $v; }
+// dir=<folder>: what is directly in that folder, as Finder shows it (Open folder in Search): its files here,
+// its folders listed beside them (below). By the range of paths under it, which the index on path answers.
+$dir = rtrim((string)($_GET['dir'] ?? ''), '/');
+if ($dir !== '') {
+    $where[] = "files.path >= ? AND files.path < ? AND instr(substr(files.path, ?), '/') = 0";
+    array_push($args, $dir . '/', $dir . '0', strlen($dir) + 2);          // '0' is the character after '/'
+}
 $in = (string)($_GET['in'] ?? ''); $inAt = -1;
 if ($in !== '') {
     if (!isset(LABEL_SHOWN[$in])) { echo json_encode(['error' => 'unknown section: ' . $in]); exit; }
@@ -252,6 +259,21 @@ if ($only !== 'files' && ($q !== '' || $cond !== '') && ($kind === '' || $kind =
     } catch (Throwable $e) { $moments['error'] = $e->getMessage(); }
 }
 
+// the folders directly in it, each with how many files are anywhere under it (never a cache folder's files)
+// ponytail: reads every path under the folder to count; about a second at the top of a 400,000-file archive.
+// Keep a table of folders if opening the top of a drive ever feels slow.
+$dirs = null;
+if ($dir !== '' && $only === '') {
+    $dirs = [];
+    $st = $db->prepare("SELECT substr(path, ?1, instr(substr(path, ?1), '/') - 1) AS d, COUNT(*) AS n FROM files
+                        WHERE path >= ?2 AND path < ?3 AND instr(substr(path, ?1), '/') > 0
+                          AND NOT EXISTS (SELECT 1 FROM labels c WHERE c.path = files.path AND c.label = 'cache')
+                        GROUP BY d ORDER BY d COLLATE NOCASE");
+    $st->bindValue(1, strlen($dir) + 2, SQLITE3_INTEGER); $st->bindValue(2, $dir . '/'); $st->bindValue(3, $dir . '0');
+    $r = $st->execute();
+    while ($r && ($x = $r->fetchArray(SQLITE3_ASSOC))) $dirs[] = ['name' => (string)$x['d'], 'n' => (int)$x['n']];
+}
+
 echo json_encode([
     'moments'  => $moments,
     'q'        => $q,
@@ -259,6 +281,7 @@ echo json_encode([
     'bytes'    => $bytes,
     'counts'   => $counts,
     'rows'     => $rows,
+    'dir'      => $dir, 'dirs' => $dirs,
     'offset'   => $offset,
     'limit'    => $limit,
     'ms'       => round((microtime(true) - $t0) * 1000, 1),

@@ -1,6 +1,12 @@
 <?php
 // Self-contained fixtures; never reads or writes installation settings or media.
 ob_start();
+// The doors that give a helper work let in only the machine Rushes runs on until a helper is paired (helper_gate):
+// the tests are that machine. Without this the first such door ended the script, and it ended as a pass with
+// nothing checked. A page that ends the script must never end the test as a pass (as in test_pages.php).
+$_SERVER['REMOTE_ADDR'] = '127.0.0.1';
+$done = false;
+register_shutdown_function(function () { global $done; if (!$done) { echo "FAIL the test ended early: something stopped it\n"; exit(1); } });
 $root = (getenv('RUSHES_TEST_TMP') ?: sys_get_temp_dir()) . '/rushes-test-' . bin2hex(random_bytes(5));
 mkdir($root); mkdir("$root/app"); mkdir("$root/app/db"); mkdir("$root/archive");
 foreach (glob(__DIR__ . '/../app/db/*.php') as $f) copy($f, "$root/app/db/" . basename($f));
@@ -317,6 +323,18 @@ $find = function (array $get) { $_GET = $get; ob_start(); include web_dir() . "/
 $r = $find(['in' => 'library']); $r2 = $find(['in' => 'library/sfx']); $r3 = $find(['q' => 'song', 'in' => 'library/music']);
 check($r['total'] === 1 && $r['rows'][0]['name'] === 'song.wav' && $r2['total'] === 0 && $r3['total'] === 1,
       'Search: the stock library is its own section, and a shoot with "Library" in its name is not in it');
+// Open folder: what is directly in a folder, and the folders in it, as Finder shows them. A folder whose name
+// begins the same ("Library talk 2") is another folder; a file deeper down is counted under its folder, not listed.
+@mkdir("$arch/Shoots/Library talk/B cam", 0777, true); @mkdir("$arch/Shoots/Library talk 2", 0777, true);
+foreach (["Shoots/Library talk/b roll.mov", "Shoots/Library talk/B cam/b1.mov", "Shoots/Library talk/B cam/b2.mov", "Shoots/Library talk 2/other.mov"] as $f) {
+    file_put_contents("$arch/$f", 'x'); landed("$arch/$f", 1); }
+$d = $find(['dir' => "$arch/Shoots/Library talk/"]);
+check($d['total'] === 2 && array_column($d['rows'], 'name') == ['b roll.mov', 'talk.mov'] && $d['dirs'] === [['name' => 'B cam', 'n' => 2]] && $d['dir'] === "$arch/Shoots/Library talk",
+      'Open folder: the files directly in it, and its folders with how many files each holds');
+$d = $find(['dir' => "$arch/Shoots/Library talk", 'kind' => 'audio']);
+check($d['total'] === 0 && $d['dirs'] === [['name' => 'B cam', 'n' => 2]], 'Open folder: a tab narrows its files; its folders stay');
+$d = $find(['dir' => "$arch/Shoots"]);
+check($d['total'] === 0 && array_column($d['dirs'], 'name') == ['Library talk', 'Library talk 2'] && array_column($d['dirs'], 'n') == [4, 1], 'Open folder: one level up, the folders beside it');
 // What each file is (labels.php), on names from a real drive with every kind of media
 require_once web_dir() . '/db/labels.php';
 $out = ['autumn message youtube.mp4' . "\t" . 900 => 'Autumn Promo/OUTPUT/Autumn Message youtube.mp4'];
@@ -442,4 +460,5 @@ check(shelf_name() === 'Library' && in_array('Library/Parks', $added, true) && !
 prepare_auto(['' => ['on' => 0, 'out' => []]]); @unlink("$root/app/folders-offered.json");
 $n = count(prepare_list());
 check(prepare_advance()['auto_added'] === [] && count(prepare_list()) === $n, 'the switch off again: nothing more is added, and what is on the list stays');
+$done = true;
 echo "Server tests complete. Fixture: $root\n";

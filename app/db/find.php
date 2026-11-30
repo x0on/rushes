@@ -55,6 +55,7 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
     'quote'    => icon('quote', 2),
     'pull'     => icon('pull', 1.8),
     'copy'     => icon('copy', 1.8),
+    'folder'   => icon('projects', 1.8),
   ], JSON_UNESCAPED_SLASHES) ?>;
 </script>
 <?php if ($VW): ?><script><?php readfile(__DIR__ . '/viewer.js') ?></script>
@@ -175,6 +176,15 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   .chip .r { opacity: .85 }
   .frame .pk { position: absolute; top: 6px; left: 6px; display: none; padding: 2px 7px; background: var(--ok); color: #fff; font: 600 11px var(--font) }
   .frame.pulled .pk { display: block }
+  /* Open folder: where you are, as steps to click, and the folders in it (Finder's way) */
+  .dirbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px }
+  .dirbar .back { font-weight: 600; margin-right: 8px } .dirbar .sep { color: var(--faint) } .dirbar .at { font-weight: 600 }
+  .dirbar button { background: none; border: 0; padding: 2px 4px; border-radius: 6px; color: var(--accent-text, var(--accent)); cursor: pointer; font: inherit }
+  .dirbar button:hover { background: var(--raised) } .dirbar svg { width: 16px; height: 16px; color: var(--muted); flex: none }
+  .dirs { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; margin: 0 0 12px }
+  .dirs button { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--fg); cursor: pointer; font: inherit; text-align: left }
+  .dirs button:hover { border-color: var(--muted) } .dirs svg { width: 20px; height: 20px; flex: none; color: var(--accent-text, var(--accent)) }
+  .dirs b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 13px } .dirs small { color: var(--muted); flex: none }
   .wall-h { font-size: 12px; color: var(--muted); margin: 4px 0 8px; font-weight: 600 }
   /* ── the list: files by the folder they are in ── */
   .shoot { margin: 0 0 12px }
@@ -218,7 +228,9 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   .inspect { min-height: 0; overflow-y: auto; margin-bottom: 16px; align-self: stretch }
   .vh { padding: 14px 14px 8px }
   .vh b { display: block; font-size: 14px; overflow-wrap: anywhere }
-  .vbtns { display: flex; gap: 8px; padding: 0 14px 12px }
+  .vbtns { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 14px 12px }
+  /* three buttons: Add to pull on its own row (the one you came for), Copy path and Open folder under it */
+  .vbtns button { white-space: nowrap } .vbtns button svg { flex: none } .vbtns [data-do="pull"] { flex-basis: 100% }
   .vbtns button { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 40px; padding: 0 12px;
                   font: 600 13.5px var(--font); cursor: pointer; border: 1.5px solid var(--fg); background: none; color: var(--fg) }
   .vbtns button svg { width: 17px; height: 17px }
@@ -337,7 +349,7 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
 
   /* ── the Viewer: Search alone, opened from the archive; nothing that only Rushes can do ── */
   .vw .topbar a.tab, .vw .topbar .pulse, .vw .topbar .slow, .vw #hMenu, .vw #hHere, .vw #hWho, .vw #pbOpen,
-  .vw [data-act="copy"], .vw [data-do="copy"], .vw [data-do="proxy"], .vw #pullsDd a[href="/pull.php"] { display: none !important }
+  .vw [data-act="copy"], .vw [data-do="copy"], .vw [data-do="folder"], .vw [data-do="proxy"], .vw #pullsDd a[href="/pull.php"] { display: none !important }
   .pv-dl { margin: 8px 0 0; font-size: 13px; color: var(--muted) } .pv-dl b { color: var(--fg) } .pv-dl [data-dln] { margin-left: 6px }
   .vw-note { color: var(--muted); font-size: 12.5px; margin-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   .vw .pullbar { gap: 8px } .vw #ppList { left: 0 }
@@ -510,6 +522,36 @@ let rows = [], total = 0, seq = 0, timer = null, videos = { count: 0, moments: 0
 // its name alone. One result is on one page only (search.php, byname), so the pages can be counted and walked.
 const PAGE = 120;
 let page = 0;
+// Open folder: the folder being looked in (as Search knows the path), its folders, and the search it was opened from
+let DIR = '', DIRS = [], dirWas = null;
+const dirOf = function (p) { return p.slice(0, p.lastIndexOf('/')); };
+// the top of a path: the drive it is on, or the archive; a folder is never opened above it
+const dirTop = function (p) {
+  const d = (RUSHES.drives || []).find(function (x) { return (p + '/').indexOf(x.path + '/') === 0; });
+  return d ? [d.path, d.name] : [ARCHIVE, ARCHIVE.split('/').pop() || 'Archive'];
+};
+function openFolder(dir) {
+  if (!DIR) dirWas = { q: $('q').value, page: page };
+  DIR = dir; $('q').value = '';
+  if ($('big').open) $('big').close();
+  run();
+}
+async function leaveFolder() {
+  const w = dirWas || { q: '', page: 0 }; DIR = ''; DIRS = []; dirWas = null;
+  $('q').value = w.q; await run();
+  if (w.page) await goPage(w.page);
+  say('Back to your results.');
+}
+function dirBar() {
+  if (!DIR) return '';
+  const top = dirTop(DIR), bits = DIR.length > top[0].length ? DIR.slice(top[0].length + 1).split('/') : [];
+  let at = top[0];
+  const step = function (path, name, last) { return last ? '<span class="at">' + esc(name) + '</span>' : '<button type="button" data-dir="' + esc(path) + '" title="Open ' + esc(name) + '">' + esc(name) + '</button><span class="sep">›</span>'; };
+  return '<div class="dirbar"><button type="button" class="back" data-dirback="1">‹ Back to ' + (dirWas && dirWas.q ? '“' + esc(dirWas.q) + '”' : 'Search') + '</button>' + ICON.folder +
+    step(top[0], top[1], !bits.length) + bits.map(function (b, i) { at += '/' + b; return step(at, b, i === bits.length - 1); }).join('') + '</div>' +
+    (DIRS.length ? '<div class="dirs">' + DIRS.map(function (d) {
+      return '<button type="button" data-dir="' + esc(DIR + '/' + d.name) + '" title="Open ' + esc(d.name) + '">' + ICON.folder + '<b>' + esc(d.name) + '</b><small>' + d.n.toLocaleString() + (d.n === 1 ? ' file' : ' files') + '</small></button>'; }).join('') + '</div>' : '');
+}
 const vPages = function () { return Math.ceil((videos.count || 0) / PAGE); };
 const nPages = function () { return vPages() + Math.ceil(total / PAGE); };
 // Properties: the panel beside (description, the shots of the video, its versions, the file). Shut until asked
@@ -636,12 +678,13 @@ async function run(more) {
   rows = [];
   drawActive();
   const words = $('q').value.trim();
-  if (!words && !filtering() && kind === 'all') {
+  if (!words && !filtering() && kind === 'all' && !DIR) {
     total = 0; videos = { count: 0, moments: 0, rows: [] }; $('stat').textContent = 'Start typing.'; SCOPE = {}; drawScope();
     clearSel(); quiet($('inspect')); $('inspect').hidden = true; return draw();
   }
   const p = new URLSearchParams({ q: words, kind: kind, limit: PAGE, offset: offset, byname: 1 });
   FILTERS.forEach(function (f) { const v = Array.isArray(F[f.k]) ? F[f.k].join(',') : F[f.k]; if (v) p.set(f.k, v); });
+  if (DIR) { p.set('dir', DIR); p.delete('byname'); if (!F.sort) p.set('sort', 'name'); }     // a folder: its own files, by name as Finder lists them
   if (more) p.set('only', 'files'); else asked = p.toString();     // more files: the videos are on the page already
   $('stat').textContent = 'searching…';
 
@@ -657,7 +700,7 @@ async function run(more) {
   if (d.error) return fail('The search could not run.', d.error);
   if (my !== seq) return;                         // a newer keystroke already won
 
-  total = d.total; rows = more ? rows.concat(d.rows) : d.rows;
+  total = d.total; rows = more ? rows.concat(d.rows) : d.rows; DIRS = (DIR && d.dirs) || [];
   d.rows.forEach(function (r) { KNOWN[r.path] = r; });
   if (!more) videos = d.moments || { count: 0, moments: 0, rows: [] };
   // Videos found by what they show count too: "0 files" above a page of them read as a bug
@@ -665,7 +708,7 @@ async function run(more) {
   $('stat').textContent =
     (vc ? vc.toLocaleString() + ' video' + (vc === 1 ? '' : 's') + ' · ' + (videos.moments || 0).toLocaleString() + ' moment' + (videos.moments === 1 ? '' : 's') + ' in the footage · ' : '') +
     (total ? total.toLocaleString() + ' file' + (total === 1 ? '' : 's') + (d.bytes ? ' · ' + tb(d.bytes) : '')
-           : vc ? 'no file names match' : '0 files');
+           : vc ? 'no file names match' : '0 files') + (DIR ? ' in this folder' + (DIRS.length ? ' · ' + DIRS.length + (DIRS.length === 1 ? ' folder' : ' folders') : '') : '');
   // how many of each kind, for the tabs: every video found by what it shows is a video found
   SCOPE = {};
   if (kind === 'all') { Array.from($('kind').options).forEach(function (o) { SCOPE[o.value] = (d.counts || {})[o.value] || 0; }); SCOPE.all = total + vc; SCOPE.video = (SCOPE.video || 0) + vc; }
@@ -673,7 +716,7 @@ async function run(more) {
   drawScope();
   if (!more) clearSel();
   draw();
-  remember(words);
+  if (!DIR) remember(words);
 }
 
 // One page of what was found. The videos found by what they show fill the first pages; what was found by name
@@ -873,17 +916,18 @@ function listHTML(list) {
 
 function draw() {
   stopSound();                                      // a new page of results: whatever was playing stops
-  const files = pieces(rows);
+  const files = DIR ? rows : pieces(rows);          // a folder shows every file in it, versions too, as Finder does
   const vids = videos.rows.map(function (m, i) { return [m, i]; });
   const best = pieces(videos.rows);
   const vshow = vids.filter(function (x) { return best.indexOf(x[0]) > -1; });
   if (!total && !(videos.count || 0)) {
     quiet($('inspect')); $('inspect').hidden = true;
-    $('out').innerHTML = '<div class="panel"><div class="empty">' +
-      ($('q').value.trim() || filtering() || kind !== 'all' ? 'Nothing matches.' : 'Type a few words above: what it shows, a name, a folder, an event.') + '</div></div>';
-    return;
+    $('out').innerHTML = dirBar() + '<div class="panel"><div class="empty">' +
+      (DIR ? (DIRS.length ? 'No files directly in this folder' + (filtering() || kind !== 'all' ? ' match' : '') + ': open one of its folders above.' : 'Nothing in this folder' + (filtering() || kind !== 'all' ? ' matches.' : '.'))
+       : $('q').value.trim() || filtering() || kind !== 'all' ? 'Nothing matches.' : 'Type a few words above: what it shows, a name, a folder, an event.') + '</div></div>';
+    wireDirs(); return;
   }
-  let html = '';
+  let html = dirBar();
   // Words to narrow it with: what these videos have most (search.php). A click adds the word to the search;
   // taking it out of the box widens it again. Offered, never applied by itself.
   if ((videos.suggest || []).length) html += '<div class="sugg">Narrow it: ' + videos.suggest.map(function (x) {
@@ -902,11 +946,16 @@ function draw() {
   html += pager();
   quiet($('out')); $('out').innerHTML = html;
   $('out').querySelectorAll('[data-page]').forEach(function (b) { b.onclick = function () { goPage(+b.dataset.page, b); }; });
+  wireDirs();
   $('out').querySelectorAll('[data-sugg]').forEach(function (b) {
     b.onclick = function () { $('q').value = ($('q').value.trim() + ' ' + b.dataset.sugg).trim(); run(); };
   });
   if (!SEL.size) hint();
   drawSel();
+}
+function wireDirs() {
+  $('out').querySelectorAll('[data-dir]').forEach(function (b) { b.onclick = function () { openFolder(b.dataset.dir); }; });
+  $('out').querySelectorAll('[data-dirback]').forEach(function (b) { b.onclick = leaveFolder; });
 }
 // The panel keeps its place while there are results, so a click never moves the pictures under the mouse
 function hint() {
@@ -1069,6 +1118,7 @@ $('out').addEventListener('contextmenu', function (e) {
                     : 'Not in the archive: cannot be pulled') + '</button>' +
     (one && RUSHES.viewer && playable(el) ? '<button data-do="dl">Download this preview…</button>' : '') +
     (one ? '<button data-do="copy">Copy path</button>' : '') +
+    (one ? '<button data-do="folder">Open folder</button>' : '') +
     (one ? '<button data-do="props">Properties' + ((itemOf(el).versions || 0) > 1 ? ' and its ' + itemOf(el).versions + ' versions' : '') + '</button>' : '');
   m.hidden = false;
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
@@ -1080,6 +1130,7 @@ $('out').addEventListener('contextmenu', function (e) {
     if (b.dataset.do === 'dl') { stopTiles(); openBig(el, true); }
     if (b.dataset.do === 'play') playTile(el);
     if (b.dataset.do === 'props') openProps(el);
+    if (b.dataset.do === 'folder') openFolder(dirOf(el.dataset.p));
     if (b.dataset.do === 'pull') togglePull(paths);
     if (b.dataset.do === 'copy') copyText(localPath(el.dataset.p), function (ok) { say(ok ? 'Path copied.' : 'The browser would not copy: press ⌘C'); });
   };
@@ -1229,7 +1280,8 @@ function head(r, big) {
   return (big ? '' : '<div class="vh"><b>' + esc(r.name) + '</b></div>') +
     '<div class="vbtns">' +
     (pullable(r.path) ? '<button class="' + (on ? 'in' : 'go-pull') + '" data-do="pull">' + (on ? '✓ In the pull' : ICON.pull + 'Add to pull') + '</button>' : '') +
-    '<button data-do="copy">' + ICON.copy + 'Copy path</button></div>' +
+    '<button data-do="copy">' + ICON.copy + 'Copy path</button>' +
+    '<button data-do="folder" title="Show everything in the folder this is in, here in Search">' + ICON.folder + 'Open folder</button></div>' +
     '<div class="said" style="padding:0 14px 6px;font-size:12px"></div>';
 }
 function describe(cur) {
@@ -1313,6 +1365,7 @@ function wire(box, st, where) {
       b.innerHTML = ok ? '✓ Copied' : 'Press ⌘C'; say(ok ? 'Path copied.' : 'The browser would not copy: press ⌘C');
       setTimeout(function () { b.innerHTML = ICON.copy + 'Copy path'; }, 1600); }); };
   });
+  box.querySelectorAll('[data-do="folder"]').forEach(function (b) { b.onclick = function () { openFolder(dirOf(r.path)); }; });
   box.querySelectorAll('[data-do="dl"]').forEach(function (b) { b.onclick = function () { howToDownload(box, r); }; });
   if (st.dl) { st.dl = false; howToDownload(box, r); }                // asked for from the right-click menu
   box.querySelectorAll('[data-do="proxy"]').forEach(function (b) {
@@ -1422,7 +1475,8 @@ $('recentDd').addEventListener('mousedown', function (e) {
   const b = e.target.closest('[data-w]'); if (!b) return;
   e.preventDefault(); $('q').value = b.dataset.w; $('recentDd').hidden = true; run();
 });
-$('q').oninput = function () { drawRecent(); clearTimeout(timer); timer = setTimeout(run, 180); };
+$('q').oninput = function () { if (DIR) { DIR = ''; DIRS = []; dirWas = null; }       // typing looks everywhere again: the folder is left
+  drawRecent(); clearTimeout(timer); timer = setTimeout(run, 180); };
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { $('recentDd').hidden = true; clearTimeout(timer); run(); } });
 // /db/find.php?q=spring+festival opens with those words already searched, so Ingest
 // can send you straight to a card it just brought in.

@@ -69,6 +69,17 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .drv-c .roles span { font-size: 11px; border-radius: 9px; padding: 1px 8px; background: var(--raised); color: var(--fg) }
   .drv-c .lnow { font-size: 12px; margin-top: 6px }
   /* the three levels (db/drive.php): on each card, and big on the drive's own page */
+  /* the rest of a drive, on hover: under the card, over what is below it, so nothing moves */
+  .drv-c { position: relative } #drivesNow { overflow: visible }
+  .drv-c .xtra { display: none; position: absolute; left: -1px; right: -1px; top: calc(100% - 9px); z-index: 6; padding: 8px 12px 10px;
+                 background: var(--bg); border: 1px solid var(--muted); border-top: 0; border-radius: 0 0 10px 10px;
+                 font-size: 12px; color: var(--muted); box-shadow: 0 10px 22px rgba(0,0,0,.14) }
+  .drv-c .xtra > div + div { margin-top: 5px } .drv-c .xtra .go { color: var(--faint); font-size: 11.5px }
+  @media (hover: hover) { .drv-c.open:hover .xtra { display: block } .drv-c.open:hover { border-radius: 10px 10px 0 0 } }
+  details.also > summary, .hctl details > summary { cursor: pointer; padding: 6px 0; font-size: 12.5px; color: var(--muted) }
+  details.also > summary small { margin-left: 6px; color: var(--faint) }
+  .hctl details > summary b { color: var(--fg); font-weight: 600 } .hctl details > summary .amber { color: var(--warn) }
+  .hctl details[open] > summary { margin-bottom: 2px }
   .drv-c.open { cursor: pointer } .drv-c.open:hover { border-color: var(--muted) }
   .lvs { margin-top: 8px; display: grid; gap: 3px }
   .lv { display: grid; grid-template-columns: 74px 1fr 64px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--muted) }
@@ -76,12 +87,15 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .lv em { font-style: normal; text-align: right; color: var(--fg) }
   .drv-c .more { font-size: 11.5px; color: var(--muted); margin-top: 6px }
   .hl > div { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line-soft); font-size: 13px }
+  .hico { width: 17px; height: 17px; align-self: center; color: var(--ok) } .hico svg { width: 17px; height: 17px; display: block }
+  .hl .fine b { font-size: 15px; color: var(--ok) } .hl .fine span { grid-column: 2 / 4 }
   .hl > div:first-child { border-top: 0 } .hl b { font-size: 17px; font-weight: 650; font-variant-numeric: tabular-nums } .hl span { color: var(--muted) }
   .hl .bad b { color: var(--bad) } .hl .warn b { color: var(--warn) } .hl .ok b { color: var(--ok) } .hl .run b { font-size: 13.5px; grid-column: 1 / 3 } .hl .run span { display: none }
   @media (max-width: 700px) { .hl > div { grid-template-columns: 70px 1fr } .hl .btn { grid-column: 2 } }
   .dlv { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; padding: 12px 14px 14px }
   .dlv > div { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: var(--bg) }
   .dlv .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); font-weight: 650 }
+  .dlv .lab .infotip { text-transform: none; letter-spacing: 0; font-weight: 400 }
   .dlv .big { font-size: 20px; font-weight: 650; margin: 2px 0 6px } .dlv .lv { grid-template-columns: 1fr } .dlv .lv i { height: 6px }
   .dlv p { font-size: 12.5px; color: var(--muted); margin: 8px 0 0; line-height: 1.5 }
   .dlv .btn { margin-top: 8px; white-space: normal; max-width: 100% }
@@ -319,7 +333,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         </div>
         <div class="panel" style="margin-top:12px"><div class="dlv" id="dvLevels"></div></div>
         <!-- what wants looking after on this drive, each a count, each opened where it is fixed -->
-        <div class="panel" style="margin-top:12px" id="dvHealthBox"><header><b>Health</b><span class="n">what wants looking after on this drive</span></header><div class="hl" id="dvHealth"></div></div>
+        <div class="panel" style="margin-top:12px" id="dvHealthBox"><header><span class="hico"><?= icon('health') ?></span><b>Health</b><span class="n">what needs you on this drive</span></header><div class="hl" id="dvHealth"></div></div>
         <div class="panel" style="margin-top:12px">
           <header><b>Folders</b><span class="n" id="dvAt"></span></header>
           <div class="crumbs" id="dvCrumbs"></div>
@@ -706,7 +720,7 @@ function show(which) {
 }
 document.addEventListener('click', function (e) {
   const a = e.target.closest && e.target.closest('[data-go-overview]'); if (!a) return;
-  e.preventDefault(); show('overview'); $('hctl').scrollIntoView({ block: 'start' });
+  e.preventDefault(); hOpen = true; show('overview'); if (window.lastState) drawHelper(window.lastState); $('hctl').scrollIntoView({ block: 'start' });   // a link to the switches opens them
 });
 document.querySelectorAll('.rail .nav[data-go]').forEach(function (b) {
   b.onclick = function (e) { e.preventDefault(); dctx = null; show(b.dataset.go); };
@@ -1428,10 +1442,10 @@ const pct = function (a, b) { return b ? (a >= b ? 100 : Math.floor(a / b * 100)
 function lvRow(lab, val, p) {
   return '<div class="lv"><span>' + lab + '</span><i><b style="width:' + p + '%"></b></i><em>' + val + '</em></div>';
 }
-function drvLevels(x) {
+function drvLevels(x, brief) {
   const L = x.levels; if (!L) return '';
   return '<div class="lvs">' +
-    lvRow('Searchable', x.now ? 'listing…' : L.n ? '✓' : '—', x.now ? 50 : L.n ? 100 : 0) +
+    (brief ? '' : lvRow('Searchable', x.now ? 'listing…' : L.n ? '✓' : '—', x.now ? 50 : L.n ? 100 : 0)) +
     lvRow('Playable', L.v ? pct(L.p, L.v) + '%' : 'no videos', pct(L.p, L.v)) +
     lvRow('Described', L.v ? pct(L.d, L.v) + '%' : 'no videos', pct(L.d, L.v)) + '</div>';
 }
@@ -1483,10 +1497,16 @@ function drawHealth() {
   if (arch) (s.happening || []).forEach(function (x) {        // everything happening, as the top bar says it
     html += '<div class="run"><b><span class="spin"></span>' + esc(x.what + (x.detail ? ' · ' + x.detail : '')) + '</b><span></span>' +
       (x.stop && s.can_stop && !s.stopping ? '<button class="btn quiet" type="button" id="dvStop">Stop</button>' : x.stop && s.stopping ? '<span class="note">Stopping after the file it is on…</span>' : x.page ? '<a class="btn quiet" href="' + esc(x.page) + '">Open</a>' : '') + '</div>'; });
-  if (arch) html += row(h.broken ? 'bad' : 'ok', h.looked ? n(h.broken) : '?', h.looked ? (h.broken ? 'broken files (' + n(h.sure) + ' ready to rescue) · looked ' + esc(whenWords(h.looked)) : 'broken files: none found ✓ · looked ' + esc(whenWords(h.looked))) : 'broken files: not looked for yet', '/rescue.php', h.broken ? 'Rescue' : 'Look');
-  if (arch) html += row(w && w.n ? 'warn' : 'ok', n(w && w.n), 'files waiting to be filed' + (w && w.n ? ' · ' + tb(w.b) : ''), '/structure.php#filein', 'File in');
-  if (arch) html += row(h.junk && h.junk.n ? 'warn' : 'ok', n(h.junk && h.junk.n), 'editing cache files' + (h.junk && h.junk.n ? ' · ' + tb(h.junk.b) + ', rebuilt by the editing software by itself' : ''), '/db/admin.php#cache=' + r, 'Cache');
-  if (arch) html += row(h.hold ? 'warn' : 'ok', h.hold ? tb(h.hold) : '0', 'in Recently Removed · space comes back with Delete All', '/db/admin.php#cache=' + r, 'Recently Removed');
+  // a row only for what has something to do: a number, a sentence, one button. What is fine is one line at the end.
+  const fine = [];
+  if (arch) {
+    if (!h.looked) html += row('warn', '?', 'broken files: not looked for yet', '/rescue.php', 'Look');
+    else if (h.broken) html += row('bad', n(h.broken), 'broken files (' + n(h.sure) + ' ready to rescue) · looked ' + esc(whenWords(h.looked)), '/rescue.php', 'Rescue');
+    else fine.push('no broken files (looked ' + esc(whenWords(h.looked)) + ')');
+    if (w && w.n) html += row('warn', n(w.n), 'files waiting to be filed · ' + tb(w.b), '/structure.php#filein', 'File in'); else fine.push('nothing waiting to be filed');
+    if (h.junk && h.junk.n) html += row('warn', n(h.junk.n), 'editing cache files · ' + tb(h.junk.b) + ', rebuilt by the editing software by itself', '/db/admin.php#cache=' + r, 'Cache'); else fine.push('no editing cache');
+    if (h.hold) html += row('warn', tb(h.hold), 'in Recently Removed · space comes back with Delete All', '/db/admin.php#cache=' + r, 'Recently Removed'); else fine.push('Recently Removed is empty');
+  }
   // previews: what could not be made (a broken file), and what is not made yet in a folder whose run is over
   // (prepRowShort, the same count as Describe's rows): each a count, with the one thing to press
   if (drvPrep) {
@@ -1495,10 +1515,10 @@ function drawHealth() {
     const short = shortIn.reduce(function (t, x) { return t + prepRowShort(x); }, 0);
     if (fails) html += '<div class="warn"><b>' + n(fails) + '</b><span>videos whose preview could not be made: broken or unfinished files</span><button class="btn quiet" type="button" id="dvWhy">See why</button></div>';
     if (short) html += '<div class="warn"><b>' + n(short) + '</b><span>videos with no preview yet, in ' + shortIn.length + (shortIn.length === 1 ? ' folder' : ' folders') + ' whose run is over</span><button class="btn quiet" type="button" id="dvRetry">Try again</button></div>';
-    if (!fails && !short && drvPrep.length) html += row('ok', '0', 'previews that could not be made, or are waiting on a run that is over', '', '');
+    if (!fails && !short && drvPrep.length) fine.push('no previews failed or left behind');
   }
-  html += row('', '—', 'duplicates: the same file twice on this drive', '/db/admin.php#dup=' + r, 'Find duplicates');
-  html += row('', '', 'Folders: move, rename, remove, as in Finder', '/structure.php?drive=' + r + '#tidy', 'Tidy up');
+  // Duplicates and Tidy up are tools, not health: they are the drive's tabs on top
+  html += '<div class="fine"><b>✓</b><span>' + (html ? 'Fine: ' : 'Nothing needs you here. ') + (fine.length ? fine.join(' · ') : (html ? 'nothing else was found' : 'Duplicates are looked for when you ask: the Duplicates tab on top.')) + '</span></div>';
   $('dvHealth').innerHTML = html;
   if ($('dvWhy')) $('dvWhy').onclick = function () { show('describe'); };
   if ($('dvRetry')) $('dvRetry').onclick = async function () {
@@ -1542,8 +1562,8 @@ async function loadDrive(fresh) {
   const T = r.total, top = drv.in === '';
 
   // the three levels, for the whole drive (or the folder open), each with what moves it on
-  const lv = function (lab, big, p, say, btn) {
-    return '<div><div class="lab">' + lab + '</div><div class="big">' + big + '</div><div class="lv"><i><b style="width:' + p + '%"></b></i></div>' +
+  const lv = function (lab, big, p, say, tip, btn) {
+    return '<div><div class="lab">' + lab + ' <span class="infotip" tabindex="0" data-tip="' + esc(tip) + '">i</span></div><div class="big">' + big + '</div><div class="lv"><i><b style="width:' + p + '%"></b></i></div>' +
       '<p>' + say + '</p>' + (btn || '') + '</div>';
   };
   // what can be done to a folder here: put it on the list, do it first, leave it out of the drive's switch
@@ -1562,14 +1582,16 @@ async function loadDrive(fresh) {
     : ' Previews of a drive kept where it is are made by the Rushes app on a Mac.';
   $('dvLevels').innerHTML =
     lv('Searchable by name', drv.now && !T.n ? 'Listing…' : n(T.n) + ' files', drv.now ? 50 : T.n ? 100 : 0,
-      drv.now ? esc(drv.now) + '. Files show up in Search as they are listed.' : tb(T.b) + ' · found in Search by their names and folders.' +
-        (arch ? '' : ' Listed again every night, while it is plugged in.')) +
+      drv.now ? esc(drv.now) : tb(T.b),
+      'Found in Search by their names and folders. Files show up as they are listed.' + (arch ? '' : ' Listed again every night, while it is plugged in.')) +
     lv('Playable', T.v ? pct(T.p, T.v) + '%' : 'No videos', pct(T.p, T.v),
-      T.v ? n(T.p) + ' of ' + n(T.v) + ' videos play in Search: a light preview of each was made, or it plays as it is.' + keptHere : 'Nothing here to make previews of.',
+      T.v ? n(T.p) + ' of ' + n(T.v) + ' videos' : 'Nothing here to make previews of.',
+      'A video is playable when it plays in Search: a light preview of it was made, or it plays as it is.' + keptHere,
       prepOk && (!top || !arch) && (T.v > T.p || T.v > T.d) ? '<button class="btn quiet" data-dv="prep" data-f="' + esc(prepAt(drv.in)) + '">Make previews and descriptions</button>'
         : arch && T.v > T.p ? '<p>Pick folders below: each goes on the list, previews first, then descriptions.</p>' : '') +
     lv('Described', T.v ? pct(T.d, T.v) + '%' : 'No videos', pct(T.d, T.v),
-      T.v ? n(T.d) + ' of ' + n(T.v) + ' videos described by the AI: every shot in words, and everything said, so Search finds what is in them. It needs the previews first.' : 'Nothing here to describe.');
+      T.v ? n(T.d) + ' of ' + n(T.v) + ' videos' : 'Nothing here to describe.',
+      'Described by the AI: every shot in words, and everything said, so Search finds what is in them. It needs the previews first.');
 
   // the archive: what the copies brought in, not on the shelf yet
   const w = T.wait;
@@ -1598,7 +1620,10 @@ async function loadDrive(fresh) {
   const isSrc = drv.roles && (drv.roles.indexOf('In Search') >= 0 || drv.roles.indexOf('To copy from') >= 0);
   $('dvActs').innerHTML = autoSwitch(drv, window.lastState).replace('class="more auto"', 'class="auto" style="flex-basis:100%"') +
     (prepOk ? '<button class="btn quiet" data-dv="describe">Previews and descriptions, in order</button>' : '') +
-    (isSrc && !arch ? '<button class="btn quiet" data-dv="unsource">Remove from Rushes</button>' : '');
+    (isSrc && !arch ? '<button class="btn quiet" data-dv="unsource">Remove from Rushes</button>' : '') +
+    (!arch && drv.kind !== 'card' && (window.lastState || {}).can_make_archive !== false && mkOpen !== drv.path ? '<button class="btn quiet" data-mk="' + esc(drv.path) + '">Make this the archive…</button>' : '') +
+    '<div id="dvMk" style="flex-basis:100%">' + (mkSaid ? '<div class="note">' + esc(mkSaid) + '</div>' : '') + mkPanel(drv, (((window.lastState || {}).drives_in || []).find(function (y) { return y.kind === 'archive'; }) || {}).name || (window.lastState || {}).archive_name || 'the archive now') + '</div>';
+  mkBind($('dvActs'), loadDrive);
 
   $('dvActs').querySelectorAll('[data-auto]').forEach(function (b) { b.onclick = function () { autoSet(drv, b.dataset.on === '1', b); }; });
   document.querySelectorAll('#pane-drive [data-in]').forEach(function (a) {
@@ -1661,7 +1686,7 @@ async function loadDrive(fresh) {
 }
 // Make this the archive (HOW-IT-WORKS.md → Changing the archive): one question, on the drive itself: what the
 // archive now becomes. Kept open across redraws (mkOpen); asked twice before it happens.
-let mkOpen = '', mkOld = '', mkSaid = '';
+let mkOpen = '', mkOld = '', mkSaid = '', alsoOpen = false;
 function mkPanel(x, oldName) {
   if (mkOpen !== x.path) return '';
   const o = function (v, t, sub) {
@@ -1673,6 +1698,32 @@ function mkPanel(x, oldName) {
     '<div class="btns"><button class="btn" data-mkgo="' + esc(x.path) + '" data-name="' + esc(x.name) + '"' + (mkOld ? '' : ' disabled') + '>Make ' + esc(x.name) + ' the archive</button>' +
     '<button class="lnk" data-mkno="1">Cancel</button></div>' +
     '<div class="note" style="margin-top:6px">Nothing is moved, copied or deleted. Every part of Rushes switches to it at once, and it is listed straight away.</div></div>';
+}
+function mkBind(root, redraw) {
+  root.querySelectorAll('[data-mk]').forEach(function (b) {
+    b.onclick = function () { mkOpen = b.dataset.mk; mkOld = ''; redraw(); };
+  });
+  root.querySelectorAll('[data-mkno]').forEach(function (b) {
+    b.onclick = function () { mkOpen = ''; mkOld = ''; redraw(); };
+  });
+  root.querySelectorAll('[name=mkOld]').forEach(function (r) {
+    r.onchange = function () { mkOld = r.value; const g = root.querySelector('[data-mkgo]'); if (g) g.disabled = false; };
+  });
+  root.querySelectorAll('[data-mkgo]').forEach(function (b) {
+    b.onclick = async function () {
+      if (!mkOld) return;
+      if (!sure(b, 'Every part of Rushes switches to ' + b.dataset.name + ' now. Nothing on any drive is moved or deleted.', 'mk:' + b.dataset.mkgo + ':' + mkOld)) return;
+      b.disabled = true; b.textContent = 'Switching…';
+      try {
+        const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'make_archive', drive: b.dataset.mkgo, old: mkOld }) })).json();
+        if (x.error) throw new Error(x.error);
+        mkOpen = ''; mkOld = '';
+        mkSaid = 'Running ✓ · ' + x.said + '.';
+        setTimeout(function () { mkSaid = ''; }, 120000);          // Activity keeps it after that
+        redraw(); setTimeout(load, 1500);
+      } catch (e) { b.disabled = false; b.textContent = 'Make ' + b.dataset.name + ' the archive'; oops('Did not happen: ' + e.message); }
+    };
+  });
 }
 function drawDrives(d) {
   const ins = d.drives_in || [], other = d.drives_other || [];
@@ -1689,21 +1740,23 @@ function drawDrives(d) {
       return '<div class="drv-c' + (x.kind === 'archive' ? ' arch' : '') + (x.levels ? ' open" data-open="' + esc(x.path) + '" title="Open ' + esc(x.name) : '') + '"><div class="top">' + DRV_ICON[x.kind] +
         '<div style="min-width:0"><b>' + esc(x.name) + '</b><div class="kind">' + DRV_KIND[x.kind] + '</div></div></div>' +
         drvMeter(x) +
-        (x.files != null && (x.kind === 'archive' || x.roles.indexOf('In Search') >= 0)
-          ? '<div class="inS">' + (x.files ? x.files.toLocaleString() + ' files in Search · ' + tb(x.bytes) : x.now ? '' : 'Not in Search yet') + '</div>' : '') +
-        '<div class="roles">' + x.roles.map(function (r) { return '<span>' + esc(r) + '</span>'; }).join('') + '</div>' +
         (x.now ? '<div class="lnow"><span class="spin" style="margin-right:6px"></span>' + esc(x.now) + '</div>' : '') +
-        drvLevels(x) +
+        drvLevels(x, true) +
         (x.levels && x.levels.wait && x.levels.wait.n ? '<div class="more"><span class="bad" style="color:var(--warn)">' + x.levels.wait.n.toLocaleString() + ' files waiting to be filed' +
           (x.kind === 'archive' && d.copy && !d.copy.stale && d.copy.phase === 'tidying' ? ' · being filed now' : '') + '</span></div>' : '') +
-        autoSwitch(x, d) +
-        '<div class="acts">' + (own ? '<button class="lnk" data-unsource="' + esc(x.path) + '" data-name="' + esc(x.name) + '">Remove from Rushes</button>' : '') +
-          (x.roles.indexOf('To copy from') >= 0 ? ' · <button class="lnk" data-how="in_place" data-src="' + esc(x.path) + '" title="Kept where it is: nothing is copied or moved">Add to Rushes, where it is</button>' : '') +
-          (canMk && x.kind !== 'archive' && x.kind !== 'card' && mkOpen !== x.path ? (own ? ' · ' : '') + '<button class="lnk" data-mk="' + esc(x.path) + '">Make this the archive…</button>' : '') +
-        '</div>' + mkPanel(x, archNow) +
+        // on hover, the rest: all of it is on the drive's page too (a phone has no hover)
+        '<div class="xtra">' +
+          (x.files != null && (x.kind === 'archive' || x.roles.indexOf('In Search') >= 0)
+            ? '<div>' + (x.files ? x.files.toLocaleString() + ' files in Search · ' + tb(x.bytes) : x.now ? 'Being listed' : 'Not in Search yet') + '</div>' : '') +
+          '<div class="roles">' + x.roles.map(function (r) { return '<span>' + esc(r) + '</span>'; }).join('') + '</div>' +
+          (x.levels && x.levels.v ? '<div>' + x.levels.v.toLocaleString() + ' videos' + (x.auto ? ' · kept playable and described' : '') + '</div>' : '') +
+          '<div class="go">Click to open · right click for what can be done</div></div>' +
+        (x.roles.indexOf('To copy from') >= 0 ? '<div class="acts"><button class="lnk" data-how="in_place" data-src="' + esc(x.path) + '" title="Kept where it is: nothing is copied or moved">Add to Rushes, where it is</button></div>' : '') +
+        mkPanel(x, archNow) +
         '</div>';
     }).join('') + '</div>' +
-    (other.length ? '<div class="also"><div class="note" style="margin:4px 0 2px">Also on this Mac: Rushes sees them, and does nothing with them.</div>' +
+    (other.length ? '<details class="also" id="alsoD"' + (alsoOpen || other.some(function (x) { return x.path === mkOpen; }) ? ' open' : '') + '><summary>Also on this ' + (ON_MAC ? 'Mac' : 'machine') + ': ' +
+        other.length + (other.length === 1 ? ' drive' : ' drives') + ' Rushes sees and does nothing with <small>' + esc(other.map(function (x) { return x.name; }).join(', ')) + '</small></summary>' +
       other.map(function (x) {
         return '<div class="row">' + DRV_ICON[x.kind] + '<span class="nm">' + esc(x.name) +
           '<small>' + DRV_KIND[x.kind] + (x.total ? ' · ' + tb(x.total - x.free) + ' on it' : '') + '</small></span>' +
@@ -1713,8 +1766,9 @@ function drawDrives(d) {
               '<button class="btn quiet" data-copyfrom="' + esc(x.path) + '">Copy into the archive…</button>' +
               (canMk && mkOpen !== x.path ? '<button class="btn quiet" data-mk="' + esc(x.path) + '">Make it the archive…</button>' : '')) +
           mkPanel(x, archNow) + '</div>';
-      }).join('') + '</div>' : '');
+      }).join('') + '</details>' : '');
   $('drivesNow').hidden = pane !== 'overview' || (!ins.length && !other.length);
+  if ($('alsoD')) $('alsoD').ontoggle = function () { alsoOpen = this.open; };
   $('drivesNow').querySelectorAll('[data-addsrc]').forEach(function (b) {
     b.onclick = async function () {
       if (!sure(b, 'Kept where it is: nothing on it is copied, moved or changed. Its files become searchable, and its folders can be previewed and described. Listing ' + (b.dataset.size ? b.dataset.size + ' ' : '') + 'takes a while on a big share.', 'add:' + b.dataset.addsrc)) return;
@@ -1737,44 +1791,7 @@ function drawDrives(d) {
       } catch (e) { b.disabled = false; b.textContent = 'Add to Rushes'; oops('Did not happen: ' + e.message); }
     };
   });
-  $('drivesNow').querySelectorAll('[data-mk]').forEach(function (b) {
-    b.onclick = function () { mkOpen = b.dataset.mk; mkOld = ''; drawDrives(d); };
-  });
-  $('drivesNow').querySelectorAll('[data-mkno]').forEach(function (b) {
-    b.onclick = function () { mkOpen = ''; mkOld = ''; drawDrives(d); };
-  });
-  $('drivesNow').querySelectorAll('[name=mkOld]').forEach(function (r) {
-    r.onchange = function () { mkOld = r.value; const g = $('drivesNow').querySelector('[data-mkgo]'); if (g) g.disabled = false; };
-  });
-  $('drivesNow').querySelectorAll('[data-mkgo]').forEach(function (b) {
-    b.onclick = async function () {
-      if (!mkOld) return;
-      if (!sure(b, 'Every part of Rushes switches to ' + b.dataset.name + ' now. Nothing on any drive is moved or deleted.', 'mk:' + b.dataset.mkgo + ':' + mkOld)) return;
-      b.disabled = true; b.textContent = 'Switching…';
-      try {
-        const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'make_archive', drive: b.dataset.mkgo, old: mkOld }) })).json();
-        if (x.error) throw new Error(x.error);
-        mkOpen = ''; mkOld = '';
-        mkSaid = 'Running ✓ · ' + x.said + '.';
-        setTimeout(function () { mkSaid = ''; }, 120000);          // Activity keeps it after that
-        drawDrives(d); setTimeout(load, 1500);
-      } catch (e) { b.disabled = false; b.textContent = 'Make ' + b.dataset.name + ' the archive'; oops('Did not happen: ' + e.message); }
-    };
-  });
-  $('drivesNow').querySelectorAll('[data-unsource]').forEach(function (b) {
-    b.onclick = async function () {
-      if (!sure(b, 'Rushes stops listing ' + b.dataset.name + ': its files leave Search. Nothing on the drive is touched.', 'unsrc:' + b.dataset.unsource)) return;
-      b.disabled = true; b.textContent = 'removing…';
-      try {
-        const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'unsource', drive: b.dataset.unsource }) })).json();
-        if (x.error) throw new Error(x.error);
-        b.textContent = 'Removed ✓';
-      } catch (e) { b.disabled = false; b.textContent = 'Remove from Rushes'; oops('Did not happen: ' + e.message); }
-    };
-  });
-  $('drivesNow').querySelectorAll('[data-auto]').forEach(function (b) {
-    b.onclick = function () { autoSet((d.drives_in || []).find(function (y) { return y.path === b.dataset.auto; }), b.dataset.on === '1', b); };
-  });
+  mkBind($('drivesNow'), function () { drawDrives(d); });
   $('drivesNow').querySelectorAll('[data-open]').forEach(function (c) {
     const x = (d.drives_in || []).find(function (y) { return y.path === c.dataset.open; });
     c.oncontextmenu = function (e) { if (x) window.driveMenu(e, x, d); };     // everything that can be done to it, at the pointer
@@ -1868,7 +1885,7 @@ function drawNow(d) {
 // ── the helper and its buttons ─────────────────────────────────────────────
 // Each button asks once more on the button itself ("Sure?"), then says what
 // happened. The answer is read back from the helper, never assumed.
-let armed = { what: '', until: 0 }, said = { text: '', until: 0 };
+let armed = { what: '', until: 0 }, said = { text: '', until: 0 }, hOpen = false;
 function drawHelper(d) {
   const h = d.helper || {}, el = $('hctl');
   el.hidden = pane !== 'overview';   // every on/off switch in one place: Overview, the dashboard
@@ -1903,7 +1920,16 @@ function drawHelper(d) {
         '<div class="row"><span class="dot ' + (h.fresh ? (h.paused ? '' : 'ok') : 'off') + '"></span><div class="t">' +
           esc([how, seen].filter(Boolean).join(' · ') + updating + doing + proven) + (late ? '<small>' + esc(late) + '</small>' : '') +
           (weak ? '<small class="amber"><b>' + esc(weak) + '</b></small>' : '') + '</div>' +
-          '<button class="btn quiet" data-h="nudge">Try again now</button></div>' +
+          '<button class="btn quiet" data-h="nudge">Try again now</button></div>'
+      : '') +
+    // every switch, folded into one line that says which are off; it opens, and stays as it was left
+    (function () {
+      const all = (h.label ? [[!h.paused, 'Copy footage'], [!h.describe_paused, 'Describe footage'], [!h.check_paused, 'Check copies'], [!h.no_reconnect, 'Reconnect network drives']] : [])
+        .concat([[!off, ON_MAC ? 'Rushes\' minute\'s work' : 'Rushes on the server']]);
+      const offs = all.filter(function (x) { return !x[0]; }).map(function (x) { return x[1]; });
+      return '<details id="hSw"' + (hOpen ? ' open' : '') + '><summary><b>Switches</b> · ' + (offs.length ? '<span class="amber">Off: ' + esc(offs.join(', ')) + '</span>' : 'all ' + all.length + ' on') + '</summary>';
+    })() +
+    (h.label ?
         sw(!h.paused, ['resume', 'pause'], 'Copy footage', 'Off pauses copying at its next safe point; nothing is lost.' + ask, !h.fresh) +
         sw(!h.describe_paused, ['describe-resume', 'describe-pause'], 'Describe footage', 'Off pauses describing; files already described are kept. Copying is not affected.' + ask, !h.fresh) +
         sw(!h.check_paused, ['check-resume', 'check-pause'], 'Check copies', (weak ? 'Not running: no ASC MHL record to check against (see above). ' : '') + 'When there is nothing to copy, copies are read again against their fingerprints. Off pauses it; where it got to is kept.' + ask, !h.fresh) +
@@ -1913,6 +1939,7 @@ function drawHelper(d) {
     sw(!off, ['start-runner', 'stop-runner'], ON_MAC ? 'Rushes\' minute\'s work' : 'Rushes on the server', off
       ? 'Off: nothing runs ' + WHERE + ' (no jobs, no checks, nothing touching the archive) until you turn it on. These pages keep working.'
       : 'Its jobs and checks, once a minute. Off stops all of it, for a disk rebuild or repairs, until you turn it on. These pages keep working.', false) +
+    '</details>' +
     (stuck ? '<div class="alarm"><p><b>' + esc(cur.split('/').pop()) + ' stopped at ' + esc(clock(d.transfer.updated)) +
       ' and has not started again.</b> The helper keeps retrying by itself. If it keeps stopping — a file it cannot read, ' +
       'a source that drops — skip this folder for now: nothing already copied is lost, and ticking it again in Transfers brings it back.</p>' +
@@ -1921,6 +1948,7 @@ function drawHelper(d) {
     (now < said.until ? '<p class="note">' + esc(said.text) + '</p>' : '') +
     (!h.fresh && h.how !== 'service' && h.mode === 'external'
       ? '<p class="note">Start it from Setup → 04 Helper, or install it there once so it starts by itself.</p>' : '');
+  if ($('hSw')) $('hSw').ontoggle = function () { hOpen = this.open; };
   el.querySelectorAll('[data-h]').forEach(function (b) {
     b.onclick = async function () {
       const what = b.dataset.h;
