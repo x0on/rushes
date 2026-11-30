@@ -9,11 +9,9 @@ $NAV = 'search';
 require __DIR__ . '/db/config.php';
 $S    = settings();
 $host = parse_url($S['archive']['url'] ?? '', PHP_URL_HOST) ?: ($_SERVER['SERVER_NAME'] ?? '');
-$share = basename(archive_dir());
-// The two usual ways a computer sees the archive, worked out here so nobody
-// has to type a path: a Mac mounts the share under /Volumes, and Windows can
-// open it by the server's address without mapping a drive letter.
-$paths = ['mac' => '/Volumes/' . $share, 'pc' => '\\\\' . $host . '\\' . $share];
+// The two usual ways a computer sees the archive, worked out so nobody has to
+// type a path (config.php: archive_paths).
+$paths = archive_paths(archive_dir(), $host);
 $slug = (string)($_GET['p'] ?? '');
 ?><!doctype html>
 <html lang="en">
@@ -191,7 +189,9 @@ async function show() {
   if ($('copyGo')) copyWire(total);
 
   // which computer this is — remembered, or guessed from the browser
-  const saved = store.get('archiveBase');
+  let saved = store.get('archiveBase');
+  // the guess earlier versions saved took only the archive's last folder: wrong for a folder inside a share. Guess again.
+  if (saved && PATHS.old.indexOf(saved) >= 0 && saved !== PATHS.mac && saved !== PATHS.pc) saved = '';
   const guess = /Win/i.test(navigator.platform || navigator.userAgent) ? 'pc' : 'mac';
   setBase(saved ? (saved === PATHS.mac ? 'mac' : saved === PATHS.pc ? 'pc' : 'other') : guess, saved);
   document.querySelectorAll('[data-os]').forEach(function (b) { b.onclick = function () { setBase(b.dataset.os); }; });

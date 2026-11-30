@@ -1395,7 +1395,9 @@ $('big').addEventListener('click', function (e) { if (e.target === $('big')) $('
 
 // The path as this computer reaches it, for Copy path
 function localPath(p) {
-  const mine = store('archiveBase');
+  let mine = store('archiveBase');
+  // the guess earlier versions saved took only the archive's last folder (pull.php): wrong for a folder inside a share
+  if (mine === '/Volumes/' + ARCHIVE.split('/').pop() && ARCHIVE.indexOf('/Volumes/') === 0 && mine !== ARCHIVE) mine = '';
   return !p.startsWith(ROOT) ? p : mine ? (/^([A-Za-z]:|\\\\)/.test(mine)
       ? mine + '\\' + short(p).replace(/\//g, '\\') : mine + '/' + short(p))
     : p.replace(ARCHIVE, LOCAL);

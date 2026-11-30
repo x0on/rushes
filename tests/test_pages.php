@@ -91,5 +91,12 @@ check(str_contains($html, 'id="password"') && str_contains($html, 'id="exports"'
 ob_start(); include "$root/app/structure.php"; $html = ob_get_clean();
 check(str_contains($html, 'id="tidy"') && !str_contains($html, 'name="list"') && !str_contains($html, 'id="rlGo"'), 'Reorganize is only the tidy-up');
 check(str_contains($html, 'class="side"') && str_contains($html, "fetch('/db/state.php") && str_contains($html, 'tops.map('), 'Reorganize has the Activity column, and its list folds by top folder');
+// The path another computer reaches the archive by (the pull page; Copy path in Search). An archive that is a folder
+// inside a share keeps the share's name: Copy path once left it out, and gave a path that did not exist.
+$ap = archive_paths('/Volumes/Share$/VIDEOS', 'nas');
+check($ap['mac'] === '/Volumes/Share$/VIDEOS' && $ap['pc'] === '\\\\nas\\Share$\\VIDEOS', 'an archive that is a folder inside a share is reached through the share');
+check(in_array('/Volumes/VIDEOS', $ap['old'], true) && !in_array($ap['mac'], $ap['old'], true), 'the guess saved by earlier versions is known, so it can be replaced');
+$ap = archive_paths('/share/VIDEO', 'nas');
+check($ap['mac'] === '/Volumes/VIDEO' && $ap['pc'] === '\\\\nas\\VIDEO', 'an archive that is a whole share is reached by its name, as before');
 $done = true;
 echo "Page tests complete.\n";
