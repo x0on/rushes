@@ -64,8 +64,13 @@ check(str_contains($html, 'id="now"') && str_contains($html, 'id="transferSummar
 check(str_contains($html, 'helperNow') && str_contains($html, 'tokens.css?v='), 'shared top bar with live words and a fresh stylesheet');
 check(str_contains($html, 'id="rlGo"') && !str_contains($html, 'id="pane-tools"') && str_contains($html, "'/setup.php#tools'"),
       "relinking after a tidy-up is in Editors' projects; Jobs and tools is in Setup, and an old link lands there");
-check(str_contains($html, '<h2>Drives</h2>') && str_contains($html, '<h2>Transfer</h2>') && str_contains($html, '<h2>Footage</h2>') && str_contains($html, '<span class="lb">Copying</span>') && str_contains($html, "pane !== 'overview'"),
-      'the menu: Overview, the drives, then Transfer, Footage and System; the switches only on Overview');
+check(str_contains($html, '<h2>Drives</h2>') && str_contains($html, '<span class="lb">Copying</span>') && str_contains($html, '<span class="lb">Describe</span>') && str_contains($html, "pane !== 'overview'")
+      && !str_contains($html, '<span class="lb">Tidy up</span>') && !str_contains($html, '<span class="lb">Duplicates</span>') && !str_contains($html, '<span class="lb">Cache</span>') && !str_contains($html, '<span class="lb">Rescue</span>'),
+      'the menu: Overview, the drives, then what works between drives (Copying, Describe, Editors\' projects, Setup); the switches only on Overview');
+check(str_contains($html, "['tidy', 'Tidy up'") && str_contains($html, "['dup', 'Duplicates'") && str_contains($html, "['rescue', 'Rescue'") && str_contains($html, "['cache', 'Cache'") && str_contains($html, "['filein', 'File in'"),
+      'what left the menu is still on the drive: Tidy up, File in, Rescue, Duplicates, Cache');
+check(str_contains($html, 'class="side-dot"') && str_contains($html, "'side-open'") && !str_contains($html, 'rushes-side-min') && str_contains($html, "ev.key === 'Escape'"),
+      'Activity is a strip that opens over the page: a dot while something runs, closed by Esc or a click outside, never remembered open');
 check(str_contains($html, 'data-fold="rail"') && str_contains($html, 'id="dvHealth"') && str_contains($html, 'id="dvBar"') && str_contains($html, "window.addEventListener('hashchange'"),
       "a drive's page: its bar, its Health, an address of its own (#drive=); the side panel folds");
 check(str_contains($html, 'id="dBoxes"') && !str_contains($html, 'id="dFolders"') && str_contains($html, "action: 'pick'"),

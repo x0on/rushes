@@ -1025,7 +1025,6 @@ async function loadCache() {
     $('cKeepN').textContent = '(' + d.keep.length + ' kinds, ' + d.keep.reduce(function (a, x) { return a + x.files; }, 0).toLocaleString() + ' files)';
     $('cEx').textContent = d.examples.join('\n') || 'Nothing to move.';
     $('cMove').disabled = !n;
-    $('nCache').textContent = n ? tb(b) : '';
   } catch (e) {
     $('cRows').innerHTML = '<div class="empty">Could not count the cache: ' + esc(e.message) + '</div>';
   }

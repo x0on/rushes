@@ -224,6 +224,9 @@ a:hover { text-decoration: underline }
 .rail-fold button, .side-fold { font: inherit; font-size: 12px; color: var(--faint); background: none; border: 1px solid transparent; border-radius: 6px; padding: 2px 7px; cursor: pointer }
 .rail-fold button:hover, .side-fold:hover { border-color: var(--line); color: var(--fg) }
 .rail-min .rail-fold { justify-content: center }
+.rail-sep { margin: 10px 9px; border-top: 1px solid var(--line) }
+.rail-min .rail-sep { margin: 8px 12px }
+.rail-narrow { display: none }
 .rail .drv-nav .ico { color: var(--accent-text, var(--accent)) }
 .rail-foot { margin-top: auto; padding: 12px 9px 4px; border-top: 1px solid var(--line-soft);
              font-size: 11.5px; color: var(--muted); flex: none }
@@ -380,7 +383,8 @@ code, .code { font-family: var(--mono); font-size: 12px; background: var(--code-
   .with-rail { grid-template-columns: minmax(0, 1fr) }
   .rail { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row;
           overflow-x: auto; padding: 8px }
-  .rail h2, .rail-foot { display: none }
+  .rail h2, .rail-foot, .rail-sep { display: none }
+  .rail-narrow { display: contents }
   .nav { width: auto; white-space: nowrap }
   .app { height: auto; overflow: visible }
 }
