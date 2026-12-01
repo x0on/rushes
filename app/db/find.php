@@ -100,6 +100,8 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   .dd hr { border: 0; border-top: 1px solid var(--line); margin: 5px 0 }
   .pm { position: relative }
   .pm .dd { right: 0 }
+  .dd .prow { display: flex; align-items: center } .dd .prow a { flex: 1; min-width: 0 }
+  .dd .prow button { width: auto; flex: none; padding: 6px 9px; color: var(--muted); justify-content: center } .dd .prow button.sure { color: var(--bad, #c0392b); font-weight: 600 }
   #recentDd { left: 0; right: 0 }
   /* the tool strip down the left edge, always there; the Filters panel beside it when wanted */
   .with-rail { grid-template-columns: 50px 280px minmax(0, 1fr) }
@@ -243,6 +245,8 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
         background: none; color: var(--fg); cursor: pointer; padding: 0 }
   .ib svg { width: 17px; height: 17px }
   .ib:hover { background: var(--raised) }
+  .dlb { padding: 7px 14px; border: 1.5px solid var(--fg); background: none; color: var(--fg); font: 600 13px var(--font); cursor: pointer; white-space: nowrap }
+  .dlb:hover { background: var(--raised) } .pv-dl [data-dln] { margin-left: 10px; font-size: 12.5px; color: var(--muted) }
   .ib.go-pull { background: var(--accent); border-color: var(--accent); color: var(--accent-fg) }      /* the one action we want taken */
   .ib.go-pull:hover { filter: brightness(1.12) }
   .ib.in { background: var(--ok); border-color: var(--ok); color: #fff }
@@ -349,7 +353,7 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
 
   /* ── the Viewer: Search alone, opened from the archive; nothing that only Rushes can do ── */
   .vw .topbar a.tab, .vw .topbar .pulse, .vw .topbar .slow, .vw #hMenu, .vw #hHere, .vw #hWho, .vw #pbOpen,
-  .vw [data-act="copy"], .vw [data-do="copy"], .vw [data-do="folder"], .vw [data-do="proxy"], .vw #pullsDd a[href="/pull.php"] { display: none !important }
+  .vw [data-act="copy"], .vw [data-do="copy"], .vw [data-do="proxy"], .vw #pullsDd a[href="/pull.php"] { display: none !important }
   .pv-dl { margin: 8px 0 0; font-size: 13px; color: var(--muted) } .pv-dl b { color: var(--fg) } .pv-dl [data-dln] { margin-left: 6px }
   .vw-note { color: var(--muted); font-size: 12.5px; margin-left: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
   .vw .pullbar { gap: 8px } .vw #ppList { left: 0 }
@@ -978,6 +982,13 @@ function stopTiles(but) {
     f.classList.remove('playing');
   });
 }
+// Sound: a clip starts muted (most of the footage is seen, not heard). The player's own speaker turns it on,
+// and that is remembered in this browser until it is turned off again.
+const soundOn = function () { try { return localStorage.getItem('rushes-sound') === '1'; } catch (e) { return false; } };
+const keepSound = function (v) {
+  v.muted = !soundOn();
+  v.onvolumechange = function () { try { localStorage.setItem('rushes-sound', v.muted || v.volume === 0 ? '0' : '1'); } catch (e) {} };
+};
 function playTile(el) {
   if (el.classList.contains('playing')) return;
   const r = el.dataset.t !== undefined ? videos.rows[+el.dataset.k.slice(1)] : KNOWN[el.dataset.p];
@@ -986,7 +997,7 @@ function playTile(el) {
   const img = el.querySelector('img'), t = +el.dataset.t || 0, v = document.createElement('video');
   // its controls come a moment after it starts: a browser's player keeps a click on its middle to itself, so the second
   // click of a double click was never heard, and nothing opened large (0.14.5 opened only from the picture's edges)
-  v.autoplay = true; v.playsInline = true; if (img) v.poster = img.currentSrc || img.src;
+  v.autoplay = true; v.playsInline = true; keepSound(v); if (img) v.poster = img.currentSrc || img.src;
   setTimeout(function () { v.controls = true; }, 500);
   v.src = playUrl(el.dataset.p) + (t ? '#t=' + t : '');
   v.onerror = function () { stopTiles(); say('Its preview would not play (is the archive there?).'); };
@@ -1254,7 +1265,7 @@ function render(where) {
       // plays it instead), so the browser's own player does it: a right click on the video has "Save video as…",
       // and its ⋮ menu has Download. Said where it is needed, by a button and in the right-click menu.
       (!RUSHES.viewer ? ''
-       : canPlay ? '<p class="pv-dl"><button class="ib" data-do="dl">Download this preview…</button><span data-dln></span></p>'
+       : canPlay ? '<p class="pv-dl"><button class="dlb" data-do="dl">Download this preview…</button><span data-dln></span></p>'
        : picture ? '<p class="pv-dl">To save this picture: right-click it, then <b>Save image as…</b></p>'
        : noProxy ? '<p class="pv-dl">Nothing to download here. Add it to your pull and send the request: an editor can make it a video any computer opens.</p>' : '');
   const shotsBox = st.shots.length ? '<div class="sec">In this video' + (big ? ' · ' + (function (n) { return n + ' shot' + (n === 1 ? '' : 's'); })(st.shots.filter(function (s) { return s.kind === 'shot'; }).length) : '') + '</div>' + strip(st, found) : '';
@@ -1334,8 +1345,8 @@ function startVideo(box, path, t, st) {
   const was = pv.querySelector('img');               // the shot's still stays on screen while the proxy loads
   if (box.id === 'inspect') stopTiles();
   quiet(pv); pv.onclick = null;                      // the picture started it; from here the player's own controls do (a click on Pause is not "play")
-  pv.innerHTML = '<video controls autoplay playsinline' + (was ? ' poster="' + esc(was.getAttribute('src')) + '"' : '') + ' src="' + esc(playUrl(path)) + (t ? '#t=' + t : '') + '"></video>';
-  const v = pv.querySelector('video');
+  pv.innerHTML = '<video controls autoplay playsinline' + (soundOn() ? '' : ' muted') + (was ? ' poster="' + esc(was.getAttribute('src')) + '"' : '') + ' src="' + esc(playUrl(path)) + (t ? '#t=' + t : '') + '"></video>';
+  const v = pv.querySelector('video'); keepSound(v);
   v.onloadeddata = function () { if (note) note.textContent = 'Playing its proxy' + (t ? ' from ' + tcode(t) : '') + ' (the original stays where it is).'; };
   v.onerror = function () { if (note) note.textContent = 'No proxy to play yet. Proxies are made in Manage → Describe.'; };
   // the description and the strip follow what is on screen as it plays
@@ -1581,11 +1592,22 @@ $('pBtn').onclick = async function () {
   try { pulls = await pullsList(); } catch (e) { dd.innerHTML = '<a>Could not list pulls: ' + esc(e.message) + '</a>'; return; }
   dd.innerHTML = pulls.slice(0, 8).map(function (p) {
     const on = PULL && PULL.slug === p.slug;
-    return '<a href="/pull.php?p=' + encodeURIComponent(p.slug) + '"' + (on ? ' class="on" title="the one being filled"' : '') + '>' +
-      (on ? '● ' : '') + esc(p.name) + '<span class="n">' + p.n + '</span></a>'; }).join('') +
+    const row = '<a href="/pull.php?p=' + encodeURIComponent(p.slug) + '"' + (on ? ' class="on" title="the one being filled"' : '') + '>' +
+      (on ? '● ' : '') + esc(p.name) + '<span class="n">' + p.n + '</span></a>';
+    return RUSHES.viewer ? '<div class="prow">' + row + '<button type="button" data-pdel="' + esc(p.slug) + '" data-name="' + esc(p.name) + '" title="Delete this pull" aria-label="Delete the pull ' + esc(p.name) + '">✕</button></div>' : row; }).join('') +
     (pulls.length ? '<hr>' : '') +
     '<button id="pdNew">Fill another pull…</button>' + (RUSHES.viewer ? '' : '<button id="pdReq" title="A request someone sent from the Viewer, in an email">Paste a request…</button>') + '<a href="/pull.php">All pulls</a>';
   $('pdNew').onclick = function () { dd.hidden = true; pending = null; openPullDlg(); };
+  // two clicks: the first asks, the second deletes. Only the list of clips goes; no file is touched.
+  dd.querySelectorAll('[data-pdel]').forEach(function (b) {
+    b.onclick = async function (ev) {
+      ev.stopPropagation();
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Delete?'; b.classList.add('sure'); return; }
+      try { await pullPost({ action: 'delete', p: b.dataset.pdel }); } catch (e) { say('Could not delete: ' + e.message); return; }
+      if (PULL && PULL.slug === b.dataset.pdel) { PULL = null; store('pull', ''); IN = new Set(); await refreshPull(); if (BIG && $('big').open) render('big'); if (PANEL) render('panel'); }
+      b.closest('.prow').remove(); say('Deleted the pull ' + b.dataset.name + '. No file was touched.');
+    };
+  });
   if ($('pdReq')) $('pdReq').onclick = function () { dd.hidden = true; pasteRequest(); };
 };
 // A request from the Viewer: someone without Rushes gathered clips there and sent them in an email. The email's words

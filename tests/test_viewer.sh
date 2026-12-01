@@ -144,9 +144,12 @@ Q
 V=$(python3 -c 'import sqlite3, sys; print(sqlite3.connect(sys.argv[1]).execute("SELECT vkey FROM labels WHERE vkey IS NOT NULL AND vkey != \"\" LIMIT 1").fetchone()[0])' "$W/rushes.sqlite")
 python3 -c 'import sys, urllib.parse as u; print("q=&v=" + u.quote(sys.argv[1])); print("q=&limit=1&p=" + u.quote(sys.argv[2] + "/VIDEOS/Parks/2025/Kite Day/Kite Promo.mp4"))' "$V" "$A" >> "$R/ask.txt"
 python3 -c 'import sqlite3, sys; [print("shots=" + r[0]) for r in sqlite3.connect(sys.argv[1]).execute("SELECT DISTINCT fp FROM moments LIMIT 4")]' "$W/rushes.sqlite" >> "$R/ask.txt"
+# Open folder: a folder's own files and the folders in it, the same from both
+python3 -c 'import sys, urllib.parse as u; a = sys.argv[1]; [print("q=&sort=name&dir=" + u.quote(a + d) + x) for d, x in (("/VIDEOS/Parks/2025/Kite Day", ""), ("/VIDEOS/Parks", ""), ("/VIDEOS", "&kind=video"), ("", ""), ("/VIDEOS/Parks/2025/Kite Day/", "&kind=image"))]' "$A" >> "$R/ask.txt"
 node "$HERE/tests/viewer_agree.js" "$A/_rushes/viewer" "$U" "$R/Viewer.html" "$HERE/app/db/viewer.js" < "$R/ask.txt" > "$R/agree.txt" 2>&1 \
   && ok "the Viewer answers as Rushes does: $(tail -1 "$R/agree.txt")" || { grep -A8 "^FAIL" "$R/agree.txt" | head -60; tail -12 "$R/agree.txt"; no "the Viewer and Rushes differ: $(tail -1 "$R/agree.txt")"; }
-grep -c "^PASS" "$R/agree.txt" | grep -q "^56$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
+grep -c "^PASS" "$R/agree.txt" | grep -q "^61$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
+grep "^PASS q=&sort=name&dir=.*Kite%20Day " "$R/agree.txt" | grep -qv "; 0 files" && ok "Open folder: a folder's files and folders, the same from the Viewer as from Rushes" || no "open folder: $(grep 'dir=' "$R/agree.txt" | head -3)"
 grep "^PASS q=kite&byname=1&limit=120 " "$R/agree.txt" | grep -q "3 videos" && ok "found by what they show, each video once" || no "kite: $(grep '^PASS q=kite&byname=1&limit=120 ' "$R/agree.txt")"
 # a drive kept where it is, a sound, a project file: in Rushes' Search, never in the Viewer (not reachable from it, or not footage)
 python3 - "$W/rushes.sqlite" "$A" "$D" <<'PY'

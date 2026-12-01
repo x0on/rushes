@@ -3,6 +3,13 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.15.12 — December 2026
+
+- **Clips start muted**, in Search, in the Premiere panel and in the Viewer. The speaker in the player turns the sound on, and Rushes remembers it in that browser until you mute again.
+- **The Viewer has Open folder**, as Search and the Premiere panel do.
+- **The Viewer can delete a pull.** In the Pulls menu each pull has a ✕: one click asks, the second deletes. Only the list goes; no file is touched.
+- **The Viewer's Download button looks like a button.** It was drawn as a small square with a sentence squeezed inside.
+
 ## 0.15.11 — December 2026
 
 - **Describe: a folder is one line.** One figure and a thin bar for Proxies, one for Descriptions, so a folder at 4% and one nearly full are told apart at a glance.

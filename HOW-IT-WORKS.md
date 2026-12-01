@@ -324,7 +324,14 @@ its other camera. **Back to …** returns to the search it was opened from, on t
 (Videos, Images …), Sort and the Filters work inside a folder; typing in the search box leaves it and looks
 everywhere again. A folder lists every file, versions too, by name. There is no "add all": a folder is looked
 through and picked from. In the code: `search.php?dir=<folder>` (the files by the range of paths under it,
-`dirs` for its folders), `find.php` `openFolder`, `dirBar`. Not in the team viewer yet (`viewer.js`).
+`dirs` for its folders), `find.php` `openFolder`, `dirBar`. The Viewer has it too since 0.15.12: `viewer.js` answers
+`dir` from its own lists, and `tests/test_viewer.sh` asks both the same folders.
+
+**Sound.** A clip starts muted, in the grid and in the large view: most footage is looked at, not listened to.
+The player's own speaker turns the sound on, and that choice is remembered in the browser until it is turned off.
+
+**Deleting a pull in the Viewer.** The Pulls menu there has a ✕ on each pull: one click asks, the second deletes.
+A Viewer's pull is only a list kept in that browser; no file is touched.
 
 The left column has shortcuts (Everything, Archive, Projects, Library). Each one
 adds a word to the search; it does not filter by folder. It also shows your

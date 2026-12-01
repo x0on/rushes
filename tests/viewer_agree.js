@@ -24,6 +24,7 @@ const qs = fs.readFileSync(0, 'utf8').split('\n').filter(Boolean);
     else {
       ['total', 'bytes', 'offset', 'limit'].forEach(k => eq(k, a[k], b[k])); eq('counts', Object.entries(a.counts).sort(), Object.entries(b.counts).sort());
       eq('rows n', a.rows.length, b.rows.length);
+      eq('dir', a.dir, b.dir); eq('dirs', JSON.stringify(a.dirs), JSON.stringify(b.dirs));
       a.rows.forEach((r, i) => { const p = pickRow(r, b.rows[i] || {}); Object.keys(p).forEach(k => eq('row ' + i + ' ' + k, p[k][0], p[k][1])); });
       const m = a.moments || { rows: [] }, n = b.moments || { rows: [] }; eq('videos asked', !!a.moments, !!b.moments);
       ['count', 'moments', 'offset', 'page', 'suggest'].forEach(k => eq('moments.' + k, m[k], n[k])); eq('moments.error', m.error, undefined);
