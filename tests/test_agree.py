@@ -54,6 +54,27 @@ class OpenFolder(unittest.TestCase):
         self.assertIn('data-do="folder"', js); self.assertIn("openFolder(dirOf(r.path))", js)
         self.assertNotIn("Add all", js, "a folder is looked through and picked from, never added whole")
 
+    def test_the_viewer_has_it_too(self):
+        js = read("db", "find.php"); vw = read("db", "viewer.js")
+        self.assertIn("g.dir", vw); self.assertIn("dirs: dirs", vw)
+        self.assertNotIn('.vw [data-do="folder"]', js, "Open folder is not hidden in the Viewer")
+
+
+class Sound(unittest.TestCase):
+    """A clip starts muted wherever it plays, and the choice made in the player is remembered."""
+    def test_every_player_starts_muted_and_remembers(self):
+        js = read("db", "find.php")
+        self.assertEqual(js.count("keepSound(v)"), 2, "the grid's player and the large view's")
+        self.assertIn("v.muted = !soundOn()", js); self.assertIn("localStorage.setItem('rushes-sound'", js)
+
+
+class ViewerPulls(unittest.TestCase):
+    """A pull made in the Viewer can be deleted there: asked first, and said when done."""
+    def test_delete_asks_first(self):
+        js = read("db", "find.php"); vw = read("db", "viewer.js")
+        self.assertIn("data-pdel", js); self.assertIn("b.textContent = 'Delete?'", js); self.assertIn("action: 'delete'", js)
+        self.assertIn("post.action === 'delete'", vw)
+
 
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over

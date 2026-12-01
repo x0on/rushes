@@ -144,7 +144,7 @@ $t0 = microtime(true);
 
 if ($nothing) {
     echo json_encode(['q' => '', 'total' => 0, 'bytes' => 0,
-        'counts' => ['all' => 0], 'rows' => [], 'offset' => 0, 'limit' => $limit,
+        'counts' => ['all' => 0], 'rows' => [], 'dir' => '', 'dirs' => null, 'offset' => 0, 'limit' => $limit,
         'ms' => 0, 'indexed' => (int)meta_get('files_imported', '0'),
         'imported' => (int)meta_get('imported_at', '0')]);
     exit;

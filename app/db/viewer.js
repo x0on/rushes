@@ -178,9 +178,26 @@ function search(g) {
     if (!want) return { error: 'unknown section: ' + g.in };
     fil.push(function (r) { return want.indexOf(r.label) >= 0; });
   }
+  // dir=<folder>: what is directly in it, and the folders in it with how many files each holds (search.php, Open folder)
+  const dir = String(g.dir || '').replace(/\/+$/, ''); let dirs = null;
+  if (dir !== '') {
+    const pre = dir === INFO.root ? '' : dir.indexOf(INFO.root + '/') === 0 ? dir.slice(INFO.root.length + 1) + '/' : '\x00';   // a folder outside the archive holds nothing here
+    fil.push(function (r) { return r.path.indexOf(pre) === 0 && r.path.indexOf('/', pre.length) < 0; });
+    if (!g.only) {
+      const n = new Map();
+      for (let i = 0; i < FL.length; i++) {
+        const l = FL[i], path = l.slice(0, l.indexOf('\t'));
+        if (path.indexOf(pre) !== 0) continue;
+        const e = path.indexOf('/', pre.length); if (e < 0) continue;
+        if (l.split('\t')[17] === 'cache') continue;
+        const d = path.slice(pre.length, e); n.set(d, (n.get(d) || 0) + 1);
+      }
+      dirs = Array.from(n).map(function (x) { return { name: x[0], n: x[1] }; }).sort(function (a, b) { return cmp(lowA(a.name), lowA(b.name)); });
+    }
+  }
   const fileIs = function (r) { return fil.every(function (f) { return f(r); }); };
   if (!words.length && !fil.length && !cond.length)
-    return { q: '', total: 0, bytes: 0, counts: { all: 0 }, rows: [], offset: 0, limit: limit, ms: 0, indexed: FL.length, imported: INFO.catalogue || 0 };
+    return { q: '', total: 0, bytes: 0, counts: { all: 0 }, rows: [], dir: '', dirs: null, offset: 0, limit: limit, ms: 0, indexed: FL.length, imported: INFO.catalogue || 0 };
 
   const only = g.only || '', sort = g.sort || '', rows = [], counts = { all: 0 }; let bytes = 0;
   const sc = (q !== '' || cond.length) ? scan(q) : null;
@@ -254,7 +271,7 @@ function search(g) {
     }
     moments.rows = vrows.slice(voffset, voffset + VPAGE);
   }
-  return { moments: moments, q: q, total: counts.all, bytes: bytes, counts: counts, rows: rows, offset: offset, limit: limit,
+  return { moments: moments, q: q, total: counts.all, bytes: bytes, counts: counts, rows: rows, dir: dir, dirs: dirs, offset: offset, limit: limit,
            ms: Date.now() - t0, indexed: FL.length, imported: INFO.catalogue || 0 };
 }
 
