@@ -3,6 +3,16 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.15.10 — November 2026
+
+- **Describe: a row has one button**, the one it needs now (Start now, Try again, Start on this one now). Everything else a folder can do is in its menu (⋯): Move up, Move down, Remake proxies, Describe again, Export descriptions, Take off the list. Nothing was removed.
+- **Describe: finished folders fold into one line** ("12 folders done: show"). A folder that still needs something is never folded away.
+- **Describe: "described with an older version" is said once** for the page, with one button that describes those files again in every folder that has them. It was a sentence on every row.
+- **Describe: a folder shows its name**, with where it is under it, in place of the whole path in bold.
+- **Describe: the two tests are under Advanced.**
+- **Copying starts with From and To.** The kind of copy chosen is explained under them; the three kinds are one click away ("The three things this page does").
+- **Editors' projects: one line** over the relink button; the full explanation is behind its ⓘ.
+
 ## 0.15.9 — November 2026
 
 - **Search: Open folder.** A third button in the large view and in Properties, and in the right-click menu. It shows the folder that file is in, here in Search, as Finder would: its files as the usual tiles, each with Add to pull, and its folders to click into, each with how many files it holds. A line on top shows where you are as steps to click, so you go up to the event and across to its other folders. **Back to …** returns to your search, on the page you were on. The tabs, Sort and Filters work inside a folder; typing in the search box looks everywhere again. No "add all": a folder is for looking and picking.

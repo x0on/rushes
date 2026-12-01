@@ -1886,6 +1886,13 @@ is something to do:
 **Activity** (a side column, and its own pane) lists what happened, newest
 first, and shows the technical log.
 
+**The sections say less, and keep everything** (0.15.10). On Describe, a folder's row has one button, the one
+it needs now; the rest of what it can do is in its menu (⋯). Finished folders fold into one line that opens; a
+folder that still needs something is never folded. "Described with an older version" is one line for the page,
+with one button for every folder that has such files. The two tests are under Advanced. Copying starts with
+From and To, the kind chosen explained under them. Editors' projects says its relinking in one line, the rest
+behind the ⓘ.
+
 ### Activity
 
 What came in, what went out, what changed, and who did it, in plain sentences,
