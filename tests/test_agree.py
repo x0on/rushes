@@ -68,6 +68,20 @@ class Sound(unittest.TestCase):
         self.assertIn("v.muted = !soundOn()", js); self.assertIn("localStorage.setItem('rushes-sound'", js)
 
 
+class ViewerDownloads(unittest.TestCase):
+    """The Viewer saves real copies once the person allows it: asked by a Download button, never before; the
+    archive is only ever opened to read; a file already in the folder chosen is never written over."""
+    def test_asked_only_by_a_download_and_read_only(self):
+        js = read("db", "find.php"); m = js[js.index("const DLV = (function () {"):js.index("// The Viewer's Download: the player is started")]
+        self.assertIn("showDirectoryPicker({ id: 'rushes-archive', mode: 'read' })", m)
+        self.assertEqual(m.count("mode: 'readwrite'"), 1, "only the folder the person saves into is opened to write")
+        self.assertIn("getDirectoryHandle('_rushes')).getDirectoryHandle('viewer')", m, "the folder chosen is checked to be the archive")
+        self.assertIn("That is not the archive", m); self.assertIn("Allow downloads", m)
+        self.assertEqual(js.count("allowed()"), 3, "its definition, and the two downloads: nothing else asks")
+        self.assertIn("' (' + n + ')$1'", m, "a name already there gets a number, never written over")
+        self.assertIn("Download preview", js); self.assertIn("Download original", js); self.assertIn("howToDownload(box, r)", js)
+
+
 class ViewerPulls(unittest.TestCase):
     """A pull made in the Viewer can be deleted there: asked first, and said when done."""
     def test_delete_asks_first(self):

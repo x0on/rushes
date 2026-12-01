@@ -3,6 +3,13 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.15.13 — December 2026
+
+- **The Viewer downloads for real**, in Chrome and Edge. Under a clip: **Download preview** (the light MP4) and **Download original** (the file itself, with its size). The person chooses each time.
+- **Download all**, on a pull: previews or originals, with what each weighs, into one folder the person chooses. Each file's progress is shown; a name already in that folder is never written over.
+- **"Allow downloads", asked once on a computer and only when a Download button is pressed.** The browser needs the person's leave to read the archive: they choose the archive's folder in the browser's own window, and the Viewer checks it is the right one and says so when it is not. Someone who only searches and sends a pull is never asked. The archive is opened to read; nothing is written to it.
+- Where the browser cannot do this (Safari, Firefox), the earlier instructions stay.
+
 ## 0.15.12 — December 2026
 
 - **Clips start muted**, in Search, in the Premiere panel and in the Viewer. The speaker in the player turns the sound on, and Rushes remembers it in that browser until you mute again.

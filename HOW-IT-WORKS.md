@@ -330,6 +330,17 @@ through and picked from. In the code: `search.php?dir=<folder>` (the files by th
 **Sound.** A clip starts muted, in the grid and in the large view: most footage is looked at, not listened to.
 The player's own speaker turns the sound on, and that choice is remembered in the browser until it is turned off.
 
+**Downloading from the Viewer** (0.15.13; `find.php`, `DLV`). A page opened from a folder may not read a file:
+a link to it plays it, and the page cannot fetch it. So a real copy needs the person's leave, which the browser
+gives for a folder they choose (Chrome and Edge; the File System Access API). It is asked by the first Download
+button pressed on a computer, in a window titled **Allow downloads**, never before: they choose the archive's
+folder, the Viewer checks it holds `_rushes/viewer` and says so plainly when it does not, and the folder is
+remembered in that browser (on another day the browser asks its own one-click question). Then **Download
+preview** and **Download original** save one clip where the person says, and **Download all** on a pull saves
+its previews or its originals into one folder, each file's progress said, never over a file already there. The
+archive is opened to read only. Where the browser has no such thing, the older instructions stay (right-click,
+Save video as…).
+
 **Deleting a pull in the Viewer.** The Pulls menu there has a ✕ on each pull: one click asks, the second deletes.
 A Viewer's pull is only a list kept in that browser; no file is touched.
 
