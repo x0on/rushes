@@ -3,6 +3,13 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.15.11 — December 2026
+
+- **Describe: a folder is one line.** One figure and a thin bar for Proxies, one for Descriptions, so a folder at 4% and one nearly full are told apart at a glance.
+- **One mark for what needs a look** (⚠ and how many things), beside the button. No mark means nothing is wrong. A problem is never hidden, only its explanation.
+- **Click a row and it opens** with everything that was written on it before: previews and files that play as they are, what could not be made and why, what is not made yet, when the folder was checked on the disk. Click again and it closes.
+- **"✓ done" only when nothing is left.** A folder that is finished but has failures shows the mark, not "done".
+
 ## 0.15.10 — November 2026
 
 - **Describe: a row has one button**, the one it needs now (Start now, Try again, Start on this one now). Everything else a folder can do is in its menu (⋯): Move up, Move down, Remake proxies, Describe again, Export descriptions, Take off the list. Nothing was removed.
