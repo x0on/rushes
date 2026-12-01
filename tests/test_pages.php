@@ -73,6 +73,11 @@ check(str_contains($html, 'class="xtra"') && str_contains($html, 'id="alsoD"') &
       'a card has no buttons: the rest of a drive is on hover and on its page (Remove from Rushes, Make this the archive); Also on this Mac and the switches fold');
 check(str_contains($html, "class=\"fine\"") && !str_contains($html, 'duplicates: the same file twice') && str_contains($html, "icon('health')") === false && str_contains($html, 'class="hico"'),
       'a drive\'s Health lists what needs doing, and says what is fine in one line');
+check(str_contains($html, 'details class="rmenu"') && str_contains($html, 'id="doneTog"') && str_contains($html, 'id="olderGo"') && str_contains($html, 'id="anAdv"')
+      && str_contains($html, '<button data-l="forget">Take off the list</button>') && str_contains($html, 'data-l="again"') && str_contains($html, 'data-x="export"') && str_contains($html, 'data-l="remake"'),
+      'Describe: one button on a row and the rest in its menu, finished folders folded, the older-version note once, the tests under Advanced; nothing a folder could do is gone');
+check(strpos($html, 'class="cp-route"') < strpos($html, 'class="cp-what"') && str_contains($html, 'Copy a drive onto another') && str_contains($html, 'id="rlGo"') && str_contains($html, 'Points a project'),
+      'Copying starts with From and To, its three kinds one click away; Editors\' projects says it in one line');
 check(str_contains($html, 'class="side-dot"') && str_contains($html, "'side-open'") && !str_contains($html, 'rushes-side-min') && str_contains($html, "ev.key === 'Escape'"),
       'Activity is a strip that opens over the page: a dot while something runs, closed by Esc or a click outside, never remembered open');
 check(str_contains($html, 'data-fold="rail"') && str_contains($html, 'id="dvHealth"') && str_contains($html, 'id="dvBar"') && str_contains($html, "window.addEventListener('hashchange'"),

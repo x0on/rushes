@@ -104,7 +104,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   #dvFolders .pc b { display: block; height: 100%; background: var(--ok) }
   #dvFolders tr.wait td:first-child small { color: var(--warn) }
   .crumbs { font-size: 13px; padding: 10px 14px 0 } .crumbs a { color: var(--muted) }
-  .cp-what { margin: 0 0 14px; font-size: 13px; color: var(--muted) } .cp-what p { margin: 0 0 4px; max-width: 90ch }
+  .cp-what { margin: 10px 0 0; font-size: 13px; color: var(--muted) } .cp-what p { margin: 4px 0 0; max-width: 90ch } .cp-what summary { cursor: pointer; font-size: 12.5px }
   .cp-what b { color: var(--fg) }
   .cp-route { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
   .cp-route label, .cp-opts > label { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted) }
@@ -171,6 +171,13 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   table.prep { width: 100%; border-collapse: collapse; font-size: 13px }
   table.prep th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint);
                   font-weight: 650; padding: 6px 8px; border-bottom: 1px solid var(--line) }
+  table.prep.folddone tr.isdone { display: none } table.prep tr.donefold td { padding: 6px 8px; background: var(--bg) }
+  details.rmenu { display: inline-block; position: relative; margin-left: 4px; vertical-align: middle }
+  details.rmenu > summary { list-style: none; cursor: pointer; padding: 1px 9px 3px; border: 1px solid var(--line); border-radius: 7px; font-size: 15px; line-height: 1.2; color: var(--muted) }
+  details.rmenu > summary::-webkit-details-marker { display: none } details.rmenu[open] > summary, details.rmenu > summary:hover { background: var(--raised); color: var(--fg) }
+  details.rmenu > div { position: absolute; right: 0; top: calc(100% + 4px); z-index: 20; min-width: 190px; padding: 5px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 10px 26px rgba(0,0,0,.18) }
+  details.rmenu > div button { display: block; width: 100%; text-align: left; padding: 7px 10px; border: 0; border-radius: 7px; background: none; color: var(--fg); font: 13px var(--font); cursor: pointer; white-space: nowrap }
+  details.rmenu > div button:hover { background: var(--raised) }
   table.prep td { padding: 8px; border-bottom: 1px solid var(--line); vertical-align: top }
   table.prep .ok { color: var(--ok) } table.prep .busy { color: var(--accent-text); font-weight: 600 }
   table.prep .bad { color: var(--warn) } table.prep .dim { color: var(--faint) }
@@ -248,15 +255,6 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <div class="panel" id="cpPick" style="margin-top:8px">
           <header><b>Copy or back up</b><?= $tip('Copying is the careful way to move a lot at once. Each file is checked after it lands; a stop (a drive unplugged, Pause) carries on where it was; nothing already there is copied twice, nothing different is ever replaced, and nothing is ever deleted. Cards and new shoots come in through Ingest instead.') ?></header>
           <div style="padding:14px">
-            <!-- what this page is for, said before anything is chosen: two jobs, one From → To -->
-            <div class="cp-what">
-              <p><b>Copy once</b> &mdash; a whole drive or server into the archive, folder by folder. From: that drive &rarr; To: the archive.
-                (Cards and new shoots come in through Ingest.)</p>
-              <p><b>Back up</b> &mdash; a second copy of the archive on another drive, every night or when you ask. From: the archive &rarr; To: that drive.
-                It only adds: nothing on that drive is ever replaced or deleted.</p>
-              <p><b>Copy a drive onto another</b> &mdash; a copy of one drive kept on another, once or every night. From: that drive &rarr; To: the other drive.
-                Not added to Search: it is not the archive.</p>
-            </div>
             <div class="cp-route">
               <label>From <select id="cpFrom"></select></label>
               <span class="arrow">&rarr;</span>
@@ -270,6 +268,15 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
               </span>
             </div>
             <p class="note" id="cpExplain" style="margin:10px 0 0"></p>
+            <!-- the three kinds of copy, one click away: From and To come first, and the kind chosen is explained under them (cpExplain) -->
+            <details class="cp-what"><summary>The three things this page does</summary>
+              <p><b>Copy once</b> &mdash; a whole drive or server into the archive, folder by folder. From: that drive &rarr; To: the archive.
+                (Cards and new shoots come in through Ingest.)</p>
+              <p><b>Back up</b> &mdash; a second copy of the archive on another drive, every night or when you ask. From: the archive &rarr; To: that drive.
+                It only adds: nothing on that drive is ever replaced or deleted.</p>
+              <p><b>Copy a drive onto another</b> &mdash; a copy of one drive kept on another, once or every night. From: that drive &rarr; To: the other drive.
+                Not added to Search: it is not the archive.</p>
+            </details>
             <div class="btns" style="margin-top:12px"><button class="btn" id="cpGo" type="button" hidden></button><span class="note" id="cpSaid"></span></div>
           </div>
         </div>
@@ -530,14 +537,8 @@ foreach (watchers() as $k => $w) {
         });
         </script>
     <!-- ══ Premiere projects after a tidy-up ══ -->
-    <div class="panel" id="relink" style="margin-top:14px"><header><b>Edit projects after a tidy-up</b></header><div style="padding:14px">
-      <p class="note" style="margin:0 0 8px;color:var(--fg)">A tidy-up moves footage, so a project that used it opens with &ldquo;media offline&rdquo;.
-         Choose the project here and Rushes points every clip at where the tidy-up put it, from the record
-         of every move. You get a copy, &ldquo;<i>name</i> (relinked)&rdquo;; the file you chose is not changed.
-         It is read on this computer: only the file paths written in it are sent to Rushes, never the project.</p>
-      <p class="note">Premiere: the project itself (<code>.prproj</code>). Final Cut Pro: export the library or event as
-         XML (<code>.fcpxml</code>), relink it here, and import the copy. DaVinci Resolve: export the timeline as FCPXML
-         or as XML, relink it here, and import the copy.</p>
+    <div class="panel" id="relink" style="margin-top:14px"><header><b>Edit projects after a tidy-up</b><?= $tip('A tidy-up moves footage, so a project that used it opens with "media offline". Choose the project here and Rushes points every clip at where the tidy-up put it, from the record of every move. You get a copy, "name (relinked)"; the file you chose is not changed. It is read on this computer: only the file paths written in it are sent to Rushes, never the project. — Premiere: the project itself (.prproj). Final Cut Pro: export the library or event as XML (.fcpxml), relink it here, and import the copy. DaVinci Resolve: export the timeline as FCPXML or as XML, relink it here, and import the copy.') ?></header><div style="padding:14px">
+      <p class="note" style="margin:0 0 10px;color:var(--fg)">Points a project&rsquo;s clips at where a tidy-up put them. You get a copy; the file you chose is not changed.</p>
       <div class="btns">
         <button class="btn" type="button" id="rlGo">Choose a project or an XML&hellip;</button>
         <input type="file" id="rlPick" accept=".prproj,.fcpxml,.xml" hidden>
@@ -2275,15 +2276,18 @@ function drawDescribeTools(h) {
           '" aria-label="Only at night" data-an="' + (h.describe_night ? 'describe-anytime' : 'describe-night') + '"></button>' +
         '<div class="t">Only at night<small>' + (h.describe_night ? '10 pm to 7 am: the Mac is free during the day'
           : 'Off: any time there is something to describe') + '</small></div></div>' +
+      '<details id="anAdv"' + (advOpen || d.phase === 'measuring' || d.phase === 'measured' || d.phase === 'measure-failed' ? ' open' : '') + '><summary class="note" style="cursor:pointer;padding:8px 0 2px">Advanced: two tests of this Mac</summary>' +
       testRow('fp-measure', 'the fingerprint test', 'Measure fingerprints (a test)',
         'How fast this Mac turns stills into fingerprints, and how many piles the long takes make, on up to 500 stills already described. Describing steps aside for it, then carries on; nothing is changed. The result stays in Activity.') +
       testRow('ways-measure', 'the describing test', 'Compare ways of describing (a test)',
-        'About 10 clips already described (short ones and long takes), described three ways and timed: as now (pictures from the original, plus the composition), with pictures from the preview, and from the preview with a shorter answer. About 10 to 60 minutes; describing steps aside, then carries on. Pause stops the test (press it again after). The descriptions go side by side in _rushes/tests on the archive, to judge by eye; nothing described is changed.')
+        'About 10 clips already described (short ones and long takes), described three ways and timed: as now (pictures from the original, plus the composition), with pictures from the preview, and from the preview with a shorter answer. About 10 to 60 minutes; describing steps aside, then carries on. Pause stops the test (press it again after). The descriptions go side by side in _rushes/tests on the archive, to judge by eye; nothing described is changed.') +
+      '</details>'
     : an.nochip ? 'Describing needs a Mac with an Apple chip; <b>' + esc(h.label) + '</b> has an Intel one.'
     : (d.phase === 'install-failed' ? '<span class="warnline" style="display:block">The AI was not installed: ' + esc(d.note) + '</span>' : '') +
       '<div style="margin-top:6px">The AI that describes footage is not on <b>' + esc(h.label) + '</b> yet.' +
       '<span class="infotip" tabindex="0" data-tip="A vision model that says what each shot shows (and a speech model for what is said, kept off for now). About 8 GB, downloaded once, and run on that Mac itself: nothing is sent anywhere.">i</span></div>' +
       '<div style="margin-top:10px">' + ask('ai-install', d.phase === 'install-failed' ? 'Try again' : 'Install the AI (about 8 GB)') + '</div>';
+  if ($('anAdv')) $('anAdv').ontoggle = function () { advOpen = this.open; };
   $('anTools').querySelectorAll('[data-an]').forEach(function (b) {
     b.onclick = async function () {
       const act = b.dataset.an; b.disabled = true;
@@ -2422,7 +2426,7 @@ $('prepGo').onclick = async function () {
   b.disabled = false; b.textContent = '+ Add to the list'; loadAnalysis(); prepFolders();
 };
 // The list's buttons: each asks once more on the button itself, then acts.
-let listArmed = {key: '', until: 0}, openFails = {}, openChg = {}, saidOpen = false;
+let listArmed = {key: '', until: 0}, openFails = {}, openChg = {}, saidOpen = false, advOpen = false, doneOpen = false, menuOpen = '';
 async function listAct(action, folder, b, sure) {
   const key = action + '|' + folder;
   if (sure && (listArmed.key !== key || Date.now() > listArmed.until)) {
@@ -2484,7 +2488,7 @@ function drawPrepare(rows, a) {
         (d.doing === 'loading the model' || /^(installing|loading the (fingerprint|vision)|listing|checking)/.test(d.doing || '') ? '' : esc(d.file || 'a file')) + (r.proxies.step === 'skipped' ? ' — from the originals (no previews for this folder)</div>' : ' — from these proxies (cuts, sound) and the originals (pictures), so the proxies stay until it is done</div>')
       : d.step === 'done' ? '<span class="' + (!r.plan || !r.plan.media || d.files >= r.plan.media ? 'ok">✓ ' : 'busy">') + n(d.files) + (r.plan && r.plan.media && d.files <= r.plan.media ? ' of ' + n(r.plan.media) : '') + ' files described</span>' +
           (r.plan && r.plan.media && d.files < r.plan.media ? '<div class="note">' + n(r.plan.media - d.files) + ' not described yet: Try again describes only those</div>' : '') + (d.note && /could not|speech failed/.test(d.note) ? ' · <span class="bad">' + esc(d.note.replace(/asked=\d+;? ?/, '').replace(/;? ?\d+ described with an older version/, '')) + '</span>' : '') +
-          (d.note && /(\d+) described with an older version/.test(d.note) ? '<div class="note">' + esc(/(\d+) described with an older version/.exec(d.note)[1]) + ' described with an older version: Describe again redoes them the newest way: one description per stretch that looks alike (piles), with the composition</div>' : '')
+          ''
       : descPaused && ['queued', 'next'].includes(d.step) ? '<b>paused</b> — Resume describing above to carry on'
       : d.step === 'away' ? 'waits until ' + esc(d.name) + ' is connected again (Connect again, on the Rushes app\'s Overview); nothing about it is lost'
       : d.step === 'gone' ? 'it is not here any more, and the moves Rushes wrote down do not say where it went (it may have been moved in Finder). ' + (d.at && d.at.length ? 'Folders of this name, not taken by themselves: ' + esc(d.at.join(' · ')) + '. ' : '') + 'Take it off the list and add it where it is now.'
@@ -2514,29 +2518,36 @@ function drawPrepare(rows, a) {
       (pl.at ? ' (' + esc(clock(pl.at)) + ')' : '') + '</summary><pre style="white-space:pre-wrap;margin:6px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace">' +
       esc((pl.lines || []).join('\n')) + ((pl.errors || []).length ? '\n\nffmpeg errors:\n' + esc(pl.errors.join('\n')) : '') + '</pre></details>'
     : '<p class="note" style="margin:0 0 10px">The archive machine has not written anything about proxies yet (no proxy.log): no proxy run has started there.</p>';
-  $('prepTable').innerHTML = head + head2 + said + '<table class="prep"><tr><th>#</th><th>Folder</th><th>What is in it</th><th>1 · Proxies</th><th>2 · Descriptions</th><th></th></tr>' +
-    rows.map(function (r, i) {
+  // described with an older version: said once for the page, with one button
+  const olderIn = rows.filter(function (r) { return r.describe.step === 'done' && /(\d+) described with an older version/.test(r.describe.note || ''); });
+  const older = olderIn.reduce(function (t, r) { return t + (+/(\d+) described with an older version/.exec(r.describe.note)[1]); }, 0);
+  const olderLine = older ? '<p class="note" style="margin:0 0 10px">' + n(older) + ' files in ' + n(olderIn.length) + (olderIn.length === 1 ? ' folder' : ' folders') + ' were described with an older version. ' +
+    '<button class="lnk" type="button" id="olderGo" title="Redoes only those, the newest way: one description per stretch that looks alike, with the composition. The rest are kept">Describe them again</button>' +
+    '<span id="olderSaid"></span></p>' : '';
+  let nFold = 0;
+  const body = rows.map(function (r, i) {
       const where = doneRow(r) ? '<span class="ok">✓ done</span>' : (++place, busy(r) || place === 1 ? '<span class="busy">now</span>' : '#' + place);
       const p = r.plan || {};
-      const tools = (i > 0 ? '<button class="btn quiet" data-l="up" title="Move up">↑</button>' : '') +
-        (i < rows.length - 1 ? '<button class="btn quiet" data-l="down" title="Move down">↓</button>' : '') +
-        ((['done', 'stopped', 'no-room'].includes(r.proxies.step) && (r.failures || []).length + (r.proxies.step !== 'done' ? 1 : 0) + short(r))
-          || (r.describe.step === 'done' && r.plan && r.plan.media && r.describe.files < r.plan.media)
-          ? '<button class="btn quiet" data-l="retry">Try again</button>' : '') +
-        // the first folder's start button says what is happening, and cannot start anything twice
-        (place === 1 && !doneRow(r) && (['waiting', 'stopped', 'making'].includes(r.proxies.step) || why.state === 'making')
+      // one main button on a row (what it needs now); everything else it can do is in its menu (⋯)
+      const main = (place === 1 && !doneRow(r) && (['waiting', 'stopped', 'making'].includes(r.proxies.step) || why.state === 'making')
           ? (why.state === 'making' || r.proxies.step === 'making' ? '<button class="btn" disabled title="Proxies are being made now">Running</button>'
             : why.state === 'asked' || why.state === 'starting' ? '<button class="btn" disabled title="Asked; the archive machine starts it within a minute">Starting…</button>'
-            : '<button class="btn" data-l="start">Start now</button>') : '') +
-        (r.proxies.step === 'done' && r.describe.step !== 'describing' ? '<button class="btn quiet" data-l="remake" title="Throw its proxies away and make them again with the setting in use">Remake proxies</button>' : '') +
+            : '<button class="btn" data-l="start">Start now</button>')
+        : (['done', 'stopped', 'no-room'].includes(r.proxies.step) && (r.failures || []).length + (r.proxies.step !== 'done' ? 1 : 0) + short(r))
+          || (r.describe.step === 'done' && r.plan && r.plan.media && r.describe.files < r.plan.media)
+          ? '<button class="btn quiet" data-l="retry">Try again</button>'
         // Start on this one now: what runs for other folders steps aside, keeping what is done, and carries on after
-        (!doneRow(r) && r.describe.step !== 'describing' && !(r.proxies.step === 'making') && ['waiting', 'stopped', 'done', 'again', 'skipped'].includes(r.proxies.step)
-          ? '<button class="btn" data-l="first" title="Proxies being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start on this one now</button>' : '') +
-        (r.proxies.step === 'skipped' && r.describe.step !== 'done' ? '<button class="btn quiet" data-l="withpreview" title="Make its previews first again, then describe">Make previews too</button>'
-          : ['waiting', 'stopped', 'making'].includes(r.proxies.step) && r.describe.step !== 'done' ? '<button class="btn quiet" data-l="nopreview" title="Describe it from the originals: no previews are made (the ones already made are used). Slower to describe, and it will not play in Search">Describe without previews</button>' : '') +
-        (r.describe.step === 'done' && r.describe.files ? '<button class="btn quiet" data-l="again" title="Adds what the files described with an older version lack: the composition (read from the stills already saved) and, for the oldest, moments inside long takes. Only those; the rest are kept">Describe again</button>' : '') +
-        (r.describe.step === 'done' && r.describe.files ? '<button class="btn quiet" data-x="export" title="One JSON: every clip with its duration, and each shot\'s start and end with what was described">Export descriptions</button>' : '') +
-        '<button class="btn quiet" data-l="forget">Take off the list</button>';
+        : !doneRow(r) && r.describe.step !== 'describing' && !(r.proxies.step === 'making') && ['waiting', 'stopped', 'done', 'again', 'skipped'].includes(r.proxies.step)
+          ? '<button class="btn" data-l="first" title="Proxies being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start on this one now</button>' : '');
+      const more = (i > 0 ? '<button data-l="up">Move up</button>' : '') +
+        (i < rows.length - 1 ? '<button data-l="down">Move down</button>' : '') +
+        (r.proxies.step === 'done' && r.describe.step !== 'describing' ? '<button data-l="remake" title="Throw its proxies away and make them again with the setting in use">Remake proxies</button>' : '') +
+        (r.proxies.step === 'skipped' && r.describe.step !== 'done' ? '<button data-l="withpreview" title="Make its previews first again, then describe">Make previews too</button>'
+          : ['waiting', 'stopped', 'making'].includes(r.proxies.step) && r.describe.step !== 'done' ? '<button data-l="nopreview" title="Describe it from the originals: no previews are made (the ones already made are used). Slower to describe, and it will not play in Search">Describe without previews</button>' : '') +
+        (r.describe.step === 'done' && r.describe.files ? '<button data-l="again" title="Adds what the files described with an older version lack: the composition (read from the stills already saved) and, for the oldest, moments inside long takes. Only those; the rest are kept">Describe again</button>' : '') +
+        (r.describe.step === 'done' && r.describe.files ? '<button data-x="export" title="One JSON: every clip with its duration, and each shot\'s start and end with what was described">Export descriptions</button>' : '') +
+        '<button data-l="forget">Take off the list</button>';
+      const tools = main + '<details class="rmenu"' + (menuOpen === r.folder ? ' open' : '') + '><summary title="More for this folder" aria-label="More for ' + esc(r.folder) + '">⋯</summary><div>' + more + '</div></details>';
       const fails = openFails[r.folder] && (r.failures || []).length
         ? '<tr><td></td><td colspan="5"><div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:2px 0 8px">' +
           '<b>Could not be made</b> — in ffmpeg\'s own words:' +
@@ -2565,13 +2576,32 @@ function drawPrepare(rows, a) {
             '<ul style="margin:6px 0 4px;padding-left:18px">' + openChg[r.folder].map(function (c) {
               return '<li>' + (c.change === 'missing' ? '<span class="bad">missing</span> ' : '<span class="ok">new</span> ') + esc(c.rel) + ' <span class="note">' + gb(c.bytes) + '</span></li>'; }).join('') + '</ul>' +
             '<span class="note">Missing: there at the reading before, not there now (moved or deleted outside Rushes, or Removed). Rushes changed nothing.</span>') + '</div></td></tr>' : '';
-      return '<tr data-f="' + esc(r.folder) + '"><td>' + where + '</td><td><b>' + esc(r.folder) + '</b></td><td>' +
+      const bits = r.folder.split('/'), nm = bits.pop(), at = bits.filter(function (b, k) { return b && !(k === 1 && b === 'Volumes'); }).join(' › ');
+      const fold = doneRow(r) && !main; if (fold) nFold++;       // folded away only when nothing about it is left to do
+      return '<tr data-f="' + esc(r.folder) + '"' + (fold ? ' class="isdone"' : '') + '><td>' + where + '</td><td title="' + esc(r.folder) + '"><b>' + esc(nm) + '</b>' + (at ? '<div class="note">' + esc(at) + '</div>' : '') + '</td><td>' +
         (p.videos || !p.media ? n(p.videos) + ' videos · ' + gb(p.bytes) : n(p.media) + ' sound files') + (r.left_how === 'measured' ? ' · <b>about ' + hm(r.left) + ' left</b>' : r.left_how === 'working' ? ' · <span class="dim">working out the time left</span>' : r.left_how === 'guess' && r.left ? ' · <span class="dim">perhaps ' + hm(r.left) + ' (a guess)</span>' : '') + readSaid + chg + '</td><td>' + px(r) + '</td><td>' + ds(r.describe, r) + '</td>' +
-        '<td style="text-align:right;white-space:nowrap" class="ltools">' + tools + '</td></tr>' + chgList + fails;
-    }).join('') + '</table>';
+        '<td style="text-align:right;white-space:nowrap" class="ltools">' + tools + '</td></tr>' + (fold ? (chgList + fails).replace(/<tr>/g, '<tr class="isdone">') : chgList + fails);
+    }).join('');
+  // finished folders fold into one line; a folder that still needs something is never folded away
+  const doneLine = nFold ? '<tr class="donefold"><td colspan="6"><button class="lnk" type="button" id="doneTog" aria-expanded="' + doneOpen + '">' + (doneOpen ? '▾ ' : '▸ ') + n(nFold) + (nFold === 1 ? ' folder' : ' folders') + ' done' + (doneOpen ? '' : ': show') + '</button></td></tr>' : '';
+  $('prepTable').innerHTML = head + head2 + said + olderLine + '<table class="prep' + (doneOpen ? '' : ' folddone') + '"><tr><th>#</th><th>Folder</th><th>What is in it</th><th>1 · Proxies</th><th>2 · Descriptions</th><th></th></tr>' + doneLine + body + '</table>';
   const ps = document.getElementById('pxSaid');
   if (ps) ps.ontoggle = function () { saidOpen = ps.open; };    // stays as you left it when the list refreshes
-  $('prepTable').querySelectorAll('.ltools button').forEach(function (b) { b.style.cssText = 'padding:3px 9px;font-size:12px;margin-left:4px'; });
+  $('prepTable').querySelectorAll('.ltools > button').forEach(function (b) { b.style.cssText = 'padding:3px 9px;font-size:12px;margin-left:4px'; });
+  if ($('doneTog')) $('doneTog').onclick = function () { doneOpen = !doneOpen; drawPrepare(rows, a); };
+  // a row's menu: one open at a time, kept open across the list's refresh, closed by a click elsewhere
+  $('prepTable').querySelectorAll('details.rmenu').forEach(function (m) {
+    m.ontoggle = function () { const f = m.closest('tr').dataset.f; if (m.open) { menuOpen = f; $('prepTable').querySelectorAll('details.rmenu[open]').forEach(function (o) { if (o !== m) o.open = false; }); } else if (menuOpen === f) menuOpen = ''; };
+  });
+  if ($('olderGo')) $('olderGo').onclick = async function () {
+    const b = this; if (!sure(b, 'Only the ' + older.toLocaleString() + ' files described with an older version are described again, folder by folder, in their place on the list. It can take hours.', 'older')) return;
+    b.disabled = true; let done = 0;
+    for (const r of olderIn) {
+      $('olderSaid').textContent = ' Asking… ' + r.folder.split('/').pop();
+      try { const x = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'again', path: r.folder }) })).json(); if (!x.error) done++; } catch (e) {}
+    }
+    $('olderSaid').textContent = ' Asked ✓ ' + done + ' of ' + olderIn.length + (olderIn.length === 1 ? ' folder' : ' folders') + '.'; loadAnalysis();
+  };
   $('prepTable').querySelectorAll('[data-l]').forEach(function (b) {
     // a redraw keeps a "Sure?" that is still waiting for its second press
     if (listArmed.key === b.dataset.l + '|' + b.closest('tr').dataset.f && Date.now() < listArmed.until) b.textContent = 'Sure? ' + b.textContent;
