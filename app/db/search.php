@@ -47,6 +47,14 @@ if (!empty($_GET['facets'])) {
     echo json_encode(['years' => $years, 'moods' => array_slice(array_keys($moods), 0, 12), 'who' => people_names()]); exit;
 }
 $q      = trim($_GET['q'] ?? '');
+// A name typed among the words is that person (0.16.1): "ana ruiz park" is the park footage Ana Ruiz is in.
+// The whole name as it was given in Manage → People, in any case; the rest of the words are searched as ever.
+require_once __DIR__ . '/people.php';
+$asked = $q; $whoq = [];
+if ($q !== '') foreach (people_names() as $pn) {
+    $cut = preg_replace('/(?<![\p{L}\d])' . preg_quote($pn['name'], '/') . '(?![\p{L}\d])/iu', ' ', $q, 1, $hit);
+    if ($hit) { $whoq[] = $pn['name']; $q = trim(preg_replace('/\s+/', ' ', (string)$cut)); }
+} else people_init();                           // the rows below say who is in each file
 $kind   = $_GET['kind'] ?? '';
 $dept   = $_GET['dept'] ?? '';
 $limit  = min(max((int)($_GET['limit'] ?? 200), 1), 1000);
@@ -114,7 +122,7 @@ if (($v = (string)($_GET['v'] ?? '')) !== '') { $where[] = 'EXISTS (SELECT 1 FRO
 // who=<names>, whonot=<names>: footage with each of these named people in it, and with none of those (Manage → People).
 // Without means Rushes did not find them in it: a face turned away, or between two stills, is not seen.
 $names = function (string $k): array { return array_values(array_filter(array_map('trim', explode(',', (string)($_GET[$k] ?? ''))), 'strlen')); };
-if ($names('who') || $names('whonot')) { require_once __DIR__ . '/people.php'; people_where($names('who'), $names('whonot'), $where, $args); }
+people_where(array_values(array_unique(array_merge($names('who'), $whoq))), $names('whonot'), $where, $args);
 // dir=<folder>: what is directly in that folder, as Finder shows it (Open folder in Search): its files here,
 // its folders listed beside them (below). By the range of paths under it, which the index on path answers.
 $dir = rtrim((string)($_GET['dir'] ?? ''), '/');
@@ -177,6 +185,7 @@ if ($only !== 'videos') {
                                width, height, fps, codec, duration, proxy_at, recorded, timecode, reel, camera, asis,
                                (SELECT group_concat(place || '|' || present || '|' || checked, ';') FROM copies WHERE file_id = files.id) AS copies,
                                (SELECT fp || ':' || shot FROM moments WHERE moments.path = files.path AND kind = 'shot' ORDER BY shot LIMIT 1) AS still,
+                               (SELECT group_concat(name) FROM person_files pf WHERE pf.path = files.path) AS who,
                                lb.vkey, lb.vrank, (SELECT COUNT(*) FROM labels x WHERE x.vkey = lb.vkey) AS versions
                         FROM files LEFT JOIN media ON media.file_id = files.id LEFT JOIN labels lb ON lb.path = files.path$fsql ORDER BY $order LIMIT ? OFFSET ?");
     $bind($st, $fargs);
@@ -282,7 +291,7 @@ if ($dir !== '' && $only === '') {
 
 echo json_encode([
     'moments'  => $moments,
-    'q'        => $q,
+    'q'        => $asked, 'whoq' => $whoq,
     'total'    => $counts['all'],
     'bytes'    => $bytes,
     'counts'   => $counts,

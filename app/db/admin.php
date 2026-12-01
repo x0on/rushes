@@ -138,7 +138,10 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .pp .faces { display: flex; gap: 6px; flex-wrap: wrap }
   .pp .face { width: 92px; height: 92px; border-radius: 8px; overflow: hidden; position: relative; background: var(--line); border: 2px solid transparent; padding: 0; cursor: pointer }
   .pp .face img { position: absolute; max-width: none }
-  .pp .face[aria-pressed="true"] { border-color: var(--accent) }
+  #ppDlg { border: 1px solid var(--line); border-radius: 12px; padding: 16px; width: min(820px, 92vw); background: var(--bg); color: var(--fg) }
+  #ppDlg::backdrop { background: rgba(0, 0, 0, .55) }
+  #ppBig { position: relative; line-height: 0 } #ppBig img, #ppBig video { width: 100%; border-radius: 8px; background: #000 }
+  #ppBig i { position: absolute; border: 2px solid #fff; outline: 1px solid #000; border-radius: 4px; pointer-events: none }
   .pp .do { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px }
   .pp .do input { width: 220px }
   .seg { display: inline-flex; gap: 0; flex: none }
@@ -498,9 +501,20 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
             <datalist id="ppNames"></datalist>
             <div id="ppList"></div>
             <button class="btn quiet" id="ppMore" type="button" hidden style="margin-top:12px">Show more</button>
+            <dialog id="ppDlg" aria-labelledby="ppDlgName">
+              <div id="ppBig"></div>
+              <p style="margin:10px 0 2px"><b id="ppDlgName"></b></p>
+              <p class="note" id="ppDlgDir" style="margin:0 0 12px"></p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button class="btn" type="button" id="ppPlay">Play from here</button>
+                <a class="btn quiet" id="ppFind" href="#">Find it in Search</a>
+                <button class="btn quiet" type="button" data-act="notthis" id="ppNot">Not this person</button>
+                <button class="btn quiet" type="button" id="ppClose" style="margin-left:auto">Close</button>
+              </div>
+            </dialog>
             <details class="note" style="margin-top:14px"><summary>How this works</summary>
               <p>After a video is described, the helper looks for faces in its stills and puts faces that look alike in a group. A group is listed here once it is in more than one video.</p>
-              <p><b>Name</b> a group and Search can look for footage with or without that person. Give the name someone already has and the two groups become one person. <b>Discard</b> a group you do not need: it never comes back and is never in Search. Click a face that does not belong, then <b>Not this person</b>, to take it out of its group. <b>Forget</b> takes a name or a discard back.</p>
+              <p><b>Name</b> a group and Search can look for footage with or without that person. Give the name someone already has and the two groups become one person. <b>Discard</b> a group you do not need: it never comes back and is never in Search. Click a face to see the whole still, the video it is from, and to play it there; <b>Not this person</b> takes a face that does not belong out of its group (and <b>Undo</b> puts it back). <b>Forget</b> takes a name or a discard back.</p>
               <p>A face turned away, very small, or between two stills is not seen. “Who is not in it” in Search means Rushes did not find them: look before you publish.</p>
             </details>
           </div>
@@ -806,17 +820,18 @@ async function loadPeople(offset) {
     b.textContent = tabs[b.dataset.t] + (n[b.dataset.t] != null ? ' ' + n[b.dataset.t] : '');
   });
   if (ppTab === 'new') $('nPeople').textContent = d.total || '';
+  PP_FAR = d.of > 0 && d.files < d.of;           // still looking: the page asks again by itself (below)
   $('ppStat').textContent = !d.looked ? 'The helper has not looked for faces yet. It does after describing, about once an hour, when nothing is being copied.'
-    : d.found.toLocaleString() + ' faces found so far';
+    : (d.of ? 'Looked at ' + d.files.toLocaleString() + ' of ' + d.of.toLocaleString() + ' described files' + (PP_FAR ? ' so far' : '') + ' · ' : '') + d.found.toLocaleString() + ' faces found' + (PP_FAR ? ' · this page fills as it goes' : '');
   $('ppNames').innerHTML = d.names.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
   const html = d.groups.map(function (g) {
     return '<div class="pp" data-gid="' + g.gid + '"><div class="faces">' + g.faces_shown.map(function (f) {
-      return '<button type="button" class="face" aria-pressed="false" title="Click if this face is not the same person" data-fp="' + f.fp + '" data-shot="' + f.shot + '" data-x="' + f.x + '" data-y="' + f.y + '" data-w="' + f.w + '" data-h="' + f.h + '">' +
+      return '<button type="button" class="face" title="See the whole still, and the video it is from" data-fp="' + f.fp + '" data-shot="' + f.shot + '" data-x="' + f.x + '" data-y="' + f.y + '" data-w="' + f.w + '" data-h="' + f.h + '" data-path="' + esc(f.path || '') + '" data-start="' + (f.start || 0) + '">' +
         '<img loading="lazy" alt="" onload="ppFit(this)" src="thumb.php?fp=' + f.fp + '&shot=' + f.shot + '"></button>'; }).join('') + '</div>' +
       '<div class="do"><span class="note">in ' + g.videos + ' video' + (g.videos === 1 ? '' : 's') + ' · ' + g.faces + ' face' + (g.faces === 1 ? '' : 's') + '</span>' +
       (ppTab === 'discarded' ? '' : '<input type="text" list="ppNames" maxlength="80" placeholder="Who is this?" aria-label="Name" value="' + esc(g.name) + '"> <button class="btn" type="button" data-act="name">' + (ppTab === 'named' ? 'Rename' : 'Name') + '</button>') +
       (ppTab === 'new' ? ' <button class="btn quiet" type="button" data-act="discard">Discard</button>' : ' <button class="btn quiet" type="button" data-act="forget">' + (ppTab === 'named' ? 'Forget the name' : 'Bring back') + '</button>') +
-      ' <button class="btn quiet" type="button" data-act="notthis" hidden>Not this person</button></div></div>';
+      '</div></div>';
   }).join('');
   if (offset) $('ppList').insertAdjacentHTML('beforeend', html);
   else $('ppList').innerHTML = html || '<p class="note" style="margin:12px 0 0">' + ({ new: d.looked ? 'Nobody to name: no unnamed group is in more than one video.' : '', named: 'Nobody has a name yet.', discarded: 'Nothing discarded.' }[ppTab]) + '</p>';
@@ -825,24 +840,46 @@ async function loadPeople(offset) {
 $('ppMore').onclick = function () { loadPeople(ppAt + 40); };
 document.querySelectorAll('#ppTabs button').forEach(function (b) { b.onclick = function () { ppTab = b.dataset.t; $('ppSaid').textContent = ''; loadPeople(0); }; });
 $('ppList').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('input')) e.target.closest('.pp').querySelector('[data-act="name"]').click(); });
-$('ppList').addEventListener('click', async function (e) {
+// One action, said in words; Not this person can be undone until the next action
+let PP_UNDO = null, PP_FAR = false, PP_FACE = null;
+async function ppDo(ask, b) {
+  if (b) b.disabled = true;
+  let r; try { r = await (await fetch('people.php', { method: 'POST', body: new URLSearchParams(ask) })).json(); } catch (err) { r = { error: err.message }; }
+  if (b) b.disabled = false;
+  PP_UNDO = r.undo || null;
+  $('ppSaid').innerHTML = esc(r.error ? 'Not done: ' + r.error : r.said) + (PP_UNDO ? ' <button class="btn quiet" type="button" id="ppUndo">Undo</button>' : '');
+  if (PP_UNDO) $('ppUndo').onclick = function () { ppDo(PP_UNDO, this); };
+  if (!r.error) loadPeople(0);
+}
+$('ppList').addEventListener('click', function (e) {
   const card = e.target.closest('.pp'); if (!card) return;
   const face = e.target.closest('.face'), b = e.target.closest('[data-act]');
-  if (face) {                                   // one face chosen at a time: the button for it shows
-    const on = face.getAttribute('aria-pressed') !== 'true';
-    card.querySelectorAll('.face').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
-    face.setAttribute('aria-pressed', on); card.querySelector('[data-act="notthis"]').hidden = !on; return;
+  if (face) {                                   // the whole still, the face marked, and the video it is from
+    const d = face.dataset, name = d.path.split('/').pop();
+    PP_FACE = { action: 'notthis', gid: card.dataset.gid, fp: d.fp, shot: d.shot, x: d.x };
+    $('ppBig').innerHTML = '<img alt="" src="thumb.php?fp=' + d.fp + '&shot=' + d.shot + '"><i style="left:' + d.x * 100 + '%;top:' + d.y * 100 + '%;width:' + d.w * 100 + '%;height:' + d.h * 100 + '%"></i>';
+    $('ppDlgName').textContent = name || 'A described video that is not in Search now';
+    $('ppDlgDir').textContent = d.path.split('/').slice(-4, -1).join(' / ');
+    $('ppPlay').hidden = $('ppFind').hidden = !d.path; $('ppNot').hidden = ppTab === 'discarded';
+    $('ppFind').href = '/db/find.php?q=' + encodeURIComponent(name);
+    $('ppPlay').onclick = function () { $('ppBig').innerHTML = '<video controls autoplay muted playsinline src="play.php?p=' + encodeURIComponent(d.path) + '#t=' + (+d.start) + '"></video>'; };
+    $('ppDlg').showModal(); return;
   }
   if (!b) return;
   const ask = { action: b.dataset.act, gid: card.dataset.gid };
   if (ask.action === 'name') { ask.name = card.querySelector('input').value.trim(); if (!ask.name) { $('ppSaid').textContent = 'Type a name first.'; card.querySelector('input').focus(); return; } }
-  if (ask.action === 'notthis') { const f = card.querySelector('.face[aria-pressed="true"]'); if (!f) return; ask.fp = f.dataset.fp; ask.shot = f.dataset.shot; ask.x = f.dataset.x; }
-  b.disabled = true;
-  let r; try { r = await (await fetch('people.php', { method: 'POST', body: new URLSearchParams(ask) })).json(); } catch (err) { r = { error: err.message }; }
-  b.disabled = false;
-  $('ppSaid').textContent = r.error ? 'Not done: ' + r.error : r.said;
-  if (!r.error) loadPeople(0);
+  ppDo(ask, b);
 });
+$('ppClose').onclick = function () { $('ppDlg').close(); };
+$('ppDlg').addEventListener('close', function () { $('ppBig').innerHTML = ''; });      // a playing video stops
+$('ppNot').onclick = function () { $('ppDlg').close(); ppDo(PP_FACE, null); };
+// While the helper is still looking, the list is asked for again every minute: never under a name being typed,
+// an open still, or a list someone has scrolled further down
+setInterval(function () {
+  if (!PP_FAR || $('pane-people').hidden || document.hidden || $('ppDlg').open || ppAt > 0) return;
+  if ([].some.call(document.querySelectorAll('#ppList input'), function (i) { return i.value !== i.defaultValue || i === document.activeElement; })) return;
+  loadPeople(0);
+}, 60000);
 loadPeople(0);                                  // the menu's count of groups waiting for a name
 
 $('sideMore').onclick = function (e) { e.preventDefault(); show('activity'); };

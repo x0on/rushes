@@ -3,6 +3,14 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.16.1 — December 2026
+
+- **People fills as the helper looks.** Faces are grouped every five minutes while the archive is gone through, not only at the end, and the page says how far it is ("Looked at 12,000 of 67,498 described files so far") and asks again by itself every minute, never under a name being typed.
+- **Click a face to see who it is:** the whole still with the face marked, the video's name and folder, **Play from here** (the video, at that shot) and **Find it in Search**. Not this person is there too.
+- **Not this person has an Undo.**
+- **Search says who is in a clip:** its panel lists the people with a name; a click finds all their footage.
+- **A name typed in the search box is that person:** "ana ruiz park" is the park footage Ana Ruiz is in. The whole name, as it was given in People; a chip under the box says it was taken as a person.
+
 ## 0.16.0 — December 2026
 
 - **People: Rushes finds who is in the footage, and you say who they are.** After a video is described, the helper Mac looks for faces in its stills and groups the ones that look alike. Nothing is sent anywhere, and nobody is named by Rushes.

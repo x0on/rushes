@@ -1238,7 +1238,8 @@ itself, and nothing leaves the Mac.
 looks at the stills kept beside every described file (`analyze.py --faces-pass`, started by ingest.py
 `faces_pass()`; the top bar says "Finding faces", Activity keeps it). For each face it finds it keeps where it is
 on the still and a list of numbers that says what the face looks like (`<fingerprint>.faces`, beside the
-description). Faces that look alike go in a group (`_faces/groups`). A group keeps its number for good, so what a
+description). Faces that look alike go in a group (`_faces/groups`), every five minutes while it looks and at the
+end, so People fills as it goes and says how far the looking is. A group keeps its number for good, so what a
 person says about it is never lost when more footage is described.
 
 - A face is kept when the finder is at least 85 % sure it is one and it is at least 48 pixels wide on the still:
@@ -1258,10 +1259,14 @@ checked against their fingerprints before they are used.
 - **Name** it, and Search can find footage with that person. Give the name someone already has and the two groups
   become one person (**Same person**).
 - **Discard** it: it never comes back to the list and is never in Search.
-- Click a face that does not belong, then **Not this person**: that face is taken out of the group.
+- Click a face to see the whole still with the face marked, the video it is from, **Play from here** (the video at
+  that shot) and **Find it in Search**. **Not this person** takes a face that does not belong out of the group;
+  **Undo** puts it back.
 - **Forget the name** / **Bring back** undo a name or a discard.
 
-**In Search**, Filters has **Who is in it** and **Who is not in it**, with the people who have a name. A face
+**In Search**, Filters has **Who is in it** and **Who is not in it**, with the people who have a name. A name
+typed in the box is that person too ("ana ruiz park": the whole name, in any case; search.php `whoq`), and a
+clip's panel lists who is in it. A face
 nobody named is never in Search. "Not in it" means Rushes did not find them: someone turned away, very small, or
 between two stills is not seen, so look before you publish. The Viewer does not have these filters yet.
 
