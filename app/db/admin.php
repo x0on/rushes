@@ -171,6 +171,14 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   table.prep { width: 100%; border-collapse: collapse; font-size: 13px }
   table.prep th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint);
                   font-weight: 650; padding: 6px 8px; border-bottom: 1px solid var(--line) }
+  table.prep tr.sum { cursor: pointer } table.prep tr.sum:hover td { background: var(--raised) } table.prep tr.sum.on td { border-bottom-color: transparent }
+  table.prep tr.sum .lv { display: block; margin-top: 5px; max-width: 220px } table.prep tr.sum .lv i { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden }
+  table.prep tr.sum .lv b { display: block; height: 100%; background: var(--accent) }
+  .rowtog { background: none; border: 0; padding: 0; width: 18px; color: var(--muted); cursor: pointer; font-size: 11px; text-align: left }
+  .needs { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--warn); border: 1px solid var(--warn); vertical-align: middle }
+  .detbox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 22px; padding: 4px 0 12px; font-size: 13px }
+  .detbox h4 { margin: 0 0 4px; font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--faint) }
+  @media (max-width: 900px) { .detbox { grid-template-columns: 1fr } }
   table.prep.folddone tr.isdone { display: none } table.prep tr.donefold td { padding: 6px 8px; background: var(--bg) }
   details.rmenu { display: inline-block; position: relative; margin-left: 4px; vertical-align: middle }
   details.rmenu > summary { list-style: none; cursor: pointer; padding: 1px 9px 3px; border: 1px solid var(--line); border-radius: 7px; font-size: 15px; line-height: 1.2; color: var(--muted) }
@@ -2426,7 +2434,7 @@ $('prepGo').onclick = async function () {
   b.disabled = false; b.textContent = '+ Add to the list'; loadAnalysis(); prepFolders();
 };
 // The list's buttons: each asks once more on the button itself, then acts.
-let listArmed = {key: '', until: 0}, openFails = {}, openChg = {}, saidOpen = false, advOpen = false, doneOpen = false, menuOpen = '';
+let listArmed = {key: '', until: 0}, openFails = {}, openChg = {}, saidOpen = false, advOpen = false, doneOpen = false, menuOpen = '', openRow = {};
 async function listAct(action, folder, b, sure) {
   const key = action + '|' + folder;
   if (sure && (listArmed.key !== key || Date.now() > listArmed.until)) {
@@ -2535,7 +2543,7 @@ function drawPrepare(rows, a) {
             : '<button class="btn" data-l="start">Start now</button>')
         : (['done', 'stopped', 'no-room'].includes(r.proxies.step) && (r.failures || []).length + (r.proxies.step !== 'done' ? 1 : 0) + short(r))
           || (r.describe.step === 'done' && r.plan && r.plan.media && r.describe.files < r.plan.media)
-          ? '<button class="btn quiet" data-l="retry">Try again</button>'
+          ? '<button class="btn quiet" data-l="retry" title="Only what is missing: proxies not made, files not described">Try again</button>'
         // Start on this one now: what runs for other folders steps aside, keeping what is done, and carries on after
         : !doneRow(r) && r.describe.step !== 'describing' && !(r.proxies.step === 'making') && ['waiting', 'stopped', 'done', 'again', 'skipped'].includes(r.proxies.step)
           ? '<button class="btn" data-l="first" title="Proxies being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start on this one now</button>' : '');
@@ -2578,9 +2586,46 @@ function drawPrepare(rows, a) {
             '<span class="note">Missing: there at the reading before, not there now (moved or deleted outside Rushes, or Removed). Rushes changed nothing.</span>') + '</div></td></tr>' : '';
       const bits = r.folder.split('/'), nm = bits.pop(), at = bits.filter(function (b, k) { return b && !(k === 1 && b === 'Volumes'); }).join(' › ');
       const fold = doneRow(r) && !main; if (fold) nFold++;       // folded away only when nothing about it is left to do
-      return '<tr data-f="' + esc(r.folder) + '"' + (fold ? ' class="isdone"' : '') + '><td>' + where + '</td><td title="' + esc(r.folder) + '"><b>' + esc(nm) + '</b>' + (at ? '<div class="note">' + esc(at) + '</div>' : '') + '</td><td>' +
-        (p.videos || !p.media ? n(p.videos) + ' videos · ' + gb(p.bytes) : n(p.media) + ' sound files') + (r.left_how === 'measured' ? ' · <b>about ' + hm(r.left) + ' left</b>' : r.left_how === 'working' ? ' · <span class="dim">working out the time left</span>' : r.left_how === 'guess' && r.left ? ' · <span class="dim">perhaps ' + hm(r.left) + ' (a guess)</span>' : '') + readSaid + chg + '</td><td>' + px(r) + '</td><td>' + ds(r.describe, r) + '</td>' +
-        '<td style="text-align:right;white-space:nowrap" class="ltools">' + tools + '</td></tr>' + (fold ? (chgList + fails).replace(/<tr>/g, '<tr class="isdone">') : chgList + fails);
+      // ── one line a folder: a figure and a bar for each step, and one mark counting what needs a look.
+      //    A problem is never hidden, only its explanation: the mark always shows; the sentences are one click away.
+      const P = r.proxies, D = r.describe, nf = (p.fails) || (r.failures || []).length;
+      const bar = function (x, of, cls) { return of ? '<div class="lv"><i><b' + (cls ? ' class="' + cls + '"' : '') + ' style="width:' + Math.max(0, Math.min(100, Math.round(100 * x / of))) + '%"></b></i></div>' : ''; };
+      const pHead = P.step === 'skipped' ? '<span class="dim">from the originals</span>'
+        : P.step === 'making' ? '<span class="busy">making · ' + n(P.done) + ' of ' + n(P.total) + '</span>' + bar(P.done, P.total)
+        : P.step === 'done' ? (p.videos ? n(p.have) + ' of ' + n(p.videos) + ' play' + bar(p.have, p.videos) : '<span class="ok">✓ ' + n(P.ok) + ' made</span>')
+        : P.step === 'again' ? '<span class="busy">making the late ones</span>'
+        : P.step === 'stopped' ? '<span class="bad">stopped</span>' : P.step === 'no-room' ? '<span class="bad">not enough room</span>'
+        : P.step === 'no-ffmpeg' ? '<span class="bad">no ffmpeg</span>' : P.step === 'unplugged' ? '<span class="dim">drive not plugged in</span>'
+        : P.step === 'away' ? '<span class="dim">not connected</span>' : P.step === 'gone' ? '<span class="bad">not here any more</span>' : '<span class="dim">waiting its turn</span>';
+      const dHead = D.step === 'describing' ? '<span class="busy">describing' + (D.of ? ' · ' + n(D.n) + ' of ' + n(D.of) : '') + '</span>' + bar(D.n, D.of)
+        : D.step === 'done' ? n(D.files) + (p.media && D.files < p.media ? ' of ' + n(p.media) : '') + ' described' + bar(Math.min(D.files, p.media || D.files), p.media || D.files)
+        : D.step === 'blocked' ? '<span class="bad">waits</span>' : D.step === 'gone' ? '<span class="bad">not here any more</span>'
+        : descPaused && ['queued', 'next'].includes(D.step) ? '<b>paused</b>' : D.step === 'away' ? '<span class="dim">waits for its drive</span>'
+        : D.step === 'queued' ? 'queued' : D.step === 'next' ? 'starting' : '<span class="dim">waiting for proxies</span>';
+      const needs = [
+        nf ? n(nf) + ' previews could not be made' : '',
+        P.step === 'done' && short(r) ? n(short(r)) + ' previews not made yet' : '',
+        ['stopped', 'no-room', 'no-ffmpeg', 'gone'].includes(P.step) ? 'proxies: ' + P.step.replace('-', ' ') : '',
+        D.note && /could not|speech failed/.test(D.note) ? D.note.replace(/asked=\d+;? ?/, '').replace(/;? ?\d+ described with an older version/, '') : '',
+        D.step === 'done' && p.media && D.files < p.media ? n(p.media - D.files) + ' not described yet' : '',
+        D.step === 'blocked' || D.step === 'gone' ? 'describing waits' : '',
+        a.helper_fresh === false && ['queued', 'next', 'describing'].includes(D.step) ? 'the helper Mac is off or asleep' : '',
+        rd.state === 'stuck' || rd.state === 'failed' ? 'the folder could not be read' : '',
+        rd.at && (rd.missing || rd.added) ? 'files changed on the disk' : ''].filter(Boolean);
+      const isOpen = !!openRow[r.folder] || !!openFails[r.folder] || !!openChg[r.folder];
+      const mark = needs.length ? '<span class="needs" title="' + esc(needs.join(' · ')) + ' — click the row to see">⚠ ' + needs.length + '</span>' : '';
+      const line = '<tr class="sum' + (fold ? ' isdone' : '') + (isOpen ? ' on' : '') + '" data-f="' + esc(r.folder) + '" title="' + (isOpen ? 'Click to close' : 'Click for the details') + '">' +
+        '<td>' + (doneRow(r) && needs.length ? '' : where) + '</td>' +
+        '<td><button class="rowtog" type="button" aria-expanded="' + isOpen + '" aria-label="Details of ' + esc(nm) + '">' + (isOpen ? '▾' : '▸') + '</button><b title="' + esc(r.folder) + '">' + esc(nm) + '</b>' + (at ? '<div class="note" style="margin-left:18px">' + esc(at) + '</div>' : '') + '</td><td>' +
+        (p.videos || !p.media ? n(p.videos) + ' videos · ' + gb(p.bytes) : n(p.media) + ' sound files') + (r.left_how === 'measured' ? ' · <b>about ' + hm(r.left) + ' left</b>' : r.left_how === 'working' ? ' · <span class="dim">working out the time left</span>' : r.left_how === 'guess' && r.left ? ' · <span class="dim">perhaps ' + hm(r.left) + ' (a guess)</span>' : '') +
+        '</td><td>' + pHead + '</td><td>' + dHead + '</td>' +
+        '<td style="text-align:right;white-space:nowrap" class="ltools">' + mark + tools + '</td></tr>';
+      // the details, as they were written on the row before: nothing is left out of them
+      const det = isOpen ? '<tr class="det' + (fold ? ' isdone' : '') + '"><td></td><td colspan="5"><div class="detbox">' +
+        '<div><h4>What is in it</h4>' + readSaid + chg + '</div>' +
+        '<div><h4>1 · Proxies</h4>' + px(r) + '</div>' +
+        '<div><h4>2 · Descriptions</h4>' + ds(r.describe, r) + '</div></div></td></tr>' : '';
+      return line + det + (fold ? (chgList + fails).replace(/<tr>/g, '<tr class="isdone">') : chgList + fails);
     }).join('');
   // finished folders fold into one line; a folder that still needs something is never folded away
   const doneLine = nFold ? '<tr class="donefold"><td colspan="6"><button class="lnk" type="button" id="doneTog" aria-expanded="' + doneOpen + '">' + (doneOpen ? '▾ ' : '▸ ') + n(nFold) + (nFold === 1 ? ' folder' : ' folders') + ' done' + (doneOpen ? '' : ': show') + '</button></td></tr>' : '';
@@ -2589,6 +2634,14 @@ function drawPrepare(rows, a) {
   if (ps) ps.ontoggle = function () { saidOpen = ps.open; };    // stays as you left it when the list refreshes
   $('prepTable').querySelectorAll('.ltools > button').forEach(function (b) { b.style.cssText = 'padding:3px 9px;font-size:12px;margin-left:4px'; });
   if ($('doneTog')) $('doneTog').onclick = function () { doneOpen = !doneOpen; drawPrepare(rows, a); };
+  $('prepTable').querySelectorAll('tr.sum').forEach(function (tr) {
+    tr.onclick = function (ev) {
+      if (ev.target.closest('.ltools button, .ltools details, a')) return;
+      const f = tr.dataset.f, was = !!openRow[f] || !!openFails[f] || !!openChg[f];
+      openRow[f] = !was; if (was) { delete openFails[f]; delete openChg[f]; }
+      drawPrepare(rows, a);
+    };
+  });
   // a row's menu: one open at a time, kept open across the list's refresh, closed by a click elsewhere
   $('prepTable').querySelectorAll('details.rmenu').forEach(function (m) {
     m.ontoggle = function () { const f = m.closest('tr').dataset.f; if (m.open) { menuOpen = f; $('prepTable').querySelectorAll('details.rmenu[open]').forEach(function (o) { if (o !== m) o.open = false; }); } else if (menuOpen === f) menuOpen = ''; };

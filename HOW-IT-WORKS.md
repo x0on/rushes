@@ -1893,6 +1893,10 @@ with one button for every folder that has such files. The two tests are under Ad
 From and To, the kind chosen explained under them. Editors' projects says its relinking in one line, the rest
 behind the ⓘ.
 
+Since 0.15.11 a folder on Describe is one line: a figure and a bar for each step, and one mark (⚠ and a count)
+for what needs a look. A click on the row opens what was written on it before (the sentences, see why, when it
+was checked on the disk). A problem is never hidden, only its explanation; "✓ done" is said only when nothing is left.
+
 ### Activity
 
 What came in, what went out, what changed, and who did it, in plain sentences,
