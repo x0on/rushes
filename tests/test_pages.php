@@ -67,6 +67,9 @@ check(str_contains($html, 'id="rlGo"') && !str_contains($html, 'id="pane-tools"'
 check(str_contains($html, '<h2>Drives</h2>') && str_contains($html, '<span class="lb">Copying</span>') && str_contains($html, '<span class="lb">Describe</span>') && str_contains($html, "pane !== 'overview'")
       && !str_contains($html, '<span class="lb">Tidy up</span>') && !str_contains($html, '<span class="lb">Duplicates</span>') && !str_contains($html, '<span class="lb">Cache</span>') && !str_contains($html, '<span class="lb">Rescue</span>'),
       'the menu: Overview, the drives, then what works between drives (Copying, Describe, Editors\' projects, Setup); the switches only on Overview');
+check(str_contains($html, '<span class="lb">People</span>') && str_contains($html, 'id="pane-people"') && str_contains($html, 'data-act="notthis"') && str_contains($html, "fetch('people.php'")
+      && strpos($html, '<span class="lb">Describe</span>') < strpos($html, '<span class="lb">People</span>'),
+      'People is in the menu after Describe: the groups of faces to name, discard, or take a face out of');
 check(str_contains($html, "['tidy', 'Tidy up'") && str_contains($html, "['dup', 'Duplicates'") && str_contains($html, "['rescue', 'Rescue'") && str_contains($html, "['cache', 'Cache'") && str_contains($html, "['filein', 'File in'"),
       'what left the menu is still on the drive: Tidy up, File in, Rescue, Duplicates, Cache');
 check(str_contains($html, 'class="xtra"') && str_contains($html, 'id="alsoD"') && str_contains($html, 'id="hSw"') && !str_contains($html, 'data-unsource=') && str_contains($html, 'data-dv="unsource"') && str_contains($html, "mkBind($('dvActs')"),

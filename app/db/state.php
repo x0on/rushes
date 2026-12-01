@@ -568,6 +568,8 @@ $happening = (function () use ($WEB, $running, $running_said, $progress, $mac, $
                      . (!empty($d['file']) ? ' · now: ' . basename((string)$d['file']) : (($d['step'] ?? '') !== '' ? ' · ' . $d['step'] : ''))), !empty($d['of']) ? (int)(100 * (int)($d['n'] ?? 0) / max(1, (int)$d['of'])) : null, '/db/admin.php#describe');
     elseif ((($m = describe_status())['phase'] ?? '') === 'composing')
         $h[] = $one('describe', 'Composition', (string)($m['note'] ?? ''), !empty($m['of']) ? (int)(100 * (int)($m['n'] ?? 0) / max(1, (int)$m['of'])) : null, '/db/admin.php#describe');
+    elseif (($m['phase'] ?? '') === 'faces')
+        $h[] = $one('describe', 'Finding faces', (string)($m['note'] ?? ''), !empty($m['of']) ? (int)(100 * (int)($m['n'] ?? 0) / max(1, (int)$m['of'])) : null, '/db/admin.php#people');
     elseif (($m['phase'] ?? '') === 'measuring')
         $h[] = $one('describe', ucfirst(preg_replace('/^the /', '', (string)($m['test'] ?? 'the fingerprint test'))), (string)($m['note'] ?? ''), null, '/db/admin.php#describe');
     elseif ($b = describing_blocked())

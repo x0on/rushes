@@ -965,6 +965,142 @@ def compose_pass(store, make_vision):
     return done
 
 
+# ── faces: who is in the footage (Manage → People) ──────────────────────────
+# Every face in the stills already saved is found and given a fingerprint (128 numbers); faces whose fingerprints
+# are close are one group, most likely one person. Nobody is named here: a group gets a name, or is discarded, by
+# a person in Manage → People, and only a named group ever reaches Search. Nothing leaves this machine.
+#   YuNet (finds a face; MIT, © 2020 Shiqi Yu) and SFace (its fingerprint; Apache 2.0), both from OpenCV's own
+#   model zoo, run by OpenCV (opencv-python-headless, Apache 2.0). Each model's file is checked against the
+#   fingerprint written here before it is used.
+FACE_ZOO = "https://github.com/opencv/opencv_zoo/raw/main/models/"
+FACE_FIND = ("face_detection_yunet/face_detection_yunet_2023mar.onnx", "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4")
+FACE_TELL = ("face_recognition_sface/face_recognition_sface_2021dec.onnx", "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79")
+FACE_SURE = 0.85            # how sure the finder must be that it is a face
+FACE_SMALL = 48             # a face narrower than this on the still is too small to tell people apart
+FACE_SAME = 0.45            # how alike a face must be to a group to join it (SFace's own line for "the same person" is 0.363)
+FACES_V = 1
+
+
+def faces_ready(models, tell=print):
+    """What finding faces needs, said as it goes: OpenCV and numpy in this Python (they come with the describing
+    tools: ingest.py AI_PINS; installed here, at the same versions, only into a Python made by hand without them),
+    and the two models, fetched once and each checked against its fingerprint."""
+    need = [pkg for mod, pkg in (("numpy", "numpy==2.5.3"), ("cv2", "opencv-python-headless==5.0.0.93")) if not _has_module(mod)]
+    if need:
+        tell(f"installing what finding faces needs: {', '.join(need)} (once, about 60 MB) …")
+        r = subprocess.run([sys.executable, "-m", "pip", "install", "--disable-pip-version-check", *need], capture_output=True, text=True)
+        if r.returncode:
+            raise RuntimeError(f"{', '.join(need)} could not be installed: " + ((r.stderr or r.stdout).strip().splitlines() or ["?"])[-1][:200])
+    models = Path(models); models.mkdir(parents=True, exist_ok=True)
+    out = []
+    for rel, sha in (FACE_FIND, FACE_TELL):
+        f = models / rel.split("/")[-1]
+        if not f.exists() or hashlib.sha256(f.read_bytes()).hexdigest() != sha:
+            tell(f"fetching the face model {f.name} (once) …")
+            import urllib.request
+            tmp = f.with_suffix(".new")
+            try:
+                with urllib.request.urlopen(FACE_ZOO + rel, timeout=120) as r, open(tmp, "wb") as o: shutil.copyfileobj(r, o)
+            except OSError as e:
+                raise RuntimeError(f"{f.name} could not be fetched from github.com ({str(e)[:160]}): the network may block it")
+            if hashlib.sha256(tmp.read_bytes()).hexdigest() != sha:
+                tmp.unlink(); raise RuntimeError(f"{f.name} is not the file expected (its fingerprint differs): not used")
+            os.replace(tmp, f)
+        out.append(str(f))
+    return out
+
+
+def face_groups(vectors, quality, cents, counts, same=FACE_SAME):
+    """Which group each new face joins: the group it is most alike, when alike enough, else a new one. The clearest
+    faces first, so a group starts from a good picture. cents and counts are the groups there already (their middle
+    fingerprint and how many faces made it) and are added to in place; returns each face's group, by its place."""
+    import numpy as np
+    out = [0] * len(vectors)
+    if not len(vectors): return out
+    d, n = len(vectors[0]), len(cents)
+    C = np.zeros((max(64, 2 * n), d), dtype=np.float32)          # room for twice the groups; doubled when full
+    if n: C[:n] = np.asarray(cents, dtype=np.float32)
+    for i in sorted(range(len(vectors)), key=lambda k: -quality[k]):
+        v = np.asarray(vectors[i], dtype=np.float32); j = -1
+        if n:
+            s = C[:n] @ v; j = int(s.argmax())
+            if s[j] < same: j = -1
+        if j < 0:
+            if n == len(C): C = np.vstack([C, np.zeros_like(C)])
+            C[n] = v; counts.append(1); j = n; n += 1
+        else:
+            m = (C[j] * counts[j] + v) / (counts[j] + 1); C[j] = m / (np.linalg.norm(m) + 1e-9); counts[j] += 1
+        out[i] = j
+    cents[:] = [[round(float(x), 4) for x in row] for row in C[:n]]
+    return out
+
+
+def faces_pass(store, models):
+    """The faces of every described video not looked at yet, from its stills (the video is not opened): written
+    beside its description as <fingerprint>.faces, then every new face joins a group (_faces/groups, what Manage →
+    People reads). Each file said as it goes, so the helper can stop it; a stop loses at most the file it was on,
+    and the grouping is done from what is on disk the next time."""
+    store = Path(store); fdir = store / "_faces"
+    todo = [f for f in store.glob("*/*.json") if not f.with_suffix(".faces").exists()]
+    print(f"{len(todo):,} described file(s) not looked at for faces yet", flush=True)
+    done = 0
+    if todo:
+        import base64
+        det_f, rec_f = faces_ready(models, lambda line: print(line, flush=True))
+        import cv2, numpy as np
+        det = cv2.FaceDetectorYN.create(det_f, "", (640, 360), FACE_SURE, 0.3, 200); rec = cv2.FaceRecognizerSF.create(rec_f, "")
+        for n, f in enumerate(todo, 1):
+            thumbs, faces = f.with_suffix(""), []
+            try: name = Path(json.loads(f.read_text()).get("file", f.name)).name
+            except (OSError, ValueError): continue
+            for still in sorted(thumbs.glob("*.jpg"))[:60] if thumbs.is_dir() else []:
+                img = cv2.imread(str(still))
+                if img is None: continue
+                h, w = img.shape[:2]; det.setInputSize((w, h))
+                got = det.detect(img)[1]
+                for b in ([] if got is None else got):
+                    if b[2] < FACE_SMALL or b[3] < FACE_SMALL: continue
+                    e = rec.feature(rec.alignCrop(img, b)).flatten(); e = e / (np.linalg.norm(e) + 1e-9)
+                    # where the face is, as parts of the still (so any size of it can show the face), and its fingerprint packed
+                    faces.append([int(still.stem), round(float(b[0]) / w, 4), round(float(b[1]) / h, 4), round(float(b[2]) / w, 4), round(float(b[3]) / h, 4),
+                                  round(float(b[14]), 3), int(b[2]), base64.b64encode(e.astype(np.float16).tobytes()).decode()])
+            tmp = f.with_suffix(".faces.new")
+            tmp.write_text(json.dumps({"v": FACES_V, "faces": faces})); os.replace(tmp, f.with_suffix(".faces"))
+            done += 1
+            print(f"[{n}/{len(todo)}] {name} — faces: {len(faces)}", flush=True)
+    grouped = faces_group(store)
+    print(f"RESULT {json.dumps({'files': done, **grouped})}", flush=True)
+    return done
+
+
+def faces_group(store):
+    """Every face not in a group yet joins one. A group keeps its number for good (a name given to it in Manage
+    stays with it), so groups are only ever added to: nothing already grouped is moved."""
+    import base64
+    store = Path(store); fdir = store / "_faces"; fdir.mkdir(exist_ok=True)
+    try: st = json.loads((fdir / "state").read_text())
+    except (OSError, ValueError): st = {"cents": [], "counts": [], "done": []}
+    try: groups = json.loads((fdir / "groups").read_text()).get("groups", {})
+    except (OSError, ValueError): groups = {}
+    was, new, vecs, qual = set(st["done"]), [], [], []
+    for f in sorted(store.glob("*/*.faces")):
+        if f.stem in was: continue
+        try: got = json.loads(f.read_text()).get("faces", [])
+        except (OSError, ValueError): continue
+        st["done"].append(f.stem)
+        if got:
+            import numpy as np
+            for x in got:
+                new.append([f.stem] + x[:6]); qual.append(x[5] * min(x[6], 160))
+                vecs.append(np.frombuffer(base64.b64decode(x[7]), dtype=np.float16).astype(np.float32).tolist())
+    if new:
+        for face, g in zip(new, face_groups(vecs, qual, st["cents"], st["counts"])):
+            groups.setdefault(str(g), []).append(face)
+    for name, what in (("state", st), ("groups", {"v": FACES_V, "made": int(time.time()), "groups": groups})):
+        tmp = fdir / (name + ".new"); tmp.write_text(json.dumps(what)); os.replace(tmp, fdir / name)
+    return {"faces": len(new), "groups": len(groups)}
+
+
 # ── fingerprints: a test (Manage → Describe → Measure fingerprints) ─────────
 # A small model turns each still into a fingerprint (768 numbers); stills that look alike get fingerprints close
 # together, so a long take's moments fall into a few piles, and words can be searched by look. This only measures,
@@ -1320,6 +1456,8 @@ def main():
     ap.add_argument("--measure-fingerprints", action="store_true", help="a test: fingerprint stills already described (--store)")
     ap.add_argument("--no-piles", action="store_true", help="describe the older way: shots and moments, no fingerprints")
     ap.add_argument("--compose-pass", action="store_true", help="add the composition to files described without it (--store)")
+    ap.add_argument("--faces-pass", action="store_true", help="find the faces in the stills of described files, and group them (--store)")
+    ap.add_argument("--models", default="", help="where the face models are kept (fetched there once)")
     ap.add_argument("--compare-ways", default="", help="a test: describe a few clips three ways, timed, written to this folder")
     a = ap.parse_args()
     if a.selftest:
@@ -1334,6 +1472,13 @@ def main():
     if a.compose_pass:
         compose_pass(a.store, lambda: Vision(a.model, themes_from(a.url)))
         return 0
+    if a.faces_pass:
+        try:
+            faces_pass(a.store, a.models or str(Path(a.store).parent / "models"))
+            return 0
+        except Exception as e:
+            print(f"FAILED {e}", flush=True)
+            return 1
     if a.compare_ways:
         try:
             compare_ways(a.store, a.compare_ways, a.model, a.archive, a.proxies, themes_from(a.url))
@@ -1380,6 +1525,12 @@ def main():
 
 
 def selftest():
+    # faces: alike ones join a group, a different one starts its own, and a group already there keeps its number
+    if _has_module("numpy"):
+        a1, a2, b1 = [1.0, 0.0, 0.0], [0.96, 0.28, 0.0], [0.0, 0.0, 1.0]
+        cents, counts = [], []
+        assert face_groups([a1, b1, a2], [3, 2, 1], cents, counts) == [0, 1, 0] and counts == [2, 1], "two alike are one group, the third its own"
+        assert face_groups([b1, [0.0, 1.0, 0.0]], [1, 1], cents, counts) == [1, 2] and counts == [2, 2, 1], "a later face joins the group it is like; numbers never change"
     th = DEFAULT_THEMES
     assert parse_json('Sure! {description: "a", tags: ["x",],}') == {"description": "a", "tags": ["x"]}
     assert parse_json('"ARC", "ARC", "AR') is None

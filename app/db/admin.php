@@ -133,6 +133,14 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .hctl .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--faint); flex: none }
   .hctl .dot.ok { background: var(--ok) } .hctl .dot.off { background: var(--bad) }
   .hctl .btn { padding: 6px 12px; font-size: 12.5px }
+  /* People: a group is a row of faces cut from the stills, and what to do with it */
+  .pp { border-top: 1px solid var(--line); padding: 12px 0 } .pp:first-child { border-top: 0 }
+  .pp .faces { display: flex; gap: 6px; flex-wrap: wrap }
+  .pp .face { width: 92px; height: 92px; border-radius: 8px; overflow: hidden; position: relative; background: var(--line); border: 2px solid transparent; padding: 0; cursor: pointer }
+  .pp .face img { position: absolute; max-width: none }
+  .pp .face[aria-pressed="true"] { border-color: var(--accent) }
+  .pp .do { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px }
+  .pp .do input { width: 220px }
   .seg { display: inline-flex; gap: 0; flex: none }
   .seg .btn { border-radius: 0; padding: 6px 12px; font-size: 12.5px } .seg .btn + .btn { margin-left: -1px }
   .seg .btn:first-child { border-radius: 8px 0 0 8px } .seg .btn:last-child { border-radius: 0 8px 8px 0 }
@@ -475,6 +483,30 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         </div>
       </section>
 
+      <!-- ══ people (people.php: who is in the footage) ══ -->
+      <section id="pane-people" hidden>
+        <div class="panel" style="margin-top:8px">
+          <header><b>People</b> <span class="note">· faces that look alike, grouped on the helper Mac; nothing is sent anywhere. Nobody is in Search until you name them</span></header>
+          <div style="padding:14px">
+            <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+              <span class="seg" id="ppTabs">
+                <button class="btn quiet on" type="button" data-t="new">To name</button><button class="btn quiet" type="button" data-t="named">Named</button><button class="btn quiet" type="button" data-t="discarded">Discarded</button>
+              </span>
+              <span class="note" id="ppStat"></span>
+            </div>
+            <p class="note" id="ppSaid" role="status" style="margin:10px 0 0;min-height:1.3em"></p>
+            <datalist id="ppNames"></datalist>
+            <div id="ppList"></div>
+            <button class="btn quiet" id="ppMore" type="button" hidden style="margin-top:12px">Show more</button>
+            <details class="note" style="margin-top:14px"><summary>How this works</summary>
+              <p>After a video is described, the helper looks for faces in its stills and puts faces that look alike in a group. A group is listed here once it is in more than one video.</p>
+              <p><b>Name</b> a group and Search can look for footage with or without that person. Give the name someone already has and the two groups become one person. <b>Discard</b> a group you do not need: it never comes back and is never in Search. Click a face that does not belong, then <b>Not this person</b>, to take it out of its group. <b>Forget</b> takes a name or a discard back.</p>
+              <p>A face turned away, very small, or between two stills is not seen. “Who is not in it” in Search means Rushes did not find them: look before you publish.</p>
+            </details>
+          </div>
+        </div>
+      </section>
+
       <!-- ══ editors' projects (HOW-IT-WORKS.md → Projects in and out) ══ -->
       <section id="pane-projects" hidden>
 <?php
@@ -690,7 +722,7 @@ const ON_MAC = <?= on_mac() ? 'true' : 'false' ?>, WHERE = ON_MAC ? 'on this Mac
 const CHIP = ON_MAC ? "the Mac's media engine" : 'the video chip';      // what makes the proxies
 const TITLES = { overview: 'Overview', transfers: 'Copying', cache: 'Cache',
                  duplicates: 'Duplicates', describe: 'Describe', drive: 'Drive',
-                 activity: 'Activity', projects: "Editors' projects" };
+                 activity: 'Activity', projects: "Editors' projects", people: 'People' };
 
 function show(which) {
   pane = which;
@@ -700,7 +732,7 @@ function show(which) {
     else b.removeAttribute('aria-current');
   });
   if (which === 'drive' && !drv) which = pane = 'overview';     // a reload on #drive: which drive is not kept
-  ['transfers', 'duplicates', 'cache', 'describe', 'projects', 'activity', 'drive'].forEach(function (p) {
+  ['transfers', 'duplicates', 'cache', 'describe', 'projects', 'people', 'activity', 'drive'].forEach(function (p) {
     $('pane-' + p).hidden = (p !== which);
   });
   // Overview shows the tiles and the cards; a section shows its own thing.
@@ -717,6 +749,7 @@ function show(which) {
   if (which === 'cache') { loadCache(); loadRemoved(); }
   if (which === 'duplicates') { loadDup(); loadRemoved(); }
   if (which === 'transfers') loadCopy();
+  if (which === 'people') loadPeople(0);
   if (which === 'drive') { loadDrive(); loadRemoved(); }
   // the drive's bar on top of what was opened for it; its address says so, so a reload or a link comes back to it
   if (!['drive', 'duplicates', 'cache', 'transfers'].includes(which)) dctx = null;
@@ -751,6 +784,67 @@ function route(h) {
   cpWas = { from: arch ? '@archive' : x.path, to: null }; show('transfers'); loadCopy();
 }
 window.addEventListener('hashchange', function () { route(location.hash); });
+// ── People (people.php) ─────────────────────────────────────────────────────
+// A group of faces that look alike, and the person's say over it. Every action answers in words (#ppSaid).
+let ppTab = 'new', ppAt = 0;
+// A face, cut from its still: the still is placed inside a square so the face (and half as much around it) fills it
+window.ppFit = function (im) {
+  const b = im.parentNode, S = b.clientWidth, d = b.dataset, W = im.naturalWidth, H = im.naturalHeight;
+  const side = Math.max(d.w * W, d.h * H) * 1.5, k = S / side;
+  im.style.width = (W * k) + 'px';
+  im.style.left = (-((+d.x + d.w / 2) * W - side / 2) * k) + 'px';
+  im.style.top = (-((+d.y + d.h / 2) * H - side / 2) * k) + 'px';
+};
+async function loadPeople(offset) {
+  let d;
+  try { d = await (await fetch('people.php?tab=' + ppTab + '&offset=' + offset)).json(); } catch (e) { $('ppStat').textContent = 'Could not read the people: ' + e.message; return; }
+  if (d.error) { $('ppStat').textContent = d.error; return; }
+  ppAt = offset;
+  const tabs = { new: 'To name', named: 'Named', discarded: 'Discarded' }, n = { new: ppTab === 'new' ? d.total : null, named: d.named, discarded: d.discarded };
+  document.querySelectorAll('#ppTabs button').forEach(function (b) {
+    b.classList.toggle('on', b.dataset.t === ppTab);
+    b.textContent = tabs[b.dataset.t] + (n[b.dataset.t] != null ? ' ' + n[b.dataset.t] : '');
+  });
+  if (ppTab === 'new') $('nPeople').textContent = d.total || '';
+  $('ppStat').textContent = !d.looked ? 'The helper has not looked for faces yet. It does after describing, about once an hour, when nothing is being copied.'
+    : d.found.toLocaleString() + ' faces found so far';
+  $('ppNames').innerHTML = d.names.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
+  const html = d.groups.map(function (g) {
+    return '<div class="pp" data-gid="' + g.gid + '"><div class="faces">' + g.faces_shown.map(function (f) {
+      return '<button type="button" class="face" aria-pressed="false" title="Click if this face is not the same person" data-fp="' + f.fp + '" data-shot="' + f.shot + '" data-x="' + f.x + '" data-y="' + f.y + '" data-w="' + f.w + '" data-h="' + f.h + '">' +
+        '<img loading="lazy" alt="" onload="ppFit(this)" src="thumb.php?fp=' + f.fp + '&shot=' + f.shot + '"></button>'; }).join('') + '</div>' +
+      '<div class="do"><span class="note">in ' + g.videos + ' video' + (g.videos === 1 ? '' : 's') + ' · ' + g.faces + ' face' + (g.faces === 1 ? '' : 's') + '</span>' +
+      (ppTab === 'discarded' ? '' : '<input type="text" list="ppNames" maxlength="80" placeholder="Who is this?" aria-label="Name" value="' + esc(g.name) + '"> <button class="btn" type="button" data-act="name">' + (ppTab === 'named' ? 'Rename' : 'Name') + '</button>') +
+      (ppTab === 'new' ? ' <button class="btn quiet" type="button" data-act="discard">Discard</button>' : ' <button class="btn quiet" type="button" data-act="forget">' + (ppTab === 'named' ? 'Forget the name' : 'Bring back') + '</button>') +
+      ' <button class="btn quiet" type="button" data-act="notthis" hidden>Not this person</button></div></div>';
+  }).join('');
+  if (offset) $('ppList').insertAdjacentHTML('beforeend', html);
+  else $('ppList').innerHTML = html || '<p class="note" style="margin:12px 0 0">' + ({ new: d.looked ? 'Nobody to name: no unnamed group is in more than one video.' : '', named: 'Nobody has a name yet.', discarded: 'Nothing discarded.' }[ppTab]) + '</p>';
+  $('ppMore').hidden = offset + d.groups.length >= d.total;
+}
+$('ppMore').onclick = function () { loadPeople(ppAt + 40); };
+document.querySelectorAll('#ppTabs button').forEach(function (b) { b.onclick = function () { ppTab = b.dataset.t; $('ppSaid').textContent = ''; loadPeople(0); }; });
+$('ppList').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('input')) e.target.closest('.pp').querySelector('[data-act="name"]').click(); });
+$('ppList').addEventListener('click', async function (e) {
+  const card = e.target.closest('.pp'); if (!card) return;
+  const face = e.target.closest('.face'), b = e.target.closest('[data-act]');
+  if (face) {                                   // one face chosen at a time: the button for it shows
+    const on = face.getAttribute('aria-pressed') !== 'true';
+    card.querySelectorAll('.face').forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
+    face.setAttribute('aria-pressed', on); card.querySelector('[data-act="notthis"]').hidden = !on; return;
+  }
+  if (!b) return;
+  const ask = { action: b.dataset.act, gid: card.dataset.gid };
+  if (ask.action === 'name') { ask.name = card.querySelector('input').value.trim(); if (!ask.name) { $('ppSaid').textContent = 'Type a name first.'; card.querySelector('input').focus(); return; } }
+  if (ask.action === 'notthis') { const f = card.querySelector('.face[aria-pressed="true"]'); if (!f) return; ask.fp = f.dataset.fp; ask.shot = f.dataset.shot; ask.x = f.dataset.x; }
+  b.disabled = true;
+  let r; try { r = await (await fetch('people.php', { method: 'POST', body: new URLSearchParams(ask) })).json(); } catch (err) { r = { error: err.message }; }
+  b.disabled = false;
+  $('ppSaid').textContent = r.error ? 'Not done: ' + r.error : r.said;
+  if (!r.error) loadPeople(0);
+});
+loadPeople(0);                                  // the menu's count of groups waiting for a name
+
 $('sideMore').onclick = function (e) { e.preventDefault(); show('activity'); };
 // The password banner's button: Setup, at the form
 if ($('pwGo')) $('pwGo').onclick = function () { location.href = '/setup.php#password'; };

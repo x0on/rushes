@@ -46,7 +46,7 @@ that NAS; the Mac app has to prove each part again.
 
 ### Not built yet
 
-- Faces (see [Decided](#decided-and-why)).
+- Faces in the Viewer (in Rushes itself since 0.16.0: Manage → People, and Search's filters).
 - The describing tools in an installer (today they are set up by hand on the Mac).
 - Rushes Helper for Windows.
 - Live support for organisations with a commercial license (see
@@ -454,9 +454,9 @@ Each needs its own discussion before it is built.
   in those fields fits. The default (Qwen3-VL 8B, 4-bit) passed the pilot.
 - **People:** only counted, with broad age bands. Relationships are never
   guessed.
-- **Faces** (not built): group the same face across the archive. A person names
-  a group, and each organisation decides whose names it records. The face
-  model must be free for any use (dlib, or OpenCV's YuNet with SFace), not
+- **Faces** (built in 0.16.0): the same face is grouped across the archive. A
+  person names a group, and each organisation decides whose names it records.
+  The face models are free for any use (OpenCV's YuNet with SFace), not
   InsightFace, whose models are for non-commercial research only.
 - **A card is copied whole,** even when some of its files are already in the
   archive. A shoot's folder should hold the whole card, as the camera wrote it:
