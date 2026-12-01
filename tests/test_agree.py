@@ -180,6 +180,14 @@ class Parts(unittest.TestCase):
             self.assertRegex(asked, re.escape(k) + r"(\[[^\]]*\])?==" + re.escape(self.parts[k]["version"]) + '"', f"{k} is asked for at the version listed")
         for one in re.findall(r'"([^"]+)"', asked): self.assertIn("==", one, "no describing tool without a version")
         self.assertIn(f'mlx=={self.parts["MLX"]["version"]} ', ingest)
+        # 0.16.0, faces: OpenCV and NumPy are what the describing tools already bring, at one version everywhere;
+        # the two models are fetched by their fingerprints
+        an = self.rd("app", "analyze.py")
+        for k, pip in (("OpenCV", "opencv-python-headless"), ("NumPy", "numpy")):
+            self.assertIn(f'{pip}=={self.parts[k]["version"]}', ingest); self.assertIn(f'"{pip}=={self.parts[k]["version"]}"', an)
+        for k in ("face_detection_yunet_2023mar", "face_recognition_sface_2021dec"):
+            (f, h), = self.parts[k]["sha256"].items()
+            self.assertIn(f'{f}", "{h}"', an, f"{k}: the file and the fingerprint the code checks")
 
     def test_every_part_is_credited_and_every_shipped_part_has_a_license_text_named(self):
         credits = self.rd("CREDITS.md")

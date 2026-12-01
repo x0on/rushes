@@ -42,7 +42,9 @@ if (!empty($_GET['facets'])) {
     while ($x = $r->fetchArray(SQLITE3_NUM))
         foreach (preg_split('/\s*,\s*/', strtolower($x[0])) as $w) if ($w !== '') $moods[$w] = ($moods[$w] ?? 0) + 1;
     arsort($moods);
-    echo json_encode(['years' => $years, 'moods' => array_slice(array_keys($moods), 0, 12)]); exit;
+    // the people named in Manage → People, for the With and Without filters (none until someone is named)
+    require_once __DIR__ . '/people.php';
+    echo json_encode(['years' => $years, 'moods' => array_slice(array_keys($moods), 0, 12), 'who' => people_names()]); exit;
 }
 $q      = trim($_GET['q'] ?? '');
 $kind   = $_GET['kind'] ?? '';
@@ -109,6 +111,10 @@ if ($cond !== '') { $condAt = count($where); $condArg = count($args); $where[] =
 if (($one = (string)($_GET['p'] ?? '')) !== '') { $where[] = 'files.path = ?'; $args[] = $one; }
 // v=<key>: every version of one piece (labels.php version_of), for the panel beside the results
 if (($v = (string)($_GET['v'] ?? '')) !== '') { $where[] = 'EXISTS (SELECT 1 FROM labels l WHERE l.path = files.path AND l.vkey = ?)'; $args[] = $v; }
+// who=<names>, whonot=<names>: footage with each of these named people in it, and with none of those (Manage → People).
+// Without means Rushes did not find them in it: a face turned away, or between two stills, is not seen.
+$names = function (string $k): array { return array_values(array_filter(array_map('trim', explode(',', (string)($_GET[$k] ?? ''))), 'strlen')); };
+if ($names('who') || $names('whonot')) { require_once __DIR__ . '/people.php'; people_where($names('who'), $names('whonot'), $where, $args); }
 // dir=<folder>: what is directly in that folder, as Finder shows it (Open folder in Search): its files here,
 // its folders listed beside them (below). By the range of paths under it, which the index on path answers.
 $dir = rtrim((string)($_GET['dir'] ?? ''), '/');

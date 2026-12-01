@@ -3,6 +3,15 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.16.0 — December 2026
+
+- **People: Rushes finds who is in the footage, and you say who they are.** After a video is described, the helper Mac looks for faces in its stills and groups the ones that look alike. Nothing is sent anywhere, and nobody is named by Rushes.
+- **Manage → People** (new, after Describe): a group shows there once it is in more than one video. **Name** it; **Discard** it (it never comes back); click a face that does not belong and **Not this person**; give the name someone already has to join two groups (**Same person**); **Forget the name** or **Bring back** to undo. Every action says what it did.
+- **Search → Filters: "Who is in it" and "Who is not in it"**, with the people who have a name. A face nobody named is never in Search. "Not in it" means Rushes did not find them (turned away, very small, between two stills): look before you publish.
+- The step shows in the top bar ("Finding faces") and in Activity. It runs when describing is idle and nothing is being copied, and stops at once for either.
+- The parts, named with their licenses in CREDITS.md and the parts list: OpenCV (Apache-2.0), NumPy (BSD-3-Clause), and two models from OpenCV's model zoo: YuNet (MIT, © 2020 Shiqi Yu) and SFace (Apache-2.0), 38 MB, downloaded once from github.com and checked against their fingerprints.
+- Not yet: these filters in the Viewer.
+
 ## 0.15.13 — December 2026
 
 - **The Viewer downloads for real**, in Chrome and Edge. Under a clip: **Download preview** (the light MP4) and **Download original** (the file itself, with its size). The person chooses each time.

@@ -199,6 +199,23 @@
    "credits": "Hugging Face Hub"
   },
   {
+   "name": "OpenCV",
+   "version": "5.0.0.93",
+   "license": "Apache-2.0",
+   "where": "downloaded at setup",
+   "url": "https://pypi.org/project/opencv-python-headless/5.0.0.93/",
+   "credits": "OpenCV",
+   "note": "finds faces and tells them apart (FaceDetectorYN, FaceRecognizerSF), and reads frames for PySceneDetect. The opencv-python packaging is MIT; OpenCV itself is Apache-2.0; its wheels carry FFmpeg libraries under LGPL-2.1 (the wheel's LICENSE-3RD-PARTY.txt)."
+  },
+  {
+   "name": "NumPy",
+   "version": "2.5.3",
+   "license": "BSD-3-Clause",
+   "where": "downloaded at setup",
+   "url": "https://pypi.org/project/numpy/2.5.3/",
+   "credits": "NumPy"
+  },
+  {
    "name": "Qwen3-VL-8B-Instruct-4bit",
    "version": "",
    "license": "Apache-2.0",
@@ -215,6 +232,30 @@
    "url": "https://huggingface.co/mlx-community/whisper-large-v3-turbo",
    "credits": "Whisper large-v3-turbo",
    "note": "the newest revision at the time it is downloaded"
+  },
+  {
+   "name": "face_detection_yunet_2023mar",
+   "version": "2023mar",
+   "license": "MIT",
+   "where": "model, downloaded at setup",
+   "url": "https://github.com/opencv/opencv_zoo/tree/main/models/face_detection_yunet",
+   "credits": "YuNet",
+   "sha256": {
+    "face_detection_yunet_2023mar.onnx": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+   },
+   "note": "finds faces in a still. Copyright (c) 2020 Shiqi Yu. Fetched the first time faces are looked for, checked against this fingerprint."
+  },
+  {
+   "name": "face_recognition_sface_2021dec",
+   "version": "2021dec",
+   "license": "Apache-2.0",
+   "where": "model, downloaded at setup",
+   "url": "https://github.com/opencv/opencv_zoo/tree/main/models/face_recognition_sface",
+   "credits": "SFace",
+   "sha256": {
+    "face_recognition_sface_2021dec.onnx": "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79"
+   },
+   "note": "tells whether two faces are the same person. Fetched the first time faces are looked for, checked against this fingerprint."
   }
  ]
 }

@@ -1229,6 +1229,42 @@ reading before: files missing and new, by name (`folder_changes`, `analyze.php ?
   - `db/analyze.php`;
   - `db/analysis.php`: `analysis_import()`.
 
+### People: who is in the footage
+
+Rushes can tell you which footage a person is in, once you have told it who they are. It never names anyone by
+itself, and nothing leaves the Mac.
+
+**What the helper does.** When describing has nothing to do (and nothing is being copied), about once an hour, it
+looks at the stills kept beside every described file (`analyze.py --faces-pass`, started by ingest.py
+`faces_pass()`; the top bar says "Finding faces", Activity keeps it). For each face it finds it keeps where it is
+on the still and a list of numbers that says what the face looks like (`<fingerprint>.faces`, beside the
+description). Faces that look alike go in a group (`_faces/groups`). A group keeps its number for good, so what a
+person says about it is never lost when more footage is described.
+
+- A face is kept when the finder is at least 85 % sure it is one and it is at least 48 pixels wide on the still:
+  smaller than that, people cannot be told apart.
+- Two faces are the same group when they are alike by 0.45 or more (the model's own line is 0.363; higher mixes
+  fewer people and splits a person more often, which **Same person** mends).
+- Up to 60 stills of a file are looked at.
+
+**The parts** (CREDITS.md, mac/parts.json): OpenCV 5 (Apache-2.0) runs two small models from OpenCV's model zoo,
+**YuNet** (finds faces; MIT, © 2020 Shiqi Yu) and **SFace** (tells them apart; Apache-2.0). OpenCV is already
+there with the describing tools. The two models (38 MB) are downloaded once from github.com/opencv/opencv_zoo and
+checked against their fingerprints before they are used.
+
+**Manage → People** (people.php) is where a person decides. Only someone signed in sees it.
+
+- A group is listed once it is in **more than one video**: a face in one video is a passer-by.
+- **Name** it, and Search can find footage with that person. Give the name someone already has and the two groups
+  become one person (**Same person**).
+- **Discard** it: it never comes back to the list and is never in Search.
+- Click a face that does not belong, then **Not this person**: that face is taken out of the group.
+- **Forget the name** / **Bring back** undo a name or a discard.
+
+**In Search**, Filters has **Who is in it** and **Who is not in it**, with the people who have a name. A face
+nobody named is never in Search. "Not in it" means Rushes did not find them: someone turned away, very small, or
+between two stills is not seen, so look before you publish. The Viewer does not have these filters yet.
+
 ---
 
 ## Projects in and out

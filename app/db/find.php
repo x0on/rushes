@@ -589,6 +589,9 @@ const FILTERS = [
   { k: 'people', t: 'People', many: [['none', 'No people'], ['one', 'One person'], ['two', 'Two'], ['few', 'A group']] },
   { k: 'light', t: 'Light', many: [['day', 'Daylight'], ['artificial', 'Artificial light'], ['golden', 'Sunrise or sunset'], ['night', 'Dusk or night']] },
   { k: 'mood', t: 'Mood', many: [], closed: 1 },
+  // the people named in Manage → People: footage with them, and without them (hidden until someone is named)
+  { k: 'who', t: 'Who is in it', many: [], closed: 1 },
+  { k: 'whonot', t: 'Who is not in it', many: [], closed: 1, note: 'This means Rushes did not find them in it. Someone turned away, or between two stills, is not seen: look before you publish.' },
 ];
 const F = {};
 function resetF() { FILTERS.forEach(function (f) { if (f.one) F[f.k] = ''; if (f.many) F[f.k] = []; }); }
@@ -612,7 +615,7 @@ function drawFilters() {
         return '<label><input type="checkbox" data-many="' + f.k + '" value="' + esc(o[0]) + '"' + (F[f.k].indexOf(o[0]) > -1 ? ' checked' : '') + '><span>' + esc(o[1]) + '</span>' +
           (o[2] ? '<small>' + o[2] + '</small>' : '') + '</label>'; }).join('')
         : '<p class="note">' + (f.k === 'mood' ? 'Once footage is described, its moods are here.' : 'None yet.') + '</p>';
-      return '<details' + (f.closed && !on ? '' : ' open') + '><summary>' + esc(f.t) + (on ? '<small>' + esc(on) + '</small>' : '') + '</summary><div class="opts">' + body + '</div></details>';
+      return '<details' + (f.closed && !on ? '' : ' open') + '><summary>' + esc(f.t) + (on ? '<small>' + esc(on) + '</small>' : '') + '</summary><div class="opts">' + body + (f.note && f.many && f.many.length ? '<p class="note" style="margin-top:6px">' + esc(f.note) + '</p>' : '') + '</div></details>';
     }).join('');
   $('fClear').onclick = function () { resetF(); kind = 'all'; $('kind').value = 'all'; drawScope(); drawFilters(); run(); };
   $('filters').querySelectorAll('input[type=radio]').forEach(function (i) {
@@ -636,6 +639,8 @@ function drawFilters() {
 fetch('search.php?facets=1').then(function (r) { return r.json(); }).then(function (d) {
   FILTERS.find(function (f) { return f.k === 'year'; }).many = (d.years || []).map(function (y) { return [y.year, y.year, (+y.n).toLocaleString()]; });
   FILTERS.find(function (f) { return f.k === 'mood'; }).many = (d.moods || []).map(function (m) { return [m, m.charAt(0).toUpperCase() + m.slice(1)]; });
+  ['who', 'whonot'].forEach(function (k) { const f = FILTERS.find(function (x) { return x.k === k; }); if (!f) return;
+    if ((d.who || []).length) f.many = d.who.map(function (w) { return [w.name, w.name, (+w.n).toLocaleString()]; }); else FILTERS.splice(FILTERS.indexOf(f), 1); });
   drawFilters();
 }).catch(function () {});
 

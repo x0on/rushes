@@ -27,6 +27,7 @@ $railItem = function (string $id, string $label, string $ico, string $href, bool
     <div class="rail-sep"></div>
     <?= $railItem('transfers',  'Copying',    'transfers', '/db/admin.php#transfers',  true, ' <span class="count" id="nTransfers"></span>') ?>
     <?= $railItem('describe',   'Describe',   'describe',  '/db/admin.php#describe',   true) ?>
+    <?= $railItem('people',     'People',     'people',    '/db/admin.php#people',     true, ' <span class="count" id="nPeople"></span>') ?>
     <?= $railItem('projects',   "Editors' projects", 'project', '/db/admin.php#projects', true) ?>
     <?= $railItem('setup',      'Setup',      'tools',     '/setup.php',               false) ?>
     <!-- Activity is the strip on the right edge; a narrow window has no room for the strip, so it is here -->

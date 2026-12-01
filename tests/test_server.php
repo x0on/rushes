@@ -460,5 +460,41 @@ check(shelf_name() === 'Library' && in_array('Library/Parks', $added, true) && !
 prepare_auto(['' => ['on' => 0, 'out' => []]]); @unlink("$root/app/folders-offered.json");
 $n = count(prepare_list());
 check(prepare_advance()['auto_added'] === [] && count(prepare_list()) === $n, 'the switch off again: nothing more is added, and what is on the list stays');
+
+// ── People: groups of faces from the helper, and a person's say over them (people.php) ──
+require_once web_dir() . "/db/people.php"; require_once web_dir() . "/db/auth.php";
+$fp2 = str_repeat('cd', 12);
+@mkdir(analysis_local_dir() . '/_faces', 0777, true);
+file_put_contents(analysis_local_dir() . '/_faces/groups', json_encode(['v' => 1, 'made' => time(), 'groups' => [
+    '0' => [[$fp, 0, 0.1, 0.1, 0.2, 0.2, 0.95], [$fp, 0, 0.6, 0.1, 0.2, 0.2, 0.9], [$fp2, 0, 0.3, 0.3, 0.1, 0.1, 0.9]],
+    '1' => [[$fp, 0, 0.4, 0.4, 0.1, 0.1, 0.9]],                                            // in one video only: a passer-by
+    '2' => [[$fp, 0, 0.8, 0.5, 0.1, 0.1, 0.9], [$fp2, 0, 0.7, 0.3, 0.1, 0.1, 0.9]]]]));
+$door = function (array $post = [], array $get = []) { $_SERVER['REQUEST_METHOD'] = $post ? 'POST' : 'GET'; $_POST = $post; $_GET = $get;
+    $r = people_door(); $_POST = $_GET = []; $_SERVER['REQUEST_METHOD'] = 'GET'; return $r; };
+check(isset($door()['error']), 'People is for someone signed in to Manage: nobody else reads the faces');
+if (session_status() !== PHP_SESSION_ACTIVE) { ini_set('session.save_path', "$root/app"); session_start(); } $_SESSION['rushes_in'] = true; $_SESSION['rushes_gen'] = pass_gen();
+$d = $door();
+check($d['total'] === 2 && array_column($d['groups'], 'gid') === [0, 2] && $d['groups'][0]['videos'] === 2 && $d['groups'][0]['faces'] === 3 && count($d['groups'][0]['faces_shown']) === 2 && $d['found'] === 6,
+      'People lists a group of faces only when it is in more than one video, the one in most first, one face a video');
+$files = function (array $get) { $_GET = $get; ob_start(); include web_dir() . "/db/search.php"; $r = json_decode(ob_get_clean(), true); $_GET = []; return $r['total'] ?? -1; };
+$all = $files(['whonot' => 'Nobody at all']);
+check($files(['who' => 'Ana']) === 0 && $files(['whonot' => 'Ana']) === $all, 'a face nobody named is not in Search');
+check(isset($door(['action' => 'name', 'gid' => 0, 'name' => ' '])['error']) && isset($door(['action' => 'name', 'gid' => 0, 'name' => 'A, B'])['error']) && isset($door(['action' => 'name', 'gid' => 77, 'name' => 'Ana'])['error']),
+      'a name is asked for, has no comma (Search separates names with one), and is given to a group that is there');
+check(!empty($door(['action' => 'name', 'gid' => 0, 'name' => 'Ana  Ruiz'])['ok']) && $door()['total'] === 1 && $door([], ['tab' => 'named'])['groups'][0]['name'] === 'Ana Ruiz',
+      'a named group leaves the list to name and is under Named');
+check($files(['who' => 'Ana Ruiz']) === 1 && $files(['whonot' => 'Ana Ruiz']) === $all - 1 && $files(['who' => 'Ana Ruiz,Nobody']) === 0,
+      'Search finds footage with a named person, without them, and with every one of several');
+check(people_names() === [['name' => 'Ana Ruiz', 'n' => 1]], "Search's filter offers the people who have a name, with how many files each is in");
+check(!empty($door(['action' => 'name', 'gid' => 2, 'name' => 'ana ruiz'])['ok']) && $door()['total'] === 0 && $door([], ['tab' => 'named'])['total'] === 1 && $door([], ['tab' => 'named'])['groups'][0]['faces'] === 5,
+      'Same person: a group given the name someone already has is joined to theirs');
+check(!empty($door(['action' => 'notthis', 'gid' => 0, 'fp' => $fp, 'shot' => 0, 'x' => 0.6])['ok']) && $door([], ['tab' => 'named'])['groups'][0]['faces'] === 4
+      && isset($door(['action' => 'notthis', 'gid' => 0, 'fp' => $fp, 'shot' => 0, 'x' => 0.6])['error']),
+      'Not this person: one face taken out of its group, once');
+touch(analysis_local_dir() . '/_faces/groups', time() + 5); clearstatcache();
+check($door([], ['tab' => 'named'])['groups'][0]['faces'] === 4 && $files(['who' => 'Ana Ruiz']) === 1, 'the helper writing the groups again keeps the names, the joins and the faces taken out');
+check(!empty($door(['action' => 'forget', 'gid' => 0])['ok']) && $files(['who' => 'Ana Ruiz']) === 0 && $door()['total'] === 1, 'Forget takes the name back: the group is to name again and out of Search');
+check(!empty($door(['action' => 'discard', 'gid' => 0])['ok']) && $door()['total'] === 0 && $door([], ['tab' => 'discarded'])['total'] === 1 && $files(['who' => 'Ana Ruiz']) === 0,
+      'a discarded group leaves the list and is never in Search');
 $done = true;
 echo "Server tests complete. Fixture: $root\n";

@@ -118,6 +118,10 @@ Four things that are true today, written down so nobody has to find them out:
 | mlx-whisper | Runs Whisper with MLX | This Mac | MIT | Apple — github.com/ml-explore/mlx-examples |
 | PySceneDetect | Cuts footage into shots | This Mac | BSD-3-Clause | Brandon Castellano — github.com/Breakthrough/PySceneDetect |
 | FFmpeg | Reads frames and sound from video, and makes proxies on a Mac that has no FFmpeg of its own. Not inside the app: downloaded when needed, version 9.1, checked against its fingerprint. Compiled from ffmpeg.org's signed source with OpenH264 (Cisco, BSD-2-Clause) and no GPL part | This Mac | LGPL-2.1-or-later | ffmpeg.org; compiled by github.com/x0on/rushes-parts, in the open, from its recipe there |
+| OpenCV | Reads frames for cutting into shots; finds faces in the stills and tells them apart (Manage → People) | This Mac | Apache-2.0 | OpenCV team — opencv.org. Installed with pip as opencv-python-headless (packaging: MIT); its wheels carry FFmpeg libraries under LGPL-2.1 |
+| NumPy | The arithmetic under OpenCV and the grouping of faces | This Mac | BSD-3-Clause | NumPy Developers — numpy.org |
+| YuNet | The model that finds faces in a still (face_detection_yunet_2023mar) | This Mac | MIT | Copyright (c) 2020 Shiqi Yu — github.com/opencv/opencv_zoo, github.com/ShiqiYu/libfacedetection |
+| SFace | The model that tells whether two faces are the same person (face_recognition_sface_2021dec) | This Mac | Apache-2.0 | Yaoyao Zhong, Weihong Deng and others (Beijing University of Posts and Telecommunications) — github.com/opencv/opencv_zoo |
 | Hugging Face Hub | Where the models are downloaded from the first time, if they are not already on the Mac (by the MLX libraries; no footage is sent) | Download only | — | huggingface.co |
 
 ## On the archive machine

@@ -3341,6 +3341,55 @@ def compose_pass(more_to_describe):
         history("composed", "composition", done, 0, int(time.time() - t0), f"added the composition to {done:,} described file(s)")
 
 
+def faces_pass_due():
+    """The faces pass (analyze.py --faces-pass) when describing has nothing to do: looked for again an hour after it
+    last ran to its end (a folder described since has new stills)."""
+    try: last = float((HOME / "faces-checked").read_text())
+    except (OSError, ValueError): last = 0.0
+    return time.time() - last > 3600
+
+
+def faces_pass(more_to_describe):
+    """Finds the faces in the stills of described files and groups them (Manage → People), on this machine. Said in
+    the top bar as it goes; stopped within seconds for a folder to describe, Pause, the night's end or a test (each
+    file's faces are written whole, so a stop loses at most the file it was on)."""
+    py, _, _ = analysis_tools()
+    looked_now = lambda: (HOME / "faces-checked").write_text(str(time.time()))
+    if not py:
+        looked_now(); return                  # nothing can look here: not tried again for an hour (never a busy loop)
+    status(phase="faces", note="looking for described files not looked at for faces yet …")
+    got = {"done": 0, "looked": 0.0, "failed": ""}
+    def on_line(line):
+        m = re.match(r"\[(\d+)/(\d+)\] (.*) — faces", line)
+        if m:
+            got["done"] += 1
+            status(phase="faces", n=m.group(1), of=m.group(2), file=m.group(3),
+                   note=f"finding faces: {int(m.group(1)):,} of {int(m.group(2)):,} described files (from their stills, after describing)")
+        elif line.startswith(("installing what finding faces needs", "fetching the face model")):
+            status(phase="faces", note="finding faces: " + line)
+        elif line.startswith("FAILED "):
+            got["failed"] = line[7:]
+    def stop():
+        c = control()
+        why = ("describing paused" if c.get("describe_paused") else "7 am" if daytime_wait(c) else "a test" if _fp_asked() else "")
+        if not why and time.time() - got["looked"] > 30:
+            got["looked"] = time.time(); why = "a folder to describe" if more_to_describe() else ""
+        return why
+    t0 = time.time()
+    store = LOCAL_STORE or NAS_STORE
+    why, _ = _run_child([py, "-u", os.path.join(os.path.dirname(os.path.abspath(__file__)), "analyze.py"), "--faces-pass",
+                         "--store", str(store), "--models", str(HOME / "models")], on_line, stop)
+    if why:
+        print(f"  finding faces stopped for {why}; it carries on when describing is idle again")
+    else:
+        looked_now()                          # it ran to its end (all done, or it could not run): looked again in an hour
+    if got["failed"]:
+        print(f"  ! finding faces could not run: {got['failed']}")
+        history("faces", "faces", 0, 0, int(time.time() - t0), "finding faces could not run: " + got["failed"])
+    elif got["done"]:
+        history("faces", "faces", got["done"], 0, int(time.time() - t0), f"looked for faces in {got['done']:,} described file(s)")
+
+
 def _asked_install():
     """When Install the AI was last pressed and done here: pressed once, done once (not again at each start)."""
     try: return float((HOME / "ai-asked").read_text())
@@ -3434,20 +3483,26 @@ def describe_lane(every=20):
             except Stalled:
                 stall("the archive share (describing)"); time.sleep(every); continue
             if not todo:
+                def more():           # the same rule as the queue above: a folder that would be described now
+                    with _io:
+                        js = list(_describe_jobs)
+                        dn = set(DONE.read_text().splitlines()) if DONE.exists() else set()
+                    sk, tr = set(control().get("skip", [])), _describe_tries()
+                    ready = [p for p, a in js if f"analyze {p}{' ' + a if a else ''}" not in dn and p not in sk
+                             and tr.get(f"analyze {p}{' ' + a if a else ''}", [0, 0])[1] <= time.time()]
+                    try: return bool(ready) and within("describe", 10, lambda: any(os.path.exists(p) for p in ready))
+                    except Stalled: return False
                 if compose_pass_due() and not _copying.is_set():     # judged after: the composition pass
-                    def more():           # the same rule as the queue above: a folder that would be described now
-                        with _io:
-                            js = list(_describe_jobs)
-                            dn = set(DONE.read_text().splitlines()) if DONE.exists() else set()
-                        sk, tr = set(control().get("skip", [])), _describe_tries()
-                        ready = [p for p, a in js if f"analyze {p}{' ' + a if a else ''}" not in dn and p not in sk
-                                 and tr.get(f"analyze {p}{' ' + a if a else ''}", [0, 0])[1] <= time.time()]
-                        try: return bool(ready) and within("describe", 10, lambda: any(os.path.exists(p) for p in ready))
-                        except Stalled: return False
                     try: compose_pass(more)
                     except Exception as e:            # looked again in an hour, never restarted at once
                         print(f"  ! the composition pass stopped: {e}")
                         (HOME / "compose-checked").write_text(str(time.time()))
+                # then the faces of what is described (Manage → People): the same rules, after the composition
+                elif faces_pass_due() and not _copying.is_set():
+                    try: faces_pass(more)
+                    except Exception as e:            # looked again in an hour, never restarted at once
+                        print(f"  ! finding faces stopped: {e}")
+                        (HOME / "faces-checked").write_text(str(time.time()))
                     said = ""; continue
                 if said != "idle":
                     status(phase="idle", note="nothing to describe"); said = "idle"
@@ -4289,6 +4344,23 @@ def selftest():
                 compose_pass(lambda: False)
                 assert time.time() - t0 < 6 and kept and kept[-1][2] == 1, "paused: stopped at once, and the file it had written is counted"
                 assert compose_pass_due(), "stopped part-way: it carries on when describing is idle again"
+                # the faces pass: the same shape (said as it goes, kept in Activity, an hour between looks, stopped by Pause)
+                open(fake, "w").write('#!/bin/sh\necho "fetching the face model face_detection_yunet_2023mar.onnx"\n'
+                                      'echo "[1/2] a.mov — faces: 3"\necho "[2/2] b.mov — faces: 0"\necho \'RESULT {"files": 2}\'\n')
+                control = lambda: {}; said.clear(); kept.clear()
+                assert faces_pass_due(); faces_pass(lambda: False)
+                assert said[-1]["phase"] == "faces" and said[-1]["of"] == "2" and "2 of 2 described files" in said[-1]["note"], said[-1:]
+                assert any("fetching the face model" in x.get("note", "") for x in said), "what it waits for is said"
+                assert kept[-1][0] == "faces" and kept[-1][2] == 2 and not faces_pass_due()
+                (HOME / "faces-checked").unlink()
+                open(fake, "w").write('#!/bin/sh\necho "FAILED could not install what finding faces needs"\n')
+                kept.clear(); faces_pass(lambda: False)
+                assert "could not run" in kept[-1][5] and not faces_pass_due(), kept[-1:]
+                (HOME / "faces-checked").unlink()
+                open(fake, "w").write('#!/bin/sh\necho "[1/9] a.mov — faces: 1"\nsleep 30\n')
+                control = lambda: {"describe_paused": True}; t0 = time.time()
+                faces_pass(lambda: False)
+                assert time.time() - t0 < 6 and faces_pass_due(), "paused: stopped at once, and carried on later"
                 # a child that says nothing (loading the model, a long take) is still stopped within seconds
                 (HOME / "compose-checked").unlink(missing_ok=True)
                 open(fake, "w").write('#!/bin/sh\nsleep 60\n')
