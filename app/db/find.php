@@ -246,7 +246,7 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   .ib svg { width: 17px; height: 17px }
   .ib:hover { background: var(--raised) }
   .dlb { padding: 7px 14px; border: 1.5px solid var(--fg); background: none; color: var(--fg); font: 600 13px var(--font); cursor: pointer; white-space: nowrap }
-  .dlb:hover { background: var(--raised) } .pv-dl [data-dln] { margin-left: 10px; font-size: 12.5px; color: var(--muted) }
+  .dlb:hover { background: var(--raised) } .pv-dl .dlb + .dlb { margin-left: 8px } .pv-dl [data-dln] { margin-left: 10px; font-size: 12.5px; color: var(--muted) }
   .ib.go-pull { background: var(--accent); border-color: var(--accent); color: var(--accent-fg) }      /* the one action we want taken */
   .ib.go-pull:hover { filter: brightness(1.12) }
   .ib.in { background: var(--ok); border-color: var(--ok); color: #fff }
@@ -363,6 +363,12 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   #reqDlg textarea { width: 100%; box-sizing: border-box; font: 12.5px/1.45 var(--mono, ui-monospace, monospace); padding: 9px 10px; margin: 0 0 10px;
     border: 1px solid var(--line); border-radius: var(--radius-sm, 8px); background: var(--bg); color: var(--fg); resize: vertical }
   #rqSaid { color: var(--muted); font-size: 12.5px; flex-basis: 100% }
+  dialog#dlDlg { width: min(480px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px 20px; background: var(--surface); color: var(--fg) }
+  dialog#dlDlg::backdrop { background: rgba(10, 22, 21, .6) }
+  #dlDlg .dh { display: flex; align-items: center; margin: 0 0 10px } #dlDlg .dh b { flex: 1; font-size: 15px } #dlDlg p { margin: 0 0 12px; font-size: 13.5px; line-height: 1.5 }
+  #dlDlg .bar { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin: 0 0 8px } #dlDlg .bar i { display: block; height: 100%; width: 0; background: var(--accent) }
+  #dlDlg .dls { color: var(--muted); font-size: 12.5px; min-height: 1.4em; flex-basis: 100% } #dlDlg .dls.bad { color: var(--bad, #c0392b) } #dlDlg .dls.ok { color: var(--ok) }
+  #dlDlg label.pick { display: block; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; margin: 0 0 8px; cursor: pointer } #dlDlg label.pick small { display: block; color: var(--muted) }
   dialog#vwDlg { width: min(460px, calc(100vw - 32px)); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px 20px; background: var(--surface); color: var(--fg) }
   dialog#vwDlg::backdrop { background: rgba(10, 22, 21, .6) }
   #vwDlg .dh { display: flex; align-items: center; margin: 0 0 8px } #vwDlg .dh b { flex: 1; font-size: 15px } #vwDlg label.f { margin-bottom: 10px }
@@ -1265,6 +1271,9 @@ function render(where) {
       // plays it instead), so the browser's own player does it: a right click on the video has "Save video as…",
       // and its ⋮ menu has Download. Said where it is needed, by a button and in the right-click menu.
       (!RUSHES.viewer ? ''
+       // a browser that can be allowed to read the archive (Chrome, Edge) saves real copies: the preview, or the original, as the person chooses
+       : DLV.can ? '<p class="pv-dl">' + (DLV.preview(r.path) ? '<button class="dlb" data-do="dlp" title="The light copy that plays here: an MP4 any computer opens">Download preview · MP4</button>' : '') +
+           '<button class="dlb" data-do="dlo" title="The file itself, as it is in the archive">Download original · ' + esc((r.ext || (r.name || '').split('.').pop() || '').toUpperCase()) + (r.bytes ? ' · ' + tb(r.bytes) : '') + '</button></p>'
        : canPlay ? '<p class="pv-dl"><button class="dlb" data-do="dl">Download this preview…</button><span data-dln></span></p>'
        : picture ? '<p class="pv-dl">To save this picture: right-click it, then <b>Save image as…</b></p>'
        : noProxy ? '<p class="pv-dl">Nothing to download here. Add it to your pull and send the request: an editor can make it a video any computer opens.</p>' : '');
@@ -1361,6 +1370,125 @@ function startVideo(box, path, t, st) {
   };
   v.play().catch(function () {});
 }
+// ── The Viewer's downloads ───────────────────────────────────────────────────────────────────────────────
+// A page opened from a folder may not read a file (the browser plays it instead of saving it), so a real copy
+// needs the person's leave, once on a computer: they choose the archive's folder in the browser's own window, and
+// from then on the Viewer reads the file there and writes it where they say. Asked only when a Download button
+// is pressed, never to someone who only searches and sends a pull. Chrome and Edge have this; where the browser
+// has not, the older instructions stay (howToDownload). Nothing is ever written to the archive: it is opened to read.
+const DLV = (function () {
+  const can = !!RUSHES.viewer && typeof window.showDirectoryPicker === 'function' && typeof window.showSaveFilePicker === 'function';
+  let arch = null, stop = false;
+  const rootName = function () { return String(RUSHES.archive || '').replace(/\/$/, '').split('/').pop() || 'the archive'; };
+  const kept = function (put) { return new Promise(function (ok) {      // the folder's handle, kept in this browser between days
+    try { const o = indexedDB.open('rushes-viewer', 1);
+      o.onupgradeneeded = function () { o.result.createObjectStore('h'); };
+      o.onerror = function () { ok(null); };
+      o.onsuccess = function () { try { const tx = o.result.transaction('h', put ? 'readwrite' : 'readonly'), st = tx.objectStore('h'), q = put ? st.put(put, 'archive') : st.get('archive');
+        tx.oncomplete = function () { ok(put ? true : q.result || null); }; tx.onerror = tx.onabort = function () { ok(null); }; } catch (e) { ok(null); } };
+    } catch (e) { ok(null); } }); };
+  const isArchive = async function (h) { try { await (await h.getDirectoryHandle('_rushes')).getDirectoryHandle('viewer'); return true; } catch (e) { return false; } };
+  const rel = function (path) { const root = String(RUSHES.archive || '').replace(/\/$/, ''); return path.indexOf(root + '/') === 0 ? path.slice(root.length + 1) : path; };
+  // what a clip's preview is, when it has one that is not the file itself: its place under PROXIES
+  const preview = function (path) { const u = VIEWER.play(path); return u.indexOf('PROXIES/') === 0 ? decodeURIComponent(u) : ''; };
+  const source = function (path, kind) {
+    const r = rel(path), name = r.slice(r.lastIndexOf('/') + 1), pv = kind === 'preview' ? preview(path) : '';
+    return pv ? { rel: pv, name: name.replace(/\.[^.]*$/, '') + '.mp4' } : { rel: r, name: name };       // no preview: the file itself (a light one plays as it is)
+  };
+  const fileAt = async function (r) { let d = arch; const bits = r.split('/');
+    for (let i = 0; i < bits.length - 1; i++) d = await d.getDirectoryHandle(bits[i]);
+    return (await d.getFileHandle(bits[bits.length - 1])).getFile(); };
+  const dlg = function () { let d = $('dlDlg'); if (!d) { d = document.createElement('dialog'); d.id = 'dlDlg'; document.body.appendChild(d); d.addEventListener('cancel', function () { stop = true; }); } return d; };
+  const show = function (title, body) { const d = dlg(); d.innerHTML = '<div class="dh"><b>' + esc(title) + '</b><button type="button" class="ghost" data-x="close">Close</button></div>' + body;
+    d.querySelector('[data-x="close"]').onclick = function () { stop = true; d.close(); }; if (!d.open) d.showModal(); return d; };
+
+  // Allow downloads: asked once on a computer, by the button that needs it. True when the archive can be read.
+  async function allowed() {
+    if (!arch) arch = await kept();
+    if (arch) { try {
+      let p = await arch.queryPermission({ mode: 'read' });
+      if (p !== 'granted') p = await arch.requestPermission({ mode: 'read' });      // on another day: the browser's own one-click question
+      if (p === 'granted') return true; } catch (e) {} arch = null; }
+    return new Promise(function (done) {
+      const d = show('Allow downloads',
+        '<p>To save files to your computer, your browser needs your permission to read the archive. This is asked once on this computer.</p>' +
+        '<p>In the next window, select the folder named <b>' + esc(rootName()) + '</b> (the one that holds this Viewer) and press <b>Select folder</b>.</p>' +
+        '<div class="vw-go"><button class="btn" data-x="choose">Choose the archive folder</button><button class="ghost" data-x="later">Not now</button><span class="dls" role="status"></span></div>');
+      const said = d.querySelector('.dls');
+      d.querySelector('[data-x="later"]').onclick = d.querySelector('[data-x="close"]').onclick = function () { d.close(); done(false); };
+      d.querySelector('[data-x="choose"]').onclick = async function () {
+        let h; try { h = await window.showDirectoryPicker({ id: 'rushes-archive', mode: 'read' }); } catch (e) { said.textContent = 'No folder was chosen.'; return; }
+        said.className = 'dls'; said.textContent = 'Checking the folder…';
+        if (!(await isArchive(h))) { said.className = 'dls bad'; said.textContent = 'That is not the archive: “' + h.name + '” does not hold the Viewer. Choose the folder named “' + rootName() + '” that this page was opened from.'; return; }
+        arch = h; await kept(h);
+        said.className = 'dls ok'; said.textContent = '✓ Downloads are allowed on this computer.'; say('Downloads are allowed on this computer.');
+        // a browser opens its save window only on a click of its own, and the one above was spent on choosing the folder
+        d.querySelector('[data-x="later"]').remove(); this.textContent = 'Continue with the download'; this.onclick = function () { done(true); };
+      };
+    });
+  }
+  // one file, read from the archive and written where it was asked, a piece at a time, its progress said
+  async function copy(file, handle, onPart) {
+    const w = await handle.createWritable(), rd = file.stream().getReader();
+    try { for (;;) { if (stop) throw new Error('stopped'); const x = await rd.read(); if (x.done) break; await w.write(x.value); onPart(x.value.length); } await w.close(); }
+    catch (e) { try { await w.abort(); } catch (e2) {} throw e; }
+  }
+  const progress = function (title, line) { const d = show(title, '<p data-x="line">' + esc(line) + '</p><div class="bar"><i></i></div><div class="dls" role="status"></div><div class="vw-go" style="margin-top:10px"><button class="ghost" data-x="stop">Stop</button></div>');
+    d.querySelector('[data-x="stop"]').onclick = function () { stop = true; };
+    return { line: function (t) { d.querySelector('[data-x="line"]').textContent = t; }, bar: function (f) { d.querySelector('.bar i').style.width = Math.round(100 * Math.min(1, f)) + '%'; },
+             said: function (t, c) { const s = d.querySelector('.dls'); s.className = 'dls' + (c ? ' ' + c : ''); s.textContent = t; }, end: function () { const b = d.querySelector('[data-x="stop"]'); if (b) b.remove(); } }; };
+
+  // Download preview / Download original, on one clip: asks where to save it, then copies it there
+  async function one(path, kind) {
+    stop = false; if (!(await allowed())) return;
+    const src = source(path, kind); let file, to;
+    // where to save comes first: a browser opens that window only straight after the click
+    try { to = await window.showSaveFilePicker({ id: 'rushes-save', suggestedName: src.name }); }
+    catch (e) { if ($('dlDlg') && $('dlDlg').open) $('dlDlg').close(); say(e.name === 'AbortError' ? 'Nothing was saved.' : 'The browser did not open its save window: press Download again.'); return; }
+    try { file = await fileAt(src.rel); }
+    catch (e) { try { if (to.remove) await to.remove(); } catch (e2) {}
+      const p = progress('Download', src.name); p.said('It is not in the archive where the list says (' + src.rel + '). The list is a day old: it may have been moved.', 'bad'); p.end(); return; }
+    const p = progress('Downloading', src.name + ' · ' + tb(file.size)); let got = 0;
+    try { await copy(file, to, function (n) { got += n; p.bar(file.size ? got / file.size : 1); p.said(tb(got) + ' of ' + tb(file.size)); });
+      p.bar(1); p.said('✓ Saved ' + to.name + ' · ' + tb(file.size), 'ok'); say('Saved ' + to.name + '.'); }
+    catch (e) { p.said(e.message === 'stopped' ? 'Stopped. The part already written was removed.' : 'Could not save it: ' + e.message, 'bad'); }
+    p.end();
+  }
+  // Download all, on a pull: previews or originals (asked, with what each weighs), into one folder, each file's progress said
+  async function all(pullName, items) {
+    stop = false; if (!items.length) return say('Nothing in this pull yet.');
+    if (!(await allowed())) return;
+    const root = String(RUSHES.archive || '').replace(/\/$/, '');
+    const withPv = items.filter(function (i) { return preview(root + '/' + i.rel); }).length, bytes = items.reduce(function (t, i) { return t + (i.bytes || 0); }, 0);
+    const kind = await new Promise(function (ok) {
+      const d = show('Download “' + pullName + '”', '<p>' + items.length + ' clip' + (items.length === 1 ? '' : 's') + '. Which copies do you want?</p>' +
+        '<label class="pick"><input type="radio" name="dlk" value="preview"' + (withPv ? ' checked' : ' disabled') + '> <b>Previews</b><small>Light MP4s any computer opens. ' + withPv + ' of ' + items.length + ' have one' + (withPv < items.length ? '; the others are saved as the original' : '') + '.</small></label>' +
+        '<label class="pick"><input type="radio" name="dlk" value="original"' + (withPv ? '' : ' checked') + '> <b>Originals</b><small>The files themselves, as they are in the archive · ' + tb(bytes) + ' in all.</small></label>' +
+        '<div class="vw-go"><button class="btn" data-x="go">Choose where to save…</button><span class="dls"></span></div>');
+      d.querySelector('[data-x="close"]').onclick = function () { d.close(); ok(''); };
+      d.querySelector('[data-x="go"]').onclick = function () { ok(d.querySelector('input[name="dlk"]:checked').value); };
+    });
+    if (!kind) return;
+    let dir; try { dir = await window.showDirectoryPicker({ id: 'rushes-save', mode: 'readwrite' }); }
+    catch (e) { if ($('dlDlg').open) $('dlDlg').close(); say(e.name === 'AbortError' ? 'Nothing was saved.' : 'The browser did not open its folder window: press Download all again.'); return; }
+    const p = progress('Downloading “' + pullName + '”', ''); let saved = 0; const missed = [];
+    for (let k = 0; k < items.length; k++) {
+      const src = source(root + '/' + items[k].rel, kind);
+      p.line((k + 1) + ' of ' + items.length + ' · ' + src.name); p.bar(0);
+      try {
+        const file = await fileAt(src.rel);
+        // a name already in that folder is never written over: "name (2).mp4"
+        let name = src.name; for (let n = 2; ; n++) { try { await dir.getFileHandle(name); } catch (e) { break; } name = src.name.replace(/(\.[^.]*)?$/, ' (' + n + ')$1'); }
+        let got = 0; await copy(file, await dir.getFileHandle(name, { create: true }), function (b) { got += b; p.bar(file.size ? got / file.size : 1); p.said(tb(got) + ' of ' + tb(file.size)); });
+        saved++;
+      } catch (e) { if (e.message === 'stopped') break; missed.push(src.name); }
+    }
+    p.bar(1); p.line(stop ? 'Stopped.' : 'Done.');
+    p.said((saved === items.length ? '✓ ' : '') + saved + ' of ' + items.length + ' saved to ' + dir.name + (missed.length ? ' · could not be saved: ' + missed.join(', ') : ''), saved === items.length ? 'ok' : 'bad');
+    say(saved + ' of ' + items.length + ' saved to ' + dir.name + '.'); p.end();
+  }
+  return { can: can, preview: preview, source: source, one: one, all: all, _set: function (h) { arch = h; } };
+})();
 // The Viewer's Download: the player is started (its controls with it) and the two ways to save are said beside it.
 function howToDownload(box, r) {
   const pv = box.querySelector('[data-pv]'); if (pv && !pv.querySelector('video')) pv.click();
@@ -1378,6 +1506,7 @@ function wire(box, st, where) {
   });
   box.querySelectorAll('[data-do="folder"]').forEach(function (b) { b.onclick = function () { openFolder(dirOf(r.path)); }; });
   box.querySelectorAll('[data-do="dl"]').forEach(function (b) { b.onclick = function () { howToDownload(box, r); }; });
+  box.querySelectorAll('[data-do="dlp"], [data-do="dlo"]').forEach(function (b) { b.onclick = function () { DLV.one(r.path, b.dataset.do === 'dlp' ? 'preview' : 'original'); }; });
   if (st.dl) { st.dl = false; howToDownload(box, r); }                // asked for from the right-click menu
   box.querySelectorAll('[data-do="proxy"]').forEach(function (b) {
     b.onclick = async function () {
@@ -1815,7 +1944,12 @@ if (RUSHES.viewer) (function () {
       ' · ' + (+info.files).toLocaleString() + ' videos and pictures</span>');
     run();
   });
-  bar.insertAdjacentHTML('beforeend', '<button class="ghost" id="ppClips" title="The clips in this pull">Clips</button><button class="btn" id="vwSend">Send to an editor…</button><div class="dd" id="ppList" hidden></div>');
+  bar.insertAdjacentHTML('beforeend', '<button class="ghost" id="ppClips" title="The clips in this pull">Clips</button>' + (DLV.can ? '<button class="ghost" id="vwDlAll" title="Save every clip of this pull to a folder you choose">Download all…</button>' : '') + '<button class="btn" id="vwSend">Send to an editor…</button><div class="dd" id="ppList" hidden></div>');
+  if ($('vwDlAll')) $('vwDlAll').onclick = async function () {
+    if (!PULL) return;
+    const d = await (await fetch('/db/pulls.php?p=' + encodeURIComponent(PULL.slug))).json();
+    DLV.all(d.pull ? d.pull.name : PULL.name, d.items || []);
+  };
   const clips = clipsList(say), wasRefresh = refreshPull;
   refreshPull = async function () { await wasRefresh(); if (!$('ppList').hidden) clips(); };
   // Send: who it is from (asked once, kept in this browser), which editor, a line about what it is for; then the
