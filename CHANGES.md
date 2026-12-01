@@ -23,7 +23,7 @@ Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 - **Manage's side menu is shorter.** Overview, the drives, then Copying, Describe, Editors' projects and Setup. Tidy up, File in (Reorganize), Rescue, Duplicates and Cache are no longer in it: each works on one drive, so each is on that drive (its page, the tabs on top, a right click on the drive), exactly where it already was. Nothing was removed and no name changed. While you are in one of them, its drive is lit in the menu.
 - **Activity no longer takes a fifth of every page.** It is a strip on the right edge with a dot while something is running. A click opens it over the page; its » button, a click outside or Esc closes it. In a narrow window it is in the side menu.
 - **Describe has its own icon**: an eye in a viewfinder.
-- **Copy path gives a path that exists** when the archive is a folder inside a share. For an archive at `/Volumes/PAMedia$/VIDEOS` it gave `/Volumes/VIDEOS/…`, without the share's name; the Windows path had the same fault. A wrong path saved in a browser by an earlier version is replaced by itself.
+- **Copy path gives a path that exists** when the archive is a folder inside a share. For an archive at `/Volumes/Studio Share/Footage` it gave `/Volumes/Footage/…`, without the share's name; the Windows path had the same fault. A wrong path saved in a browser by an earlier version is replaced by itself.
 
 ## 0.15.6 — November 2026
 
