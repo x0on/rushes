@@ -465,7 +465,7 @@ check(prepare_advance()['auto_added'] === [] && count(prepare_list()) === $n, 't
 require_once web_dir() . "/db/people.php"; require_once web_dir() . "/db/auth.php";
 $fp2 = str_repeat('cd', 12);
 @mkdir(analysis_local_dir() . '/_faces', 0777, true);
-file_put_contents(analysis_local_dir() . '/_faces/groups', json_encode(['v' => 1, 'made' => time(), 'groups' => [
+file_put_contents(analysis_local_dir() . '/_faces/groups', json_encode(['v' => 1, 'made' => time(), 'looked' => 2, 'of' => 5, 'groups' => [
     '0' => [[$fp, 0, 0.1, 0.1, 0.2, 0.2, 0.95], [$fp, 0, 0.6, 0.1, 0.2, 0.2, 0.9], [$fp2, 0, 0.3, 0.3, 0.1, 0.1, 0.9]],
     '1' => [[$fp, 0, 0.4, 0.4, 0.1, 0.1, 0.9]],                                            // in one video only: a passer-by
     '2' => [[$fp, 0, 0.8, 0.5, 0.1, 0.1, 0.9], [$fp2, 0, 0.7, 0.3, 0.1, 0.1, 0.9]]]]));
@@ -491,6 +491,17 @@ check(!empty($door(['action' => 'name', 'gid' => 2, 'name' => 'ana ruiz'])['ok']
 check(!empty($door(['action' => 'notthis', 'gid' => 0, 'fp' => $fp, 'shot' => 0, 'x' => 0.6])['ok']) && $door([], ['tab' => 'named'])['groups'][0]['faces'] === 4
       && isset($door(['action' => 'notthis', 'gid' => 0, 'fp' => $fp, 'shot' => 0, 'x' => 0.6])['error']),
       'Not this person: one face taken out of its group, once');
+// 0.16.1
+$u = $door(['action' => 'notthis', 'gid' => 0, 'fp' => $fp, 'shot' => 0, 'x' => 0.1])['undo'] ?? [];
+check($door([], ['tab' => 'named'])['groups'][0]['faces'] === 3 && !empty($door($u)['ok']) && $door([], ['tab' => 'named'])['groups'][0]['faces'] === 4 && isset($door($u)['error']),
+      'Not this person answers with its undo, which puts the face back, once');
+$d = $door([], ['tab' => 'named']); $shown = array_column($d['groups'][0]['faces_shown'], null, 'fp');
+check($d['files'] === 2 && $d['of'] === 5 && str_ends_with((string)$shown[$fp]['path'], '/park/loop.mp4') && array_key_exists('start', $shown[$fp]),
+      'People says how far the looking is, and each face comes with its file and where its shot starts');
+$ask = function (array $get) { $_GET = $get; ob_start(); include web_dir() . "/db/search.php"; $r = json_decode(ob_get_clean(), true); $_GET = []; return $r; };
+$a = $ask(['q' => 'ANA RUIZ']); $b = $ask(['q' => 'ana ruiz zzzqqq']); $c = $ask(['q' => 'banana ruizes']);
+check($a['total'] === 1 && $a['whoq'] === ['Ana Ruiz'] && $a['q'] === 'ANA RUIZ' && $a['rows'][0]['who'] === 'Ana Ruiz' && $b['total'] === 0 && $b['whoq'] === ['Ana Ruiz'] && $c['whoq'] === [],
+      'a name typed among the words is that person (whole, in any case), the other words still narrow, and each file says who is in it');
 touch(analysis_local_dir() . '/_faces/groups', time() + 5); clearstatcache();
 check($door([], ['tab' => 'named'])['groups'][0]['faces'] === 4 && $files(['who' => 'Ana Ruiz']) === 1, 'the helper writing the groups again keeps the names, the joins and the faces taken out');
 check(!empty($door(['action' => 'forget', 'gid' => 0])['ok']) && $files(['who' => 'Ana Ruiz']) === 0 && $door()['total'] === 1, 'Forget takes the name back: the group is to name again and out of Search');

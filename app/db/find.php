@@ -666,6 +666,7 @@ $('fBtn').onclick = function () { showFilters($('filters').hidden); };
 drawFilters();
 showFilters(store('filters') === '1');
 // Every filter that is on, beside the count, with its ✕: a closed panel never hides one.
+let WHOQ = [];
 function drawActive() {
   const on = [];
   FILTERS.forEach(function (f) {
@@ -675,7 +676,9 @@ function drawActive() {
   if (F.sort) on.push(['sort', '', 'Sorted: ' + labelOf(FILTERS[0], F.sort)]);
   $('fBtn').classList.toggle('on', on.length > 0);
   $('active').innerHTML = on.map(function (x) {
-    return '<button class="fchip" data-off="' + x[0] + '" data-v="' + esc(x[1]) + '" title="Turn this off">' + esc(x[2]) + ' <b>✕</b></button>'; }).join('');
+    return '<button class="fchip" data-off="' + x[0] + '" data-v="' + esc(x[1]) + '" title="Turn this off">' + esc(x[2]) + ' <b>✕</b></button>'; }).join('') +
+    // a name among the words was taken as that person (search.php whoq): said, so the result is no surprise
+    WHOQ.map(function (n) { return '<span class="fchip" style="padding-right:10px" title="You typed this name: take it out of the box to widen the search">Who is in it: ' + esc(n) + '</span>'; }).join('');
   $('active').querySelectorAll('[data-off]').forEach(function (b) {
     b.onclick = function () {
       const k = b.dataset.off;
@@ -714,6 +717,7 @@ async function run(more) {
   catch (e) { return fail('The archive answered, but not with a result.', raw.slice(0, 400)); }
   if (d.error) return fail('The search could not run.', d.error);
   if (my !== seq) return;                         // a newer keystroke already won
+  WHOQ = d.whoq || []; drawActive();
 
   total = d.total; rows = more ? rows.concat(d.rows) : d.rows; DIRS = (DIR && d.dirs) || [];
   d.rows.forEach(function (r) { KNOWN[r.path] = r; });
@@ -1288,8 +1292,8 @@ function render(where) {
         (Object.keys(words).length ? '<div class="sec">Keywords</div><div class="tags">' +
           Object.keys(words).slice(0, 24).map(function (k) { return '<button data-kw="' + esc(words[k]) + '">' + esc(words[k]) + '</button>'; }).join('') + '</div>' : '') +
       '</div></div>' +
-      '<div>' + head(r, true) + '<div class="vb">' + versionsBox(r, it) + '<div data-desc>' + describe(cur) + '</div>' + details(r, cur) + '</div></div>'
-    : '<button class="px" type="button" data-do="closeprops" title="Close Properties">×</button>' + head(r) + '<div class="vb">' + player + versionsBox(r, it) + '<div data-desc>' + describe(cur) + '</div>' + shotsBox + details(r, cur) + '</div>';
+      '<div>' + head(r, true) + '<div class="vb">' + versionsBox(r, it) + whoBox(r) + '<div data-desc>' + describe(cur) + '</div>' + details(r, cur) + '</div></div>'
+    : '<button class="px" type="button" data-do="closeprops" title="Close Properties">×</button>' + head(r) + '<div class="vb">' + player + versionsBox(r, it) + whoBox(r) + '<div data-desc>' + describe(cur) + '</div>' + shotsBox + details(r, cur) + '</div>';
   if (big) $('bigName').textContent = r.name;
   const box = big ? $('bigBody') : $('inspect');
   const keep = st.keep; st.keep = null;              // the player a click on a shot moved: it stays, playing from there
@@ -1333,6 +1337,11 @@ function composition(c) {
   return kv('Subject', esc(c.subject || '')) + kv('Composition', tagList(words(c.tags)) || 'nothing the guides line up with', true);
 }
 // Everything else about the shot and the file: folded away, one click to open
+// Who is in it (0.16.1): the people named in Manage → People seen in this file; a click finds all their footage
+function whoBox(r) {
+  return r.who ? '<div class="sec">Who is in it</div><div class="tags">' + r.who.split(',').map(function (n) {
+    return '<button data-who="' + esc(n) + '" title="All the footage ' + esc(n) + ' is in">' + esc(n) + '</button>'; }).join('') + '</div>' : '';
+}
 function details(r, cur) {
   const shot = cur && cur.kind === 'shot' ? cur : null;
   return '<details class="more"><summary>Details</summary>' +
@@ -1504,6 +1513,7 @@ function howToDownload(box, r) {
 function wire(box, st, where) {
   const r = st.row;
   box.querySelectorAll('[data-do="closeprops"]').forEach(function (b) { b.onclick = closeProps; });
+  box.querySelectorAll('[data-who]').forEach(function (b) { b.onclick = function () { if ($('big').open) $('big').close(); $('q').value = b.dataset.who; run(); }; });
   box.querySelectorAll('[data-do="copy"]').forEach(function (b) {
     b.onclick = function () { copyText(localPath(r.path), function (ok) {
       b.innerHTML = ok ? '✓ Copied' : 'Press ⌘C'; say(ok ? 'Path copied.' : 'The browser would not copy: press ⌘C');

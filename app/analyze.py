@@ -979,6 +979,7 @@ FACE_SURE = 0.85            # how sure the finder must be that it is a face
 FACE_SMALL = 48             # a face narrower than this on the still is too small to tell people apart
 FACE_SAME = 0.45            # how alike a face must be to a group to join it (SFace's own line for "the same person" is 0.363)
 FACES_V = 1
+FACES_SHOW = 300                                # seconds between two groupings while faces are looked for
 
 
 def faces_ready(models, tell=print):
@@ -1041,10 +1042,12 @@ def faces_pass(store, models):
     People reads). Each file said as it goes, so the helper can stop it; a stop loses at most the file it was on,
     and the grouping is done from what is on disk the next time."""
     store = Path(store); fdir = store / "_faces"
-    todo = [f for f in store.glob("*/*.json") if not f.with_suffix(".faces").exists()]
+    every = list(store.glob("*/*.json"))
+    todo = [f for f in every if not f.with_suffix(".faces").exists()]
     print(f"{len(todo):,} described file(s) not looked at for faces yet", flush=True)
-    done = 0
+    done = 0; last = time.time()
     if todo:
+        faces_group(store, len(every))            # what an earlier, stopped pass found is in People at once
         import base64
         det_f, rec_f = faces_ready(models, lambda line: print(line, flush=True))
         import cv2, numpy as np
@@ -1068,14 +1071,17 @@ def faces_pass(store, models):
             tmp.write_text(json.dumps({"v": FACES_V, "faces": faces})); os.replace(tmp, f.with_suffix(".faces"))
             done += 1
             print(f"[{n}/{len(todo)}] {name} — faces: {len(faces)}", flush=True)
-    grouped = faces_group(store)
+            if time.time() - last > FACES_SHOW:    # People fills as it goes, not only when the whole archive is done
+                faces_group(store, len(every)); last = time.time()
+    grouped = faces_group(store, len(every))
     print(f"RESULT {json.dumps({'files': done, **grouped})}", flush=True)
     return done
 
 
-def faces_group(store):
+def faces_group(store, of=0):
     """Every face not in a group yet joins one. A group keeps its number for good (a name given to it in Manage
-    stays with it), so groups are only ever added to: nothing already grouped is moved."""
+    stays with it), so groups are only ever added to: nothing already grouped is moved. `of`: how many described
+    files there are, kept with the groups so People can say how far the looking is."""
     import base64
     store = Path(store); fdir = store / "_faces"; fdir.mkdir(exist_ok=True)
     try: st = json.loads((fdir / "state").read_text())
@@ -1096,7 +1102,7 @@ def faces_group(store):
     if new:
         for face, g in zip(new, face_groups(vecs, qual, st["cents"], st["counts"])):
             groups.setdefault(str(g), []).append(face)
-    for name, what in (("state", st), ("groups", {"v": FACES_V, "made": int(time.time()), "groups": groups})):
+    for name, what in (("state", st), ("groups", {"v": FACES_V, "made": int(time.time()), "looked": len(st["done"]), "of": max(of, len(st["done"])), "groups": groups})):
         tmp = fdir / (name + ".new"); tmp.write_text(json.dumps(what)); os.replace(tmp, fdir / name)
     return {"faces": len(new), "groups": len(groups)}
 

@@ -15,7 +15,7 @@
 //
 //   GET                              the groups to name (?tab=named|discarded for those), a page at a time
 //   POST action=name gid= name=      POST action=discard gid=      POST action=forget gid=
-//   POST action=notthis gid= fp= shot= x=
+//   POST action=notthis gid= fp= shot= x=       POST action=putback gid= fp= shot= x=  (its undo)
 //
 // Search asks people_where() (search.php: who=, whonot=) and people_names() (its filter's list).
 require_once __DIR__ . '/config.php';
@@ -59,7 +59,10 @@ function people_import(): void {
         for ($i = 2; $i <= 6; $i++) $ins->bindValue($i + 2, (float)$x[$i], SQLITE3_FLOAT);
         $ins->execute(); $ins->reset();
     }
-    $st = $db->prepare("INSERT OR REPLACE INTO face_meta (k, v) VALUES ('groups', ?)"); $st->bindValue(1, $stamp); $st->execute();
+    // how far the looking is (0.16.1): files looked at, of how many described
+    foreach (['groups' => $stamp, 'looked' => (int)($g['looked'] ?? 0), 'of' => (int)($g['of'] ?? 0)] as $k => $v) {
+        $st = $db->prepare('INSERT OR REPLACE INTO face_meta (k, v) VALUES (?, ?)'); $st->bindValue(1, $k); $st->bindValue(2, (string)$v); $st->execute();
+    }
     $db->exec('COMMIT');
     people_files();
 }
@@ -138,7 +141,15 @@ function people_door(): array {
             $st->bindValue(1, $gid, SQLITE3_INTEGER); $st->bindValue(2, (string)($_POST['fp'] ?? '')); $st->bindValue(3, (int)($_POST['shot'] ?? -1), SQLITE3_INTEGER); $st->bindValue(4, (float)($_POST['x'] ?? -1), SQLITE3_FLOAT);
             $st->execute();
             if (!$db->changes()) { http_response_code(404); return ['error' => 'That face is not in this group.']; }
-            people_files(); return ['ok' => true, 'said' => 'Taken out of this group. That one face is not counted as this person.'];
+            people_files(); return ['ok' => true, 'said' => 'Taken out of this group. That one face is not counted as this person.',
+                                    'undo' => ['action' => 'putback', 'gid' => $gid, 'fp' => (string)$_POST['fp'], 'shot' => (int)$_POST['shot'], 'x' => (float)$_POST['x']]];
+        }
+        if ($act === 'putback') {                     // the undo of Not this person
+            $st = $db->prepare('DELETE FROM face_out WHERE fp = ? AND shot = ? AND ABS(x - ?) < 0.00005');
+            $st->bindValue(1, (string)($_POST['fp'] ?? '')); $st->bindValue(2, (int)($_POST['shot'] ?? -1), SQLITE3_INTEGER); $st->bindValue(3, (float)($_POST['x'] ?? -1), SQLITE3_FLOAT);
+            $st->execute();
+            if (!$db->changes()) { http_response_code(404); return ['error' => 'That face was not taken out.']; }
+            people_files(); return ['ok' => true, 'said' => 'Put back in its group.'];
         }
         http_response_code(400); return ['error' => 'Unknown action.'];
     }
@@ -153,7 +164,9 @@ function people_door(): array {
     $groups = [];
     $r = $db->query("SELECT t.g gid, t.faces, t.videos, COALESCE(p.name, '') name $sql ORDER BY " . ($tab === 'named' ? 'p.name COLLATE NOCASE' : 't.videos DESC, t.faces DESC, t.g') . " LIMIT $limit OFFSET $offset");
     // a group's faces to show: the clearest of each video, 14 at most
-    $pick = $db->prepare('SELECT s.fp, s.shot, s.x, s.y, s.w, s.h, MAX(s.score) sc FROM face_seen s WHERE ' . PEOPLE_EG . ' = ? AND ' . PEOPLE_IN . ' GROUP BY s.fp ORDER BY sc DESC LIMIT 14');
+    // with the file it is from and where its shot starts, so the page can show the whole still and play it there
+    $pick = $db->prepare("SELECT s.fp, s.shot, s.x, s.y, s.w, s.h, MAX(s.score) sc, (SELECT m.path FROM moments m WHERE m.fp = s.fp LIMIT 1) path,
+                          (SELECT m.start_s FROM moments m WHERE m.fp = s.fp AND m.kind = 'shot' AND m.shot = s.shot LIMIT 1) start FROM face_seen s WHERE " . PEOPLE_EG . " = ? AND " . PEOPLE_IN . " GROUP BY s.fp ORDER BY sc DESC LIMIT 14");
     while ($r && ($x = $r->fetchArray(SQLITE3_ASSOC))) {
         $pick->bindValue(1, (int)$x['gid'], SQLITE3_INTEGER); $f = $pick->execute(); $x['faces_shown'] = [];
         while ($y = $f->fetchArray(SQLITE3_ASSOC)) { unset($y['sc']); $x['faces_shown'][] = $y; }
@@ -163,6 +176,7 @@ function people_door(): array {
     return ['tab' => $tab, 'total' => $total, 'offset' => $offset, 'limit' => $limit, 'groups' => $groups,
           'named' => $count('named'), 'discarded' => $count('discarded'),
           'found' => (int)$db->querySingle('SELECT COUNT(*) FROM face_seen'), 'looked' => people_groups_file() !== '',
+          'files' => (int)$db->querySingle("SELECT v FROM face_meta WHERE k = 'looked'"), 'of' => (int)$db->querySingle("SELECT v FROM face_meta WHERE k = 'of'"),
           'names' => array_column(people_names(), 'name')];
 }
 

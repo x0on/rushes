@@ -70,6 +70,8 @@ check(str_contains($html, '<h2>Drives</h2>') && str_contains($html, '<span class
 check(str_contains($html, '<span class="lb">People</span>') && str_contains($html, 'id="pane-people"') && str_contains($html, 'data-act="notthis"') && str_contains($html, "fetch('people.php'")
       && strpos($html, '<span class="lb">Describe</span>') < strpos($html, '<span class="lb">People</span>'),
       'People is in the menu after Describe: the groups of faces to name, discard, or take a face out of');
+check(str_contains($html, 'id="ppDlg"') && str_contains($html, 'Play from here') && str_contains($html, 'id="ppUndo"') && str_contains($html, 'PP_FAR') && str_contains($html, "'#t=' + (+d.start)"),
+      'People (0.16.1): a face opens its whole still and plays the video there; Not this person has an Undo; the page fills while the helper looks');
 check(str_contains($html, "['tidy', 'Tidy up'") && str_contains($html, "['dup', 'Duplicates'") && str_contains($html, "['rescue', 'Rescue'") && str_contains($html, "['cache', 'Cache'") && str_contains($html, "['filein', 'File in'"),
       'what left the menu is still on the drive: Tidy up, File in, Rescue, Duplicates, Cache');
 check(str_contains($html, 'class="xtra"') && str_contains($html, 'id="alsoD"') && str_contains($html, 'id="hSw"') && !str_contains($html, 'data-unsource=') && str_contains($html, 'data-dv="unsource"') && str_contains($html, "mkBind($('dvActs')"),
