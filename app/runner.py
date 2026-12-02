@@ -414,6 +414,8 @@ class Runner:
             was = known.get(p, {})
             d = {"source": p, "name": src.get("label") or os.path.basename(p), "id": was.get("id", ""),
                  "path": was.get("path") or p, "connected": False, "seen": was.get("seen", 0)}
+            if src.get("photos"):
+                d["photos"] = True                         # a folder of photos: looked at again every night (minute())
             here = None
             if os.path.isdir(p) and archive_ok(p, self.web):
                 vid = volume_id(p)
@@ -518,6 +520,12 @@ class Runner:
             back = [d for d in ds if d["connected"] and (not before.get(d["source"], {}).get("connected")
                                                           or before[d["source"]].get("path") != d["path"]      # found under another name
                                                           or not os.path.exists(self.drive_list(d)))]
+            # a folder of photos is listed by itself (the archive and the other drives are not walked for it)
+            for d in [d for d in back if d.get("photos")]:
+                back.remove(d)
+                if not any(x.endswith(("-look.job", "-drive.job")) for x in os.listdir(self.p("queue"))):
+                    self.write(f"queue/{time.strftime('%Y%m%d-%H%M%S')}-look.job", f"ACTION=reindex\nONLY={d['source']}\n")
+                    self.say(f"{d['name']}: its list is made")
             if back and not any(x.endswith("-drive.job") for x in os.listdir(self.p("queue"))):
                 self.write(f"queue/{time.strftime('%Y%m%d-%H%M%S')}-drive.job", "ACTION=reindex\nDRIVES=1\n")
                 self.say("plugged in: " + ", ".join(d["name"] for d in back) + " — its list is made again")
@@ -527,6 +535,20 @@ class Runner:
                     self.activity("changed", f"{d['name']} was unplugged: Search keeps showing its files, marked not plugged in")
                 elif d["connected"] and not (b or {}).get("connected"):
                     self.activity("changed", f"{d['name']} was plugged in" + (" again" if b else "") + ": its list of files is made again")
+            # A folder of photos is looked at again once a day, from 1 am (or when the Mac next wakes): people
+            # save into it without Rushes, so nothing else would notice (0.17.0). Only that folder is walked.
+            day = time.strftime("%Y%m%d")
+            try: looked = json.load(open(self.p("photos-looked.json")))
+            except (OSError, ValueError): looked = {}
+            for d in ds:
+                if d.get("photos") and d["connected"] and time.localtime().tm_hour >= 1 and before.get(d["source"], {}).get("connected") \
+                        and os.path.exists(self.drive_list(d)) and looked.get(d["source"]) != day \
+                        and not any(x.endswith(("-drive.job", "-look.job", "-source.job")) for x in os.listdir(self.p("queue"))):
+                    if d["source"] in looked:              # the day it is added it has just been listed
+                        self.write(f"queue/{time.strftime('%Y%m%d-%H%M%S')}-look.job", f"ACTION=reindex\nONLY={d['source']}\n")
+                        self.say(f"{d['name']}: looked at again, as every night")
+                    looked[d["source"]] = day
+                    self.write("photos-looked.json", json.dumps(looked))
         # The helper runs in the Rushes app itself, beside this; Setup asks.
         self.write("helper-builtin.txt", "running\n")
         load = " ".join(f"{x:.2f}" for x in os.getloadavg())
@@ -1381,8 +1403,9 @@ class Runner:
             self.log("  the archive is not there, copying is paused, or it stopped after not answering — nothing was done")
             return
         if action in ("reindex", "manifest"):
-            self.log("walking the archive once — file list and search index together")
-            self.build_index(said=f.get("DRIVES") == "1", moved=f.get("NEW_ARCHIVE") == "1")
+            self.log(f"looking at {f['ONLY']} again — the rest of the file list is kept" if f.get("ONLY")
+                     else "walking the archive once — file list and search index together")
+            self.build_index(said=f.get("DRIVES") == "1", moved=f.get("NEW_ARCHIVE") == "1", only=f.get("ONLY", ""))
         elif action == "reset-breaker":
             for n in ("video-tripped.txt", "video-stalls.txt"):
                 try: os.remove(self.p(n))
@@ -2033,7 +2056,7 @@ class Runner:
                 last[0] = time.time(); self.log(f"listing: {name} · {n:,} files so far")
         return tick
 
-    def build_manifest(self, said=False, moved=False):
+    def build_manifest(self, said=False, moved=False, only=""):
         """size<TAB>path for every file on the archive (manifest.tsv). A folder
         that cannot be read means a partial list, and a partial list never
         replaces a complete one. Returns a line for the log, or raises."""
@@ -2043,23 +2066,50 @@ class Runner:
         started = int(time.time()); n = odd = 0
         new = self.p("manifest.tsv.new")
         with open(new, "w", encoding="utf-8", errors="surrogateescape") as out:
-            try:
+            if only:
+                # One drive looked at again (a folder of photos, every night): the archive is not walked. Its lines
+                # are the last list's, every line that is not a drive's own.
+                drv = [d["path"].rstrip("/") + "/" for d in self.drives()]
+                try:
+                    with open(self.p("manifest.tsv"), encoding="utf-8", errors="surrogateescape") as m:
+                        for line in m:
+                            path = line.split("\t", 1)[-1]
+                            if not any(path.startswith(x) for x in drv):
+                                out.write(line); n += 1
+                except OSError:
+                    out.close(); os.remove(new)
+                    raise RuntimeError("there is no file list yet to add it to")
+            else:
+              try:
                 n, odd = walk(a, out, self.listing(self.settings().get("archive", {}).get("label") or os.path.basename(a.rstrip("/")) or "the archive"))
-            except OSError as e:
+              except OSError as e:
                 out.close(); os.remove(new)
                 raise RuntimeError(f"could not read {getattr(e, 'filename', '') or 'a folder'} ({e.strerror or e})")
             # Drives that come and go: one plugged in is listed now; one away keeps its last list,
             # so its files stay searchable; one that cannot be read keeps its last list too.
             for d in self.drives():
                 keep = self.drive_list(d)
-                if d["connected"]:
+                if d["connected"] and (not only or d["source"] == only):
                     try:
                         with open(keep + ".new", "w", encoding="utf-8", errors="surrogateescape") as dl:
                             dn, dodd = walk(d["path"], dl, self.listing(d["name"]))
-                        os.replace(keep + ".new", keep); odd += dodd
+                        try: was = open(keep, "rb").read()
+                        except OSError: was = None
+                        odd += dodd
                         self.log(f"  {d['name']}: {dn} files")
-                        if said:            # just plugged in or added: said in Activity, with how many
-                            self.activity("changed", f"Listed {d['name']}: {dn:,} {'file' if dn == 1 else 'files'}, found in Search by name")
+                        if only and was is not None and was == open(keep + ".new", "rb").read():
+                            os.remove(keep + ".new")       # nothing new: the list keeps its date (prepare.php describes again only what changed)
+                            self.activity("changed", f"Looked at {d['name']} again: nothing new ({dn:,} files)")
+                        else:
+                            os.replace(keep + ".new", keep)
+                            if only and was is not None:
+                                more = dn - was.count(b"\n")
+                                self.activity("changed", f"Looked at {d['name']} again: {dn:,} files"
+                                              + (f", {more:,} more than before" if more > 0 else f", {-more:,} fewer than before" if more < 0 else ", some changed")
+                                              + ("; the new photos are described next" if d.get("photos") else ""))
+                            elif said or only:  # just plugged in or added: said in Activity, with how many
+                                self.activity("changed", f"Listed {d['name']}: {dn:,} {'file' if dn == 1 else 'files'}, found in Search by name"
+                                              + ("; its photos are described next" if d.get("photos") else ""))
                     except OSError as e:
                         self.log(f"  {d['name']} could not be read ({e.strerror or e}): its last list is kept")
                 elif os.path.exists(keep):
@@ -2078,17 +2128,25 @@ class Runner:
             os.replace(new, self.p("manifest-rejected.tsv"))
             raise RuntimeError(f"refused: {n} files listed where the last list had {old} — kept the last list "
                                "(the new one is manifest-rejected.tsv)")
-        self.write("manifest-started.txt", f"{started}\n")
+        if only:
+            # The archive's lines are the last list's, so its date stands (sync.php keeps what was copied in since
+            # then). What sync.php must not keep is a file gone from the folder just walked: it is told which.
+            here = next((d["path"] for d in self.drives() if d["source"] == only), "")
+            self.write("manifest-only.txt", here.rstrip("/") + "\n")
+        else:
+            self.write("manifest-started.txt", f"{started}\n")
+            try: os.remove(self.p("manifest-only.txt"))
+            except OSError: pass
         os.replace(new, self.p("manifest.tsv"))
         if moved:
             try: os.remove(self.p("archive-moved.txt"))
             except OSError: pass
         return n, odd
 
-    def build_index(self, said=False, moved=False):
+    def build_index(self, said=False, moved=False, only=""):
         """One walk, two files: index.txt is the manifest without its sizes."""
         try:
-            n, odd = self.build_manifest(said, moved)
+            n, odd = self.build_manifest(said, moved, only)
         except Exception as e:
             self.log(f"File list not replaced ({e}); keeping the previous one"); return False
         with open(self.p("manifest.tsv"), encoding="utf-8", errors="surrogateescape") as m, \
@@ -2129,7 +2187,10 @@ def walk(top, out, tick=None):
 
 def drive_key(d):
     """A drive's key in file names: its ID, or (before it was ever seen) its place in Setup."""
-    return re.sub(r"[^A-Za-z0-9-]", "_", d.get("id") or hashlib.sha1(d["source"].encode()).hexdigest())
+    # A folder of photos is one folder of a volume, and two can be on the same one: its place in it is in the key
+    # (config.php → drive_key says the same).
+    return re.sub(r"[^A-Za-z0-9-]", "_", d.get("id") or hashlib.sha1(d["source"].encode()).hexdigest()) \
+        + ("-" + hashlib.sha1(d["rel"].encode()).hexdigest()[:8] if d.get("photos") and d.get("rel") else "")
 
 
 NET_FS = ("smbfs", "afpfs", "nfs", "webdav", "cifs", "smb3", "sshfs", "fuse.sshfs")

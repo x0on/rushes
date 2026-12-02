@@ -507,5 +507,50 @@ check($door([], ['tab' => 'named'])['groups'][0]['faces'] === 4 && $files(['who'
 check(!empty($door(['action' => 'forget', 'gid' => 0])['ok']) && $files(['who' => 'Ana Ruiz']) === 0 && $door()['total'] === 1, 'Forget takes the name back: the group is to name again and out of Search');
 check(!empty($door(['action' => 'discard', 'gid' => 0])['ok']) && $door()['total'] === 0 && $door([], ['tab' => 'discarded'])['total'] === 1 && $files(['who' => 'Ana Ruiz']) === 0,
       'a discarded group leaves the list and is never in Search');
+
+// ── a folder of photos (0.17.0): read where it is, on the Describe list by itself, its still images counted ──
+require_once web_dir() . '/db/prepare.php';
+$gal = sys_get_temp_dir() . '/rushes-gallery-' . bin2hex(random_bytes(4)); mkdir("$gal/Events", 0777, true);
+$st = settings(); $st['sources'][] = ['label' => 'Gallery', 'path' => $gal, 'how' => 'in_place', 'photos' => true];
+save_settings($st); settings(true);
+$gd = ['source' => $gal, 'name' => 'Gallery', 'id' => 'VID', 'path' => $gal, 'connected' => true, 'seen' => time(), 'rel' => 'Gallery', 'photos' => true];
+file_put_contents(web_dir() . '/drives.json', json_encode([$gd]));
+check(photo_roots() === [$gal] && in_photo_root("$gal/Events/a.jpg") && !in_photo_root("{$gal}2/a.jpg") && !in_photo_root(archive_dir() . '/a.jpg'),
+      'a folder of photos is known where it is, and nothing beside it is taken for it');
+check(drive_key($gd) === 'VID-' . substr(sha1('Gallery'), 0, 8) && drive_key(['rel' => 'x'] + $gd) !== drive_key($gd) && drive_key(['photos' => false] + $gd) === 'VID',
+      'two folders of photos on one volume keep two lists; a whole drive keeps the key it had');
+check(prepare_photos() === [], 'not listed yet: nothing is asked of Describe');
+@mkdir(web_dir() . '/drives'); $gl = web_dir() . '/drives/' . drive_key($gd) . '.tsv'; file_put_contents($gl, "1\t$gal/Events/a.jpg\n"); touch($gl, time() - 50); clearstatcache();
+check(prepare_photos() === [$gal] && isset(prepare_list()[$gal]) && isset(prepare_nopreview()[$gal]) && prepare_photos() === [],
+      'once listed it is on the Describe list by itself, read from its originals, and asked for once');
+$pl = prepare_list(); $pl[$gal] = time() - 40; prepare_save($pl); touch($gl, time() - 10); clearstatcache();
+check(prepare_photos() === [$gal] && prepare_list()[$gal] >= time() - 2 && prepare_photos() === [],
+      'the nightly look found its list changed: it is asked for again, so the new photos are described');
+foreach (["$gal/Events/a.jpg" => 'image', "$gal/Events/b.PNG" => 'image', "$gal/Events/c.mp4" => 'video', archive_dir() . '/zz-photos/d.jpg' => 'image'] as $fpth => $k) {
+    $ins = db()->prepare('INSERT OR REPLACE INTO files (path, name, ext, kind, bytes, seen_at) VALUES (?, ?, ?, ?, 2000000, ?)');
+    foreach ([$fpth, basename($fpth), strtolower(pathinfo($fpth, PATHINFO_EXTENSION)), $k, time()] as $i => $v) $ins->bindValue($i + 1, $v);
+    $ins->execute();
+}
+$pp = prepare_plan($gal, true, false); $pa = prepare_plan('zz-photos', true, false);
+check($pp['media'] === 3 && $pp['videos'] === 1 && $pa['media'] === 0, 'its still images are counted among what is described; the archive\'s are not');
+$stp = json_decode((string)shell_exec(escapeshellarg(PHP_BINARY) . ' -r ' . escapeshellarg('$_SERVER["REMOTE_ADDR"] = "127.0.0.1"; $_SERVER["REQUEST_METHOD"] = "GET"; include ' . var_export(web_dir() . '/db/state.php', true) . ';') . ' 2>&1'), true);   // state.php is a page: once per process
+$card = array_values(array_filter($stp['drives_in'] ?? [], fn($x) => ($x['kind'] ?? '') === 'photos'))[0] ?? [];
+check(($card['name'] ?? '') === 'Gallery' && ($card['path'] ?? '') === $gal && !empty($card['photos']) && in_array('In Search', $card['roles'] ?? [], true) && ($card['root'] ?? '') === $gal && ($card['files'] ?? 0) >= 3,
+      'a folder of photos has its own card on Overview, with what Search holds of it');
+// its nightly look alone: a photo gone from the folder leaves Search, a file copied into the archive since the last
+// whole walk stays, and "Search updated" keeps the date of that walk
+$W = web_dir(); $A0 = rtrim(archive_dir(), '/'); $n0 = fn(string $p) => (int)db()->querySingle("SELECT COUNT(*) FROM files WHERE path = '" . SQLite3::escapeString($p) . "'");
+file_put_contents("$W/manifest.tsv", "5\t$A0/zz-sync/old.mov\n7\t$gal/Events/a.jpg\n8\t$gal/Events/gone.jpg\n"); file_put_contents("$W/manifest-started.txt", (string)(time() - 500)); @unlink("$W/manifest-only.txt");
+touch("$W/manifest.tsv", time() + 20); clearstatcache(); sync_search();
+$ins = db()->prepare('INSERT OR REPLACE INTO files (path, name, ext, kind, bytes, seen_at) VALUES (?, ?, ?, ?, 9, ?)');
+foreach (["$A0/zz-sync/copied-in.mov", 'copied-in.mov', 'mov', 'video', time()] as $i => $v) $ins->bindValue($i + 1, $v); $ins->execute();
+check($n0("$gal/Events/gone.jpg") === 1, 'a folder of photos is in Search\'s catalogue with the archive');
+$was = meta_get('imported_at', '0'); sleep(1);
+file_put_contents("$W/manifest.tsv", "5\t$A0/zz-sync/old.mov\n7\t$gal/Events/a.jpg\n9\t$gal/Events/new.jpg\n"); file_put_contents("$W/manifest-only.txt", "$gal\n");
+touch("$W/manifest.tsv", time() + 40); clearstatcache(); $sr = sync_search();
+check(($sr['state'] ?? '') !== 'failed' && $n0("$gal/Events/new.jpg") === 1 && $n0("$gal/Events/gone.jpg") === 0 && $n0("$gal/Events/a.jpg") === 1
+      && $n0("$A0/zz-sync/copied-in.mov") === 1 && $n0("$A0/zz-sync/old.mov") === 1 && meta_get('imported_at', '0') === $was,
+      'one folder looked at again: its new photos are in Search, its deleted ones leave, the rest of the catalogue stands');
+@unlink("$W/manifest-only.txt");
 $done = true;
 echo "Server tests complete. Fixture: $root\n";

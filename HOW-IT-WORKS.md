@@ -1036,7 +1036,7 @@ video, the cuts and the sound come from its proxy when there is one.
    moments where something happens. Measured on a street corner: an empty street or a car far off
    changed 3–9% of the frame, people walking in 29–81%. The description says how many were joined
    (`moments_unchanged`). Descriptions made before 0.13.43 keep their repeated moments.
-9. **Still images are not described** (0.13.45): photos, graphics and the frames of renders (thousands
+9. **Still images are not described** (0.13.45; except in a folder of photos added to Rushes, 0.17.0): photos, graphics and the frames of renders (thousands
    of JPG and PNG files, often black or a lens flare) took hours of the AI for nothing worth finding.
    Image sequences described once as one clip by 0.13.44 keep their single entry, and the frames they
    stand for stay out of Search (`analysis_hide_frames()`). Descriptions of still images made before
@@ -2326,6 +2326,27 @@ itself: tried 3 times since 23:57 … last at 23:59: <macOS's reason>"; Activity
 for it in its own window. A share disconnected on purpose is connected again too, within a minute:
 quit Rushes to keep it off. **Connect again** on Overview asks for the same thing at once.
 Rushes never unmounts or ejects anything.
+
+### A folder of photos
+
+For a shared folder people save pictures into, by hand, without Rushes (a photo gallery on a server). Since 0.17.0.
+
+- **Adding it:** Manage → Overview → **Add a folder of photos**: the folder's whole path on a drive or share
+  (`/Volumes/…`; in Finder, right-click the folder holding ⌥ → Copy as Pathname). It is kept like a drive
+  "where it is" (a source with `how: in_place` and `photos: true`; `db/backup.php` `action=folder`): never the
+  archive, a part of it, or a place already in Rushes. Nothing in it is ever written, moved or changed.
+- **Its own list:** it is listed by itself, without walking the archive or the other drives (`runner.py`
+  `build_manifest(only)`: the rest of the file list is the last one). Its card is on Overview with the drives.
+- **Every night**, from 1 am or when the Mac next wakes, the runner looks at it again (`photos-looked.json`
+  keeps the day). Activity says what changed. A photo deleted from it leaves Search (`manifest-only.txt` tells
+  `db/sync.php` which folder's list is whole and new). **Look now for new photos**, on its page, asks for the
+  same at once. "Search updated …" stays the date of the last whole walk.
+- **Its photos are described**, the one place still images are (`analyze.py --stills`, given by the helper for
+  the folders `helper.php?control` names). It is on the Describe list by itself, read from its originals
+  (`prepare_photos()`), and asked for again when a look changed its list: describing walks past what is
+  described and takes what is new. Pause and Only at night hold for it as for any folder.
+- **Faces** are found in its photos by the same step as everything else (People).
+- Two folders on the same volume keep two lists (`drive_key()`: the volume's ID and the folder's place in it).
 
 ### Drives that come and go
 

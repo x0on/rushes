@@ -110,10 +110,13 @@ function prepare_plan(string $rel, bool $fresh = false, bool $look = true): arra
     // "40 of 40", never "25 made"
     $p = ['videos' => 0, 'have' => 0, 'previews' => 0, 'asis' => 0, 'media' => 0, 'bytes' => 0, 'to_read' => 0, 'at' => time(), 'failures' => [],
           'from' => $read && (int)$read['at'] > 0 ? 'disk' : 'search'];
+    $photos = in_photo_root($dir);
     foreach ($rows as $x) {
         if (preg_match('/\/\._[^\/]*$/', $x[0])) continue;                                 // macOS leftovers
         if (not_footage($x[0])) continue;                                                  // caches and code: not counted (config.php)
         if (preg_match('/\.(wav|mp3|m4a|aiff?|aac|flac)$/i', $x[0])) { $p['media']++; continue; }
+        // a folder of photos (0.17.0): its still images are described too (analyze.py's own list of them)
+        if ($photos && preg_match('/\.(jpe?g|png|tiff?|heic|webp|dng)$/i', $x[0])) { $p['media']++; continue; }
         if (!preg_match('/\.(mxf|mov|mp4|avi|mts|m4v|braw|r3d)$/i', $x[0])) continue;   // the same list as proxy.sh
         $p['videos']++; $p['media']++; $p['bytes'] += (int)$x[1];
         if ($x[2] === '1') { $p['have']++; $p['asis']++; }                                    // light enough to play as it is
@@ -584,10 +587,28 @@ function prepare_auto_fill(): array {
     return $added;
 }
 
+// A folder of photos (0.17.0) is on the Describe list by itself, read from its originals (photos need no
+// preview), and asked for again whenever the runner's nightly look found its list changed: describing walks past
+// what is described and takes what is new. -> the folders put on the list or asked for again.
+function prepare_photos(): array {
+    $list = prepare_list(); $did = [];
+    foreach (drives_seen() as $d) {
+        if (empty($d['photos']) || empty($d['connected'])) continue;
+        $root = rtrim((string)$d['path'], '/');
+        $listed = (int)@filemtime(web_dir() . '/drives/' . drive_key($d) . '.tsv');
+        if (!$listed) continue;                                   // not listed yet: nothing to describe from
+        if (isset($list[$root]) && (int)$list[$root] >= $listed) continue;
+        if (!isset(prepare_nopreview()[$root])) prepare_nopreview($root, true);
+        $list[$root] = time(); $did[] = $root;
+    }
+    if ($did) prepare_save($list);
+    return $did;
+}
+
 // Once a minute: start what is next. Writes proxy-next.txt and queue lines only.
 function prepare_advance(): array {
     $h = rtrim(helper_archive(), '/');
-    $auto = prepare_auto_fill();
+    $auto = array_merge(prepare_photos(), prepare_auto_fill());
     $next = ''; $queued = [];
     $building = !empty(proxy_now()['running']);
     $Q = web_dir() . '/ingest-queue.tsv';

@@ -138,7 +138,17 @@ function catalogue_roots(): array {
 }
 // A drive's key in file names (runner.py → drive_key): its ID, or its place in Setup until it was seen.
 function drive_key(array $d): string {
-    return preg_replace('/[^A-Za-z0-9-]/', '_', (string)(($d['id'] ?? '') ?: sha1((string)$d['source'])));
+    return preg_replace('/[^A-Za-z0-9-]/', '_', (string)(($d['id'] ?? '') ?: sha1((string)$d['source'])))
+         . (!empty($d['photos']) && ($d['rel'] ?? '') !== '' ? '-' . substr(sha1((string)$d['rel']), 0, 8) : '');   // a folder of photos: its place on the volume too
+}
+// Folders of photos added to Rushes (0.17.0; Overview → Add a folder of photos): read where they are, looked at
+// again every night by the runner, and the one place still images are described. -> where each is now.
+function photo_roots(): array {
+    return array_values(array_map(fn($d) => rtrim((string)$d['path'], '/'), array_filter(drives_seen(), fn($d) => !empty($d['photos']))));
+}
+function in_photo_root(string $path): bool {
+    foreach (photo_roots() as $r) if ($path === $r || str_starts_with($path, "$r/")) return true;
+    return false;
 }
 // The drive kept where it is that holds a path (drives_seen, with 'root'), or null.
 function kept_drive_of(string $p): ?array {

@@ -3,6 +3,15 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.17.0 — December 2026
+
+- **Add a folder of photos** (Manage → Overview, under the drives). A shared folder people save pictures into, on any drive or share: paste its path and Rushes reads it where it is. Nothing in it is ever moved, changed or written.
+- **It keeps itself up to date.** Rushes looks at that folder again every night from 1 am (or when the Mac next wakes), so photos saved into it without Rushes are found; Activity says what it found ("42 more than before"). **Look now for new photos** on the folder's page does it at once. Only that folder is walked, not the whole archive.
+- **Its photos are described**, and only there: the rest of the archive's still images (frames of renders, graphics) stay undescribed, as before. The folder goes on the Describe list by itself, and is asked for again whenever a look finds something new; what is already described is walked past.
+- **Faces in those photos** are found like any other and join People, so one name finds a person in videos and in photos.
+- In Search they are under Images, like every picture.
+- A photo deleted from the folder leaves Search at the next look.
+
 ## 0.16.1 — December 2026
 
 - **People fills as the helper looks.** Faces are grouped every five minutes while the archive is gone through, not only at the end, and the page says how far it is ("Looked at 12,000 of 67,498 described files so far") and asks again by itself every minute, never under a name being typed.

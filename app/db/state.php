@@ -530,6 +530,17 @@ foreach ($hv['vols'] as $dv) {
     }
     if ($droles && !$dv['card']) $drives_in[] = $one; else $drives_other[] = $one;
 }
+// A folder of photos (0.17.0) is one folder of a volume, not a volume: its own card, from what the runner saw
+foreach (drives_seen() as $pd) {
+    if (empty($pd['photos'])) continue;
+    $root = rtrim((string)$pd['path'], '/');
+    $one = ['name' => (string)$pd['name'], 'path' => $root, 'kind' => 'photos', 'total' => 0, 'free' => 0, 'photos' => true,
+            'roles' => array_merge(['Folder of photos', 'In Search'], empty($pd['connected']) ? ['Not connected'] : []),
+            'now' => $listing !== '' && str_starts_with($listing, $pd['name'] . ' · ') ? 'Listing now · ' . substr($listing, strlen($pd['name'] . ' · ')) : '',
+            'files' => $tot['roots'][$root][0] ?? null, 'bytes' => $tot['roots'][$root][1] ?? null];
+    if (isset($tot['roots'][$root])) { $one['root'] = $root; $one['levels'] = drive_levels($root)['total']; $one['source'] = (string)$pd['source']; }
+    $drives_in[] = $one;
+}
 usort($drives_in, fn($a, $b) => [$a['kind'] !== 'archive', $a['name']] <=> [$b['kind'] !== 'archive', $b['name']]);
 usort($drives_other, fn($a, $b) => [$a['kind'] === 'card', $a['name']] <=> [$b['kind'] === 'card', $b['name']]);
 

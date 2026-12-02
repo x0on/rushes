@@ -119,7 +119,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
   // ── a drive: everything Rushes can do to it, in one place (its page, its bar, its right-click menu) ──
   var DRV_SVG = <?= json_encode(['archive' => icon('archive', 1.6), 'nas' => icon('server', 1.6), 'drive' => icon('drive', 1.6), 'card' => icon('card', 1.6)]) ?>;
   window.driveIcon = function (x) { return DRV_SVG[x.kind] || DRV_SVG.drive; };
-  window.driveKind = function (x) { return { archive: 'the archive', nas: 'network share (NAS)', drive: 'drive plugged in', card: 'card' }[x.kind] || ''; };
+  window.driveKind = function (x) { return { archive: 'the archive', nas: 'network share (NAS)', drive: 'drive plugged in', card: 'card', photos: 'folder of photos' }[x.kind] || ''; };
   // [id, words, where, how many want you]: only what can be done to this drive
   window.driveTabs = function (x, s) {
     var r = encodeURIComponent(x.root || x.path), arch = x.kind === 'archive', h = (s && s.health) || {};

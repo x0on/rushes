@@ -1460,6 +1460,7 @@ def main():
     ap.add_argument("--proxies", default="", help="where the proxies are (same paths, as .mp4)")
     ap.add_argument("--selftest", action="store_true")
     ap.add_argument("--measure-fingerprints", action="store_true", help="a test: fingerprint stills already described (--store)")
+    ap.add_argument("--stills", action="store_true", help="describe still images too: a folder of photos added to Rushes (0.17.0)")
     ap.add_argument("--no-piles", action="store_true", help="describe the older way: shots and moments, no fingerprints")
     ap.add_argument("--compose-pass", action="store_true", help="add the composition to files described without it (--store)")
     ap.add_argument("--faces-pass", action="store_true", help="find the faces in the stills of described files, and group them (--store)")
@@ -1508,8 +1509,9 @@ def main():
     counts = {"done": 0, "already": 0, "older": 0, "speech": 0, "failed": 0}
     # Video and sound only (0.13.45): photos, graphics and the frames of renders (thousands of JPG and PNG
     # files, often black or a lens flare) took hours of the AI for nothing worth finding.
-    stills = [f for f in files if f.suffix.lower() in IMAGE]
-    files = [f for f in files if f.suffix.lower() not in IMAGE]
+    # A folder of photos added to Rushes (--stills, 0.17.0) is the one place they are described.
+    stills = [] if a.stills else [f for f in files if f.suffix.lower() in IMAGE]
+    files = [f for f in files if a.stills or f.suffix.lower() not in IMAGE]
     if stills:
         print(f"{len(stills):,} still image(s) left out (photos, graphics, frames of renders): describing is for video and sound")
     said = 0.0

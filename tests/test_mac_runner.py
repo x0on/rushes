@@ -587,6 +587,43 @@ class Drives(MacJobs):
         self.assertTrue(self.r.build_index(), "the new archive's first list, though empty")
         self.assertFalse(os.path.exists(os.path.join(self.web, "archive-moved.txt")))
 
+    def test_a_folder_of_photos_is_looked_at_again_by_itself(self):
+        """0.17.0: one folder of a volume, read where it is. Listed by itself (the archive is not walked for it),
+        looked at again once a day, and what changed is said."""
+        import time
+        self.put("Parks/a.mov", b"a")
+        self.drive("Shoots/b.mov", b"bb")
+        g = os.path.join(self.vol, "Other", "Gallery"); os.makedirs(os.path.join(g, "Events"))
+        open(os.path.join(g, "Events", "one.jpg"), "wb").write(b"1")
+        self.minute(); self.minute()                            # Films 1 listed, with the archive
+        s = json.load(open(os.path.join(self.web, "settings.json")))
+        s["sources"].append({"label": "Gallery", "path": g, "how": "in_place", "photos": True})
+        json.dump(s, open(os.path.join(self.web, "settings.json"), "w"))
+        self.put("Parks/later.mov", b"z")                       # on the archive, after its last walk
+        d = self.minute()["Gallery"]; self.minute()
+        self.assertTrue(d["photos"] and d["connected"]); self.assertEqual(d["rel"], "Gallery")
+        self.assertNotEqual(runner.drive_key(d), runner.drive_key({**d, "rel": "Another"}), "two folders of one volume keep two lists")
+        idx = lambda: open(os.path.join(self.web, "index.txt")).read()
+        self.assertIn(os.path.join(g, "Events", "one.jpg"), idx())
+        self.assertIn("Shoots/b.mov", idx()); self.assertIn("Parks/a.mov", idx())
+        self.assertNotIn("later.mov", idx(), "only the folder was walked: the archive's list is its last one")
+        self.assertEqual(open(os.path.join(self.web, "manifest-only.txt")).read().strip(), g)
+        # the next day: someone saved a photo into it, and deleted one
+        open(os.path.join(g, "Events", "two.jpg"), "wb").write(b"22"); open(os.path.join(g, "three.jpg"), "wb").write(b"3")
+        json.dump({g: "20000101"}, open(os.path.join(self.web, "photos-looked.json"), "w"))
+        with unittest.mock.patch.object(runner.time, "localtime", return_value=time.struct_time((2026, 12, 2, 3, 0, 0, 2, 336, 0))):
+            self.minute()
+        self.minute()
+        self.assertIn("two.jpg", idx()); self.assertIn("three.jpg", idx())
+        act = open(os.path.join(self.web, "activity.tsv")).read() if os.path.exists(os.path.join(self.web, "activity.tsv")) else ""
+        self.assertIn("2 more than before", act + open(os.path.join(self.web, "runner.log")).read() if os.path.exists(os.path.join(self.web, "runner.log")) else act)
+        keep = self.r.drive_list(d); m0 = os.path.getmtime(keep)
+        os.utime(keep, (m0 - 100, m0 - 100))
+        self.r.job("reindex", {"ONLY": g})
+        self.assertEqual(os.path.getmtime(keep), m0 - 100, "nothing new: the list keeps its date, so nothing is described again")
+        self.r.build_index()                                    # a whole walk again
+        self.assertIn("later.mov", idx()); self.assertFalse(os.path.exists(os.path.join(self.web, "manifest-only.txt")))
+
     def test_a_drive_is_listed_kept_while_away_and_found_under_another_name(self):
         self.put("Parks/a.mov", b"a")
         clip = self.drive("Shoots/2019/b.mov", b"bb")
