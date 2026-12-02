@@ -15,6 +15,7 @@
 //   POST action=off [id=]                                      no more runs (nothing on any drive changes)
 //   POST action=folder path=<a folder on a drive or share>      a folder of photos, read where it is (0.17.0)
 //   POST action=look drive=<that folder>                       look at it again now, as every night
+//   POST action=connect drive=<a drive or folder in Rushes>    ask macOS to connect its share again, now (0.17.2)
 //   POST action=source drive=<path> [how=in_place|copy]        that drive becomes a source (as Setup 03 would): kept where it is, or copied from
 //   POST action=make_archive drive=<path> old=read|backup|forget  Overview → that drive becomes the archive
 //   POST action=unsource drive=<path>                          Overview → Remove from Rushes (nothing on it changes)
@@ -145,6 +146,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'folde
     $said = 'Added the folder ' . basename($p) . ' to Rushes, read where it is: listed within a minute, looked at again every night, its photos described and their faces found';
     activity_add('changed', $said);
     bk_said(200, ['ok' => true, 'said' => $said]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'connect') {
+    // "Not connected" on a drive's card (0.17.2): Rushes asks macOS to connect its share again by itself every
+    // minute; pressing asks now (runner.py reconnect_drives reads connect-now.txt at its next minute).
+    $p = rtrim((string)($_POST['drive'] ?? ''), '/'); $src = null;
+    foreach (drives_seen() as $d) if (rtrim((string)$d['path'], '/') === $p || rtrim((string)$d['source'], '/') === $p) $src = $d;
+    if (!$src) bk_said(400, ['error' => 'That is not a drive or folder in Rushes.']);
+    if (!empty($src['connected'])) bk_said(200, ['ok' => true, 'said' => $src['name'] . ' is connected.']);
+    $url = (string)((json_decode((string)@file_get_contents(web_dir() . '/shares.json'), true) ?: [])[(string)$src['source']] ?? '');
+    if ($url === '') bk_said(200, ['ok' => true, 'said' => 'Rushes does not know which share ' . $src['name'] . ' is on (it learns it while it is connected). Connect it in Finder: Rushes sees it within a minute.']);
+    @file_put_contents(web_dir() . '/connect-now.txt', (string)time());
+    bk_said(200, ['ok' => true, 'said' => 'Asking macOS to connect ' . preg_replace('~//[^@/]*@~', '//', $url) . ' now: within a minute. Activity says when it is back.']);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'look') {

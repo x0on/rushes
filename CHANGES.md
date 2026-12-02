@@ -3,6 +3,11 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.17.2 — December 2026
+
+- **A share that drops and comes back is still connected.** A folder of photos (or a drive kept where it is) on a network share said "Not connected" after the share had reconnected, and its describing stopped. A share has no ID of its own, and Rushes was telling it apart by a number that changes at every mount; a share is now known by where it is. Its file list keeps one name, so nothing is listed again for it.
+- **Rushes connects such a share again by itself**, as it already did for the archive: every minute for ten minutes, then every five. **Not connected** on a card is now a button that asks macOS to connect it at once, and says what it asked.
+
 ## 0.17.1 — December 2026
 
 - **People is quick, and stays still.** Naming or discarding changes only that card: it leaves at once, the page does not jump or blink, and the button says what it is doing. With 5,000 groups every click used to ask for the whole list again (four seconds); a list now takes a fraction of a second.

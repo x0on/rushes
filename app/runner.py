@@ -419,7 +419,10 @@ class Runner:
             here = None
             if os.path.isdir(p) and archive_ok(p, self.web):
                 vid = volume_id(p)
-                if not d["id"] or vid == d["id"]:
+                # A network share has no ID of its own: what stands in for one ("dev-…", the mount's number) changes
+                # every time the share is connected again, so a share is known by where it is (0.17.2: a folder of
+                # photos said "Not connected" after its share had dropped and come back).
+                if not d["id"] or vid == d["id"] or d["id"].startswith("dev-"):
                     here, d["id"] = p, d["id"] or vid
             if here is None and d["id"]:                   # renamed, or plugged in as "X 1": found by its ID
                 rel = was.get("rel", "")
@@ -437,7 +440,11 @@ class Runner:
     def drive_list(self, d):
         """Where a drive's last list is kept (drives/<its key>.tsv)."""
         os.makedirs(self.p("drives"), exist_ok=True)
-        return os.path.join(self.p("drives"), drive_key(d) + ".tsv")
+        keep = os.path.join(self.p("drives"), drive_key(d) + ".tsv")
+        was = os.path.join(self.p("drives"), drive_key_was(d) + ".tsv")
+        if was != keep and not os.path.exists(keep) and os.path.exists(was):
+            os.replace(was, keep)                          # a share's list, kept under its old name: not walked again for that
+        return keep
 
     def root(self, f):
         """Where a duplicates job works: the archive, or a drive kept where it is
@@ -513,6 +520,8 @@ class Runner:
         # Drives that come and go: what is plugged in now. One that has just come
         # back (or was just added) is listed again by itself.
         ds = self.drives()
+        if any(not d["connected"] for d in ds):
+            self.reconnect_drives(ds); ds = self.drives()  # connected again just now: this minute carries on with it
         if ds or os.path.exists(self.p("drives.json")):
             try: before = {d["source"]: d for d in json.load(open(self.p("drives.json")))}
             except (OSError, ValueError, KeyError, TypeError): before = {}
@@ -603,21 +612,57 @@ class Runner:
         """The network share the archive is on, while it is there (shares.json: archive → "smb://user@server/Share"),
         so that when it drops, Rushes can ask macOS to connect it again (reconnect)."""
         arch = ((self.settings().get("archive") or {}).get("local") or "").rstrip("/")
-        best = ""
-        for mp, fs in kinds.items():
-            if fs in ("smbfs", "afpfs") and specs.get(mp, "").startswith("//") and (arch == mp or arch.startswith(mp.rstrip("/") + "/")) and len(mp) > len(best):
-                best = mp
-        if not best:
-            return
-        url = ("afp:" if kinds[best] == "afpfs" else "smb:") + specs[best]
         try:
             with open(self.p("shares.json")) as f: known = json.load(f)
         except (OSError, ValueError):
             known = {}
-        if known.get(arch) != url:
-            known[arch] = url
-            self.write("shares.json", json.dumps(known))
-            self.say(f"{os.path.basename(arch) or arch} is on the share {url}: if it drops, Rushes asks macOS to connect it again")
+        # the archive, and (0.17.2) every drive or folder kept where it is: each may be on a share of its own
+        places = [arch] + [str(x.get("path", "")).rstrip("/") for x in self.settings().get("sources") or [] if isinstance(x, dict)]
+        for place in [x for x in places if x]:
+            best = ""
+            for mp, fs in kinds.items():
+                if fs in ("smbfs", "afpfs") and specs.get(mp, "").startswith("//") and (place == mp or place.startswith(mp.rstrip("/") + "/")) and len(mp) > len(best):
+                    best = mp
+            if not best:
+                continue
+            url = ("afp:" if kinds[best] == "afpfs" else "smb:") + specs[best]
+            if known.get(place) != url:
+                known[place] = url
+                self.write("shares.json", json.dumps(known))
+                self.say(f"{os.path.basename(place) or place} is on the share {url}: if it drops, Rushes asks macOS to connect it again")
+
+    def reconnect_drives(self, ds):
+        """A drive or folder kept where it is, whose share dropped: macOS is asked to connect it again, as for the
+        archive (reconnect): every minute for ten minutes, then every five, and at once when someone presses
+        "Not connected" on its card (connect-now.txt, written by db/backup.php)."""
+        try:
+            with open(self.p("shares.json")) as f: known = json.load(f)
+        except (OSError, ValueError):
+            known = {}
+        now = os.path.exists(self.p("connect-now.txt"))
+        if now:
+            try: os.remove(self.p("connect-now.txt"))
+            except OSError: pass
+        sts = self.__dict__.setdefault("_rcd", {})
+        for d in ds:
+            url = known.get(d["source"], "")
+            if d["connected"] or not url or '"' in url or "\\" in url or not shutil.which("osascript"):
+                sts.pop(d["source"], None); continue
+            st = sts.setdefault(d["source"], {"tries": 0, "last": 0})
+            if not now and time.time() - st["last"] < (60 if st["tries"] < 10 else 300) - 5:
+                continue
+            st["tries"] += 1; st["last"] = time.time()
+            try:
+                r = subprocess.run(["osascript", "-e", f'mount volume "{url}"'], capture_output=True, text=True, timeout=60)
+                why = ((r.stderr or r.stdout).strip().splitlines() or [""])[-1] if r.returncode else ""
+            except (OSError, subprocess.SubprocessError) as e:
+                why = str(e)
+            if os.path.isdir(d["source"]):
+                self.say(f"{d['name']} was not connected and is connected again ({url}, try {st['tries']})")
+                self.activity("changed", f"{d['name']} was not connected and Rushes connected it again")
+                sts.pop(d["source"], None)
+            else:
+                self.say(f"{d['name']} is not connected: connecting it again did not work ({why or 'macOS connected ' + url + ', but it is not at ' + d['source']})")
 
     def reconnect(self):
         """The archive's share dropped (the Mac asleep, the network, the server): ask macOS to connect it again,
@@ -2189,6 +2234,14 @@ def drive_key(d):
     """A drive's key in file names: its ID, or (before it was ever seen) its place in Setup."""
     # A folder of photos is one folder of a volume, and two can be on the same one: its place in it is in the key
     # (config.php → drive_key says the same).
+    # A share's stand-in ID ("dev-…") is not kept in a name: it is not the same at the next mount. Its place in Setup is.
+    i = d.get("id") or ""
+    return re.sub(r"[^A-Za-z0-9-]", "_", i if i and not i.startswith("dev-") else hashlib.sha1(d["source"].encode()).hexdigest()) \
+        + ("-" + hashlib.sha1(d["rel"].encode()).hexdigest()[:8] if d.get("photos") and d.get("rel") else "")
+
+
+def drive_key_was(d):
+    """The key as it was before 0.17.2, with a share's stand-in ID in it: only to find a list kept under it."""
     return re.sub(r"[^A-Za-z0-9-]", "_", d.get("id") or hashlib.sha1(d["source"].encode()).hexdigest()) \
         + ("-" + hashlib.sha1(d["rel"].encode()).hexdigest()[:8] if d.get("photos") and d.get("rel") else "")
 

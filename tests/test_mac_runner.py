@@ -587,6 +587,26 @@ class Drives(MacJobs):
         self.assertTrue(self.r.build_index(), "the new archive's first list, though empty")
         self.assertFalse(os.path.exists(os.path.join(self.web, "archive-moved.txt")))
 
+    def test_a_share_that_came_back_is_the_same_place(self):
+        """0.17.2: a network share has no ID of its own, and its stand-in ("dev-…") changes at every mount. A place
+        on one is known by where it is, its list keeps one name, and the list kept under the old name is taken over."""
+        self.put("Parks/a.mov", b"a")
+        g = os.path.join(self.vol, "Gallery"); os.makedirs(g); open(os.path.join(g, "one.jpg"), "wb").write(b"1")
+        s = json.load(open(os.path.join(self.web, "settings.json")))
+        s["sources"] = [x for x in s.get("sources", []) if x.get("path") != self.vol] + [{"label": "Gallery", "path": g, "how": "in_place", "photos": True}]
+        json.dump(s, open(os.path.join(self.web, "settings.json"), "w"))
+        was = {"source": g, "name": "Gallery", "id": "dev-111", "path": g, "connected": True, "seen": 1, "rel": "Gallery", "photos": True}
+        json.dump([was], open(os.path.join(self.web, "drives.json"), "w"))
+        d = {x["source"]: x for x in self.r.drives()}[g]
+        os.makedirs(os.path.join(self.web, "drives"), exist_ok=True)
+        old = os.path.join(self.web, "drives", runner.drive_key_was(d) + ".tsv"); open(old, "w").write("1\t" + g + "/one.jpg\n")
+        self.assertIn("dev-111", old)
+        self.assertTrue(d["connected"], "mounted again under another number: still the same place")
+        self.assertNotIn("dev-", runner.drive_key(d)); self.assertEqual(runner.drive_key(d), runner.drive_key({**d, "id": "dev-999"}))
+        keep = self.r.drive_list(d)
+        self.assertTrue(os.path.exists(keep) and not os.path.exists(old), "its list is taken over, not made again")
+        self.assertEqual(runner.drive_key({"source": "/x", "id": "ABC-1"}), "ABC-1", "a drive with an ID of its own keeps its key")
+
     def test_a_folder_of_photos_is_looked_at_again_by_itself(self):
         """0.17.0: one folder of a volume, read where it is. Listed by itself (the archive is not walked for it),
         looked at again once a day, and what changed is said."""
