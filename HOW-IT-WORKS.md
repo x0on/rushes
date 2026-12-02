@@ -1263,6 +1263,17 @@ checked against their fingerprints before they are used.
   that shot) and **Find it in Search**. **Not this person** takes a face that does not belong out of the group;
   **Undo** puts it back.
 - **Forget the name** / **Bring back** undo a name or a discard.
+- **Is this …? Yes** (0.17.1): the helper notes which groups are close to each other though not joined (two
+  groups 0.55 alike or more: `faces_near()` in analyze.py, kept in `_faces/groups`). A group close to someone
+  named offers that name, one click; after a name is given, the groups close to that person are shown under it.
+  Nothing is joined by itself.
+- **Separate**, on a named person: the groups joined to them are each on their own again, to name.
+- **No children** (0.17.1): a group is left out when most of its faces are from shots described with minors only
+  (infant, child, teen; no adult or senior). It is not listed, cannot be named, and is never in Search; the page
+  counts them. The face models know no ages: this comes from the descriptions, shot by shot, so a child always
+  filmed beside adults is not told apart (Discard is for those).
+- Every action changes only its own card (its answer carries the group as it now is and the counts). Each face
+  keeps the group it counts in (`face_seen.eg`), so a list is one indexed pass.
 
 **In Search**, Filters has **Who is in it** and **Who is not in it**, with the people who have a name. A name
 typed in the box is that person too ("ana ruiz park": the whole name, in any case; search.php `whoq`), and a

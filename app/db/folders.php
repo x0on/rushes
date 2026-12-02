@@ -119,7 +119,13 @@ function folder_read_now(string $abs): void {
     $db->exec('COMMIT');
     $set(['state' => 'done', 'at' => time(), 'updated' => time(), 'seen' => $n, 'videos' => $videos, 'other' => $other, 'bytes' => $bytes,
           'missing' => count($missing), 'added' => count($added), 'prev_at' => $had ? $prevAt : null, 'why' => null]);
-    @unlink(web_dir() . '/prepare-plan.json');                                 // the list's counts come from this reading now
+    // this folder's counts come from this reading now. Only its own (0.17.1): throwing every folder's away made the
+    // whole Describe list show first guesses ("7 of 40 play") for a minute each time one folder was read
+    $pf = web_dir() . '/prepare-plan.json'; $pc = json_decode((string)@file_get_contents($pf), true);
+    if (is_array($pc)) {
+        foreach (array_keys($pc) as $k) { $ka = rtrim(prep_abs((string)$k), '/'); if ($ka === $abs || str_starts_with("$ka/", "$abs/") || str_starts_with("$abs/", "$ka/")) unset($pc[$k]); }
+        @file_put_contents("$pf.new", json_encode($pc)) && @rename("$pf.new", $pf);
+    }
     flock($lock, LOCK_UN); fclose($lock);
 }
 
