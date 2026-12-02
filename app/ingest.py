@@ -3349,7 +3349,7 @@ def faces_pass_due():
     return time.time() - last > 3600
 
 
-_faces_beside = [None]
+_faces_beside = [None, True]                    # its thread; whether it may start (the self-test turns it off but for its own check)
 
 
 def faces_beside():
@@ -3357,7 +3357,7 @@ def faces_beside():
     hour, beside it and without a word in the top bar: finding faces in stills is light work, and People fills as
     the folder is described instead of days later (0.17.1). Called from the describing loop, as lines come."""
     t = _faces_beside[0]
-    if (t is None or not t.is_alive()) and faces_pass_due():
+    if _faces_beside[1] and (t is None or not t.is_alive()) and faces_pass_due():
         (HOME / "faces-checked").write_text(str(time.time()))      # not started twice while this one is at it
         _faces_beside[0] = threading.Thread(target=lambda: faces_pass(lambda: False, quiet=True), daemon=True)
         _faces_beside[0].start()
@@ -4234,6 +4234,7 @@ def undo():
 
 
 def selftest():
+    _faces_beside[1] = False                      # a describing check must not start a faces pass of its own beside the others
     # a size that exists nowhere on the NAS must never touch the disk
     calls = []
     global digest
@@ -4375,7 +4376,8 @@ def selftest():
                 (HOME / "faces-checked").unlink()
                 # beside a folder being described: once an hour, in a thread, and the top bar is left to describing
                 open(fake, "w").write('#!/bin/sh\necho "[1/1] a.mov — faces: 2"\n')
-                n0 = len(said); kept.clear(); faces_beside(); faces_beside(); _faces_beside[0].join(10)
+                _faces_beside[1] = True
+                n0 = len(said); kept.clear(); faces_beside(); faces_beside(); _faces_beside[0].join(10); _faces_beside[1] = False
                 assert len(said) == n0 and kept[-1][0] == "faces" and len(kept) == 1 and not faces_pass_due(), (said[n0:], kept)
                 (HOME / "faces-checked").unlink()
                 open(fake, "w").write('#!/bin/sh\necho "FAILED could not install what finding faces needs"\n')
