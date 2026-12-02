@@ -2706,6 +2706,7 @@ def watch(root, every=20):
     last = None
     blocked = False        # said the source was gone; do not say it again
     threading.Thread(target=report_forever, daemon=True).start()
+    _faces_beside[1] = True                                           # the real helper: faces are looked for beside a long folder too
     threading.Thread(target=describe_lane, daemon=True).start()      # the second lane
     if not control().get("paused") and not stopped():                # Rushes' copies, brought up to date once
         try:                                                         # read off the share: within a time limit
@@ -3349,7 +3350,8 @@ def faces_pass_due():
     return time.time() - last > 3600
 
 
-_faces_beside = [None, True]                    # its thread; whether it may start (the self-test turns it off but for its own check)
+_faces_beside = [None, False]                   # its thread; whether it may start: only in the helper's own describing lane (describe_lane),
+                                                # never where describing is run by a check, which counts the processes it starts
 
 
 def faces_beside():
@@ -3357,7 +3359,7 @@ def faces_beside():
     hour, beside it and without a word in the top bar: finding faces in stills is light work, and People fills as
     the folder is described instead of days later (0.17.1). Called from the describing loop, as lines come."""
     t = _faces_beside[0]
-    if _faces_beside[1] and (t is None or not t.is_alive()) and faces_pass_due():
+    if _faces_beside[1] and not _copying.is_set() and (t is None or not t.is_alive()) and faces_pass_due():
         (HOME / "faces-checked").write_text(str(time.time()))      # not started twice while this one is at it
         _faces_beside[0] = threading.Thread(target=lambda: faces_pass(lambda: False, quiet=True), daemon=True)
         _faces_beside[0].start()
@@ -4234,7 +4236,6 @@ def undo():
 
 
 def selftest():
-    _faces_beside[1] = False                      # a describing check must not start a faces pass of its own beside the others
     # a size that exists nowhere on the NAS must never touch the disk
     calls = []
     global digest
