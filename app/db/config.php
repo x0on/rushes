@@ -138,7 +138,9 @@ function catalogue_roots(): array {
 }
 // A drive's key in file names (runner.py → drive_key): its ID, or its place in Setup until it was seen.
 function drive_key(array $d): string {
-    return preg_replace('/[^A-Za-z0-9-]/', '_', (string)(($d['id'] ?? '') ?: sha1((string)$d['source'])))
+    // a share's stand-in ID ("dev-…") changes at every mount: its place in Setup is its key (0.17.2; runner.py says the same)
+    $i = (string)($d['id'] ?? '');
+    return preg_replace('/[^A-Za-z0-9-]/', '_', $i !== '' && !str_starts_with($i, 'dev-') ? $i : sha1((string)$d['source']))
          . (!empty($d['photos']) && ($d['rel'] ?? '') !== '' ? '-' . substr(sha1((string)$d['rel']), 0, 8) : '');   // a folder of photos: its place on the volume too
 }
 // Folders of photos added to Rushes (0.17.0; Overview → Add a folder of photos): read where they are, looked at

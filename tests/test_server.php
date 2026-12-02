@@ -556,6 +556,8 @@ check(photo_roots() === [$gal] && in_photo_root("$gal/Events/a.jpg") && !in_phot
       'a folder of photos is known where it is, and nothing beside it is taken for it');
 check(drive_key($gd) === 'VID-' . substr(sha1('Gallery'), 0, 8) && drive_key(['rel' => 'x'] + $gd) !== drive_key($gd) && drive_key(['photos' => false] + $gd) === 'VID',
       'two folders of photos on one volume keep two lists; a whole drive keeps the key it had');
+check(drive_key(['id' => 'dev-111'] + $gd) === drive_key(['id' => 'dev-999'] + $gd) && !str_contains(drive_key(['id' => 'dev-111'] + $gd), 'dev-') && drive_key(['id' => 'dev-1', 'source' => '/a']) === sha1('/a'),
+      'a share has no ID of its own: its key is its place in Setup, the same at every mount (0.17.2)');
 check(prepare_photos() === [], 'not listed yet: nothing is asked of Describe');
 @mkdir(web_dir() . '/drives'); $gl = web_dir() . '/drives/' . drive_key($gd) . '.tsv'; file_put_contents($gl, "1\t$gal/Events/a.jpg\n"); touch($gl, time() - 50); clearstatcache();
 check(prepare_photos() === [$gal] && isset(prepare_list()[$gal]) && isset(prepare_nopreview()[$gal]) && prepare_photos() === [],

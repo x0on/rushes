@@ -2358,6 +2358,10 @@ For a shared folder people save pictures into, by hand, without Rushes (a photo 
   described and takes what is new. Pause and Only at night hold for it as for any folder.
 - **Faces** are found in its photos by the same step as everything else (People).
 - Two folders on the same volume keep two lists (`drive_key()`: the volume's ID and the folder's place in it).
+- On a network share (0.17.2): a share has no volume ID, and its stand-in changes at every mount, so the place
+  is known by its path and its key is its place in Setup. When its share drops, the runner asks macOS to connect
+  it again (`reconnect_drives()`, the share's address kept in `shares.json` while it is connected); **Not
+  connected** on its card asks at once.
 
 ### Drives that come and go
 

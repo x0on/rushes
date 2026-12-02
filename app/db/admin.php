@@ -67,6 +67,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .drv-c .meter { margin: 8px 0 4px } .drv-c .sp { font-size: 12px; color: var(--muted) }
   .drv-c .roles { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 6px }
   .drv-c .roles span { font-size: 11px; border-radius: 9px; padding: 1px 8px; background: var(--raised); color: var(--fg) }
+  .drv-c .roles .conn { font: inherit; font-size: 11px; border-radius: 9px; padding: 1px 8px; background: transparent; color: var(--warn, #d9a441); border: 1px solid currentColor; cursor: pointer }
   .drv-c .lnow { font-size: 12px; margin-top: 6px }
   /* the three levels (db/drive.php): on each card, and big on the drive's own page */
   /* the rest of a drive, on hover: under the card, over what is below it, so nothing moves */
@@ -1922,6 +1923,7 @@ function mkBind(root, redraw) {
     };
   });
 }
+const connSaid = {};                                          // what pressing "Not connected" answered, by drive
 let addPhOpen = false, addPhTyped = '', addPhMsg = '';      // the form is redrawn with the drives every few seconds: what was typed is kept
 function drawDrives(d) {
   const ins = d.drives_in || [], other = d.drives_other || [];
@@ -1946,7 +1948,10 @@ function drawDrives(d) {
         '<div class="xtra">' +
           (x.files != null && (x.kind === 'archive' || x.roles.indexOf('In Search') >= 0)
             ? '<div>' + (x.files ? x.files.toLocaleString() + ' files in Search · ' + tb(x.bytes) : x.now ? 'Being listed' : 'Not in Search yet') + '</div>' : '') +
-          '<div class="roles">' + x.roles.map(function (r) { return '<span>' + esc(r) + '</span>'; }).join('') + '</div>' +
+          '<div class="roles">' + x.roles.map(function (r) {
+            // Not connected: Rushes asks macOS to connect it again by itself; a click asks now
+            return r === 'Not connected' ? '<button type="button" class="conn" data-conn="' + esc(x.path) + '" title="Rushes tries to connect it again by itself every minute. Click to try now.">Not connected · connect</button>' : '<span>' + esc(r) + '</span>'; }).join('') + '</div>' +
+          (connSaid[x.path] ? '<div class="sp" role="status">' + esc(connSaid[x.path]) + '</div>' : '') +
           (x.levels && x.levels.i ? '<div>' + x.levels.i.toLocaleString() + ' photos · ' + x.levels.id.toLocaleString() + ' described</div>' : '') +
           (x.levels && x.levels.v ? '<div>' + x.levels.v.toLocaleString() + ' videos' + (x.auto ? ' · kept playable and described' : '') + '</div>' : '') +
           '<div class="go">Click to open · right click for what can be done</div></div>' +
@@ -1972,6 +1977,15 @@ function drawDrives(d) {
       '<div class="note" id="addPhSaid" role="status">In Finder: right-click the folder holding ⌥, then <b>Copy as Pathname</b>, and paste it here. Nothing in the folder is ever moved or changed.</div></details>';
   $('drivesNow').hidden = pane !== 'overview';
   if ($('alsoD')) $('alsoD').ontoggle = function () { alsoOpen = this.open; };
+  document.querySelectorAll('#drivesNow [data-conn]').forEach(function (b) { b.onclick = async function (e) {
+    e.stopPropagation(); b.disabled = true; b.textContent = 'Connecting…';
+    try {
+      const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'connect', drive: b.dataset.conn }) })).json();
+      connSaid[b.dataset.conn] = x.error ? 'Not asked: ' + x.error : x.said;
+    } catch (err) { connSaid[b.dataset.conn] = 'Not asked: ' + err.message; }
+    setTimeout(function () { delete connSaid[b.dataset.conn]; }, 90000);
+    if (window.lastState) drawDrives(window.lastState);
+  }; });
   if ($('addPh')) {
     $('addPh').ontoggle = function () { addPhOpen = this.open; };
     $('addPhPath').value = addPhTyped; $('addPhPath').oninput = function () { addPhTyped = this.value; };
