@@ -980,6 +980,8 @@ FACE_SMALL = 48             # a face narrower than this on the still is too smal
 FACE_SAME = 0.45            # how alike a face must be to a group to join it (SFace's own line for "the same person" is 0.363)
 FACES_V = 1
 FACES_SHOW = 300                                # seconds between two groupings while faces are looked for
+FACE_NEAR = 0.55                                # two groups this alike are offered as one person (measured on a real archive: the same man in two
+                                                # groups was 0.88 alike; the twelve people filmed most were under 0.46 to each other)
 
 
 def faces_ready(models, tell=print):
@@ -1078,6 +1080,25 @@ def faces_pass(store, models):
     return done
 
 
+def faces_near(cents, groups, near=None, most=4):
+    """Groups that look like the same person though they were not joined (a person filmed years apart, with and
+    without glasses): for each group in more than one video, the few groups closest to it, when close enough.
+    People offers these, one click each ("Is this …?"); nothing is joined by itself. -> {group: [[other, alike], …]}"""
+    near = FACE_NEAR if near is None else near
+    ids = [int(k) for k, f in groups.items() if len({x[0] for x in f}) > 1 and int(k) < len(cents)]
+    if len(ids) < 2: return {}
+    import numpy as np
+    M = np.asarray([cents[i] for i in ids], dtype=np.float32); M /= np.linalg.norm(M, axis=1, keepdims=True) + 1e-9
+    out = {}
+    for a in range(0, len(ids), 2000):                 # in parts: 2,000 groups against all at a time
+        S = M[a:a + 2000] @ M.T
+        for r, row in enumerate(S):
+            row[a + r] = -1
+            best = [j for j in np.argsort(-row)[:most] if row[j] >= near]
+            if best: out[str(ids[a + r])] = [[ids[j], round(float(row[j]), 3)] for j in best]
+    return out
+
+
 def faces_group(store, of=0):
     """Every face not in a group yet joins one. A group keeps its number for good (a name given to it in Manage
     stays with it), so groups are only ever added to: nothing already grouped is moved. `of`: how many described
@@ -1102,7 +1123,8 @@ def faces_group(store, of=0):
     if new:
         for face, g in zip(new, face_groups(vecs, qual, st["cents"], st["counts"])):
             groups.setdefault(str(g), []).append(face)
-    for name, what in (("state", st), ("groups", {"v": FACES_V, "made": int(time.time()), "looked": len(st["done"]), "of": max(of, len(st["done"])), "groups": groups})):
+    for name, what in (("state", st), ("groups", {"v": FACES_V, "made": int(time.time()), "looked": len(st["done"]), "of": max(of, len(st["done"])),
+                                                   "groups": groups, "near": faces_near(st["cents"], groups)})):
         tmp = fdir / (name + ".new"); tmp.write_text(json.dumps(what)); os.replace(tmp, fdir / name)
     return {"faces": len(new), "groups": len(groups)}
 
@@ -1539,6 +1561,9 @@ def selftest():
         cents, counts = [], []
         assert face_groups([a1, b1, a2], [3, 2, 1], cents, counts) == [0, 1, 0] and counts == [2, 1], "two alike are one group, the third its own"
         assert face_groups([b1, [0.0, 1.0, 0.0]], [1, 1], cents, counts) == [1, 2] and counts == [2, 2, 1], "a later face joins the group it is like; numbers never change"
+        nr = faces_near([[1.0, 0.0, 0.0], [0.9, 0.44, 0.0], [0.0, 0.0, 1.0], [0.95, 0.31, 0.0]],
+                        {"0": [["a"], ["b"]], "1": [["a"], ["c"]], "2": [["a"], ["b"]], "3": [["a"], ["a"]]})
+        assert nr == {"0": [[1, 0.898]], "1": [[0, 0.898]]}, f"close groups are offered to each other; one far off, or in one video only, is not: {nr}"
     th = DEFAULT_THEMES
     assert parse_json('Sure! {description: "a", tags: ["x",],}') == {"description": "a", "tags": ["x"]}
     assert parse_json('"ARC", "ARC", "AR') is None

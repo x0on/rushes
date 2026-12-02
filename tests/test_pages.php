@@ -74,6 +74,9 @@ check(str_contains($html, 'id="ppDlg"') && str_contains($html, 'Play from here')
       'People (0.16.1): a face opens its whole still and plays the video there; Not this person has an Undo; the page fills while the helper looks');
 check(str_contains($html, 'id="addPh"') && str_contains($html, "action: 'folder'") && str_contains($html, 'data-dv="look"') && str_contains($html, "photos: 'folder of photos'"),
       'Overview (0.17.0): Add a folder of photos, its own kind of card, and Look now on its page');
+check(str_contains($html, 'data-act="same"') && str_contains($html, 'data-act="separate"') && str_contains($html, 'id="ppNew"') && str_contains($html, "people.php?count=1") && str_contains($html, 'left out: children')
+      && str_contains($html, "' photos · '") && str_contains($html, "'Photos described'"),
+      'People (0.17.1): one click joins a look-alike, Separate, new groups are said not drawn, children are left out; a folder of photos says photos');
 check(str_contains($html, "['tidy', 'Tidy up'") && str_contains($html, "['dup', 'Duplicates'") && str_contains($html, "['rescue', 'Rescue'") && str_contains($html, "['cache', 'Cache'") && str_contains($html, "['filein', 'File in'"),
       'what left the menu is still on the drive: Tidy up, File in, Rescue, Duplicates, Cache');
 check(str_contains($html, 'class="xtra"') && str_contains($html, 'id="alsoD"') && str_contains($html, 'id="hSw"') && !str_contains($html, 'data-unsource=') && str_contains($html, 'data-dv="unsource"') && str_contains($html, "mkBind($('dvActs')"),

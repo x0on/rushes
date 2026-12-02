@@ -38,17 +38,20 @@ function drive_levels(string $root, string $in = '', bool $fresh = false): array
     if (!$fresh && is_array($was) && ($was['for'] ?? '') === $for && time() - (int)$was['at'] < LEVELS_KEEP) return $was;
 
     analysis_init(); $db = db();
+    $ph = in_photo_root($root);                                // a folder of photos (0.17.1): its photos, and how many are described
     $pre = $root . '/' . ($in === '' ? '' : "$in/"); $L = strlen($pre);
     $hi = substr($pre, 0, -1) . '0';                           // every path that starts with $pre sorts below this ('0' follows '/')
     $q = $db->prepare("SELECT seg, COUNT(*) n, COALESCE(SUM(bytes),0) b, SUM(kind = 'video') v,
             SUM(kind = 'video' AND (m.proxy_at OR m.asis = '1')) p,
-            SUM(kind = 'video' AND EXISTS (SELECT 1 FROM moments WHERE moments.path = f.path)) d
+            SUM(kind = 'video' AND EXISTS (SELECT 1 FROM moments WHERE moments.path = f.path)) d" . ($ph ? ",
+            SUM(kind = 'image') i, SUM(kind = 'image' AND EXISTS (SELECT 1 FROM moments WHERE moments.path = f.path)) idd" : '') . "
         FROM (SELECT id, path, bytes, kind, CASE instr(substr(path, :s), '/') WHEN 0 THEN ''
                 ELSE substr(path, :s, instr(substr(path, :s), '/') - 1) END seg
               FROM files WHERE path >= :pre AND path < :hi) f
         LEFT JOIN media m ON m.file_id = f.id GROUP BY seg ORDER BY seg COLLATE NOCASE");
     $q->bindValue(':s', $L + 1); $q->bindValue(':pre', $pre); $q->bindValue(':hi', $hi);
     $r = $q->execute(); $folders = []; $t = ['n' => 0, 'b' => 0, 'v' => 0, 'p' => 0, 'd' => 0];
+    if ($ph) $t += ['i' => 0, 'id' => 0];
     $isArch = $root === rtrim(archive_dir(), '/');
     if ($isArch && $in === '' && shelf_chosen()) $t['wait'] = ['n' => 0, 'b' => 0];
     while ($x = $r->fetchArray(SQLITE3_ASSOC)) {
@@ -58,6 +61,7 @@ function drive_levels(string $root, string $in = '', bool $fresh = false): array
             if ($one['is'] === 'own') continue;                    // proxies, the bin, Rushes' records: not footage
             if ($one['is'] === 'waiting' && isset($t['wait'])) { $t['wait']['n'] += $one['n']; $t['wait']['b'] += $one['b']; }
         }
+        if ($ph) { $one['i'] = (int)$x['i']; $one['id'] = (int)$x['idd']; $t['i'] += $one['i']; $t['id'] += $one['id']; }
         foreach (['n', 'b', 'v', 'p', 'd'] as $k) $t[$k] += $one[$k];
         $folders[] = $one;
     }

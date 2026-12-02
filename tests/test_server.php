@@ -508,6 +508,43 @@ check(!empty($door(['action' => 'forget', 'gid' => 0])['ok']) && $files(['who' =
 check(!empty($door(['action' => 'discard', 'gid' => 0])['ok']) && $door()['total'] === 0 && $door([], ['tab' => 'discarded'])['total'] === 1 && $files(['who' => 'Ana Ruiz']) === 0,
       'a discarded group leaves the list and is never in Search');
 
+// ── People, 0.17.1: an answer carries the card and the counts; Separate; "Is this …?"; no children ──
+db()->exec("DELETE FROM people"); db()->exec("DELETE FROM face_same"); db()->exec("DELETE FROM face_out");
+$fp3 = str_repeat('ef', 12);
+foreach ([[$fp2, '["adult"]'], [$fp3, '["child","teen"]']] as [$f, $ages]) {
+    $ins = db()->prepare("INSERT INTO moments (fp, path, kind, shot, start_s, end_s, what, hay, ages) VALUES (?, ?, 'shot', 0, 0, 5, 'x', 'x', ?)");
+    $ins->bindValue(1, $f); $ins->bindValue(2, archive_dir() . "/zz-people/$f.mp4"); $ins->bindValue(3, $ages); $ins->execute();
+}
+file_put_contents(analysis_local_dir() . '/_faces/groups', json_encode(['v' => 1, 'made' => time(), 'looked' => 3, 'of' => 3, 'near' => ['2' => [[0, 0.88]], '9' => [[0, 0.7]]], 'groups' => [
+    '0' => [[$fp, 0, 0.1, 0.1, 0.2, 0.2, 0.95], [$fp2, 0, 0.3, 0.3, 0.1, 0.1, 0.9]],
+    '2' => [[$fp, 0, 0.8, 0.5, 0.1, 0.1, 0.9], [$fp2, 0, 0.7, 0.3, 0.1, 0.1, 0.9]],
+    '4' => [[$fp, 0, 0.5, 0.5, 0.1, 0.1, 0.9], [$fp2, 0, 0.5, 0.6, 0.1, 0.1, 0.9]],
+    '7' => [[$fp3, 0, 0.1, 0.1, 0.1, 0.1, 0.9], [$fp3, 0, 0.3, 0.1, 0.1, 0.1, 0.9], [$fp3, 0, 0.5, 0.1, 0.1, 0.1, 0.9], [$fp2, 0, 0.9, 0.1, 0.05, 0.1, 0.9]]]]));   // mostly from a shot of minors only
+touch(analysis_local_dir() . '/_faces/groups', time() + 60); clearstatcache();
+$d = $door(); $c = $door([], ['count' => 1])['counts'];
+check(array_column($d['groups'], 'gid') === [0, 2, 4] && $d['counts']['kids'] === 1 && $c['new'] === 3 && $c['kids'] === 1 && !isset($door([], ['count' => 1])['groups'])
+      && isset($door(['action' => 'name', 'gid' => 7, 'name' => 'A Child'])['error']),
+      'no children: a group mostly from shots of minors only is not listed, is counted as left out, and cannot be named');
+$r = $door(['action' => 'name', 'gid' => 0, 'name' => 'Ana Ruiz']);
+check($r['group']['gid'] === 0 && $r['group']['state'] === 'named' && $r['counts']['new'] === 2 && $r['counts']['named'] === 1 && $r['names'] === ['Ana Ruiz']
+      && array_column($r['also'], 'gid') === [2] && $r['also'][0]['maybe'] === [['gid' => 0, 'name' => 'Ana Ruiz']],
+      'a name\'s answer carries the card, the counts, and the group the helper finds close to that person, which offers the name');
+$m = array_column($door()['groups'], 'maybe', 'gid');
+check($m[2] === [['gid' => 0, 'name' => 'Ana Ruiz']] && $m[4] === [], '"Is this …?" is offered only where the helper found the group close to someone named');
+$r = $door(['action' => 'name', 'gid' => 2, 'name' => 'Ana Ruiz']); $r4 = $door(['action' => 'name', 'gid' => 4, 'name' => 'ana ruiz']);
+check($r['joined'] === 0 && $r['group']['gid'] === 0 && $r['group']['parts'] === 1 && $r4['group']['parts'] === 2 && $r4['group']['faces'] === 6 && $r4['counts']['new'] === 0 && $files(['who' => 'Ana Ruiz']) >= 1,
+      'the one click joins it: the answer is the person it became part of, with how many groups were joined');
+$r = $door(['action' => 'separate', 'gid' => 0]);
+check(!empty($r['ok']) && $r['group']['parts'] === 0 && $r['group']['faces'] === 2 && $r['group']['name'] === 'Ana Ruiz' && $r['counts']['new'] === 2 && $r['counts']['named'] === 1
+      && array_column($door()['groups'], 'gid') === [2, 4] && isset($door(['action' => 'separate', 'gid' => 0])['error']),
+      'Separate takes the joined groups apart: they are to name again, and the name stays with the first group');
+$r = $door(['action' => 'discard', 'gid' => 4]);
+check($r['group']['state'] === 'discarded' && $r['counts']['discarded'] === 1 && $r['counts']['new'] === 1, 'a discard\'s answer says where the group went');
+$u = $door(['action' => 'notthis', 'gid' => 0, 'fp' => $fp, 'shot' => 0, 'x' => 0.1]);
+touch(analysis_local_dir() . '/_faces/groups', time() + 120); clearstatcache();
+check($u['group']['faces'] === 1 && $door([], ['tab' => 'named'])['groups'][0]['faces'] === 1 && !empty($door($u['undo'])['ok']) && $door([], ['tab' => 'named'])['groups'][0]['faces'] === 2,
+      'a face taken out stays out when the helper writes the groups again, and Undo still puts it back');
+
 // ── a folder of photos (0.17.0): read where it is, on the Describe list by itself, its still images counted ──
 require_once web_dir() . '/db/prepare.php';
 $gal = sys_get_temp_dir() . '/rushes-gallery-' . bin2hex(random_bytes(4)); mkdir("$gal/Events", 0777, true);

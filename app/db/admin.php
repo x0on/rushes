@@ -144,6 +144,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   #ppBig i { position: absolute; border: 2px solid #fff; outline: 1px solid #000; border-radius: 4px; pointer-events: none }
   .pp .do { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px }
   .pp .do input { width: 220px }
+  .pp.also { border-top: 0; padding-top: 0; margin-left: 18px; padding-left: 12px; border-left: 2px solid var(--accent) }
   .seg { display: inline-flex; gap: 0; flex: none }
   .seg .btn { border-radius: 0; padding: 6px 12px; font-size: 12.5px } .seg .btn + .btn { margin-left: -1px }
   .seg .btn:first-child { border-radius: 8px 0 0 8px } .seg .btn:last-child { border-radius: 0 8px 8px 0 }
@@ -496,6 +497,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
                 <button class="btn quiet on" type="button" data-t="new">To name</button><button class="btn quiet" type="button" data-t="named">Named</button><button class="btn quiet" type="button" data-t="discarded">Discarded</button>
               </span>
               <span class="note" id="ppStat"></span>
+              <button class="lnk" type="button" id="ppNew" hidden></button>
             </div>
             <p class="note" id="ppSaid" role="status" style="margin:10px 0 0;min-height:1.3em"></p>
             <datalist id="ppNames"></datalist>
@@ -514,7 +516,9 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
             </dialog>
             <details class="note" style="margin-top:14px"><summary>How this works</summary>
               <p>After a video is described, the helper looks for faces in its stills and puts faces that look alike in a group. A group is listed here once it is in more than one video.</p>
-              <p><b>Name</b> a group and Search can look for footage with or without that person. Give the name someone already has and the two groups become one person. <b>Discard</b> a group you do not need: it never comes back and is never in Search. Click a face to see the whole still, the video it is from, and to play it there; <b>Not this person</b> takes a face that does not belong out of its group (and <b>Undo</b> puts it back). <b>Forget</b> takes a name or a discard back.</p>
+              <p><b>Name</b> a group and Search can look for footage with or without that person. Give the name someone already has and the two groups become one person. <b>Discard</b> a group you do not need: it never comes back and is never in Search. Click a face to see the whole still, the video it is from, and to play it there; <b>Not this person</b> takes a face that does not belong out of its group (and <b>Undo</b> puts it back). <b>Forget</b> takes a name or a discard back. <b>Separate</b>, on a named person, takes apart the groups that were joined to them.</p>
+              <p>When the helper finds a group close to someone already named, the group offers that name (<b>Is this …? Yes</b>): one click joins it. Nothing is ever joined by itself.</p>
+              <p><b>Children are left out:</b> a group whose faces are mostly from shots the describing AI saw only infants, children or teens in is not listed, cannot be named and is never in Search. The face tools know no ages, so a child always filmed beside adults can still show: Discard is for those.</p>
               <p>A face turned away, very small, or between two stills is not seen. “Who is not in it” in Search means Rushes did not find them: look before you publish.</p>
             </details>
           </div>
@@ -799,8 +803,9 @@ function route(h) {
 }
 window.addEventListener('hashchange', function () { route(location.hash); });
 // ── People (people.php) ─────────────────────────────────────────────────────
-// A group of faces that look alike, and the person's say over it. Every action answers in words (#ppSaid).
-let ppTab = 'new', ppAt = 0;
+// A group of faces that look alike, and the person's say over it. Every action answers in words (#ppSaid), and
+// changes only its own card (0.17.1): the list is never asked for again under someone who is working down it.
+let ppTab = 'new', PP_UNDO = null, PP_FAR = false, PP_FACE = null, PP_NEW = 0, PP_TOTAL = 0;
 // A face, cut from its still: the still is placed inside a square so the face (and half as much around it) fills it
 window.ppFit = function (im) {
   const b = im.parentNode, S = b.clientWidth, d = b.dataset, W = im.naturalWidth, H = im.naturalHeight;
@@ -809,47 +814,85 @@ window.ppFit = function (im) {
   im.style.left = (-((+d.x + d.w / 2) * W - side / 2) * k) + 'px';
   im.style.top = (-((+d.y + d.h / 2) * H - side / 2) * k) + 'px';
 };
+function ppTabOf(g) { return g.state === 'named' ? 'named' : g.state === 'discarded' ? 'discarded' : 'new'; }
+function ppCard(g, also) {
+  const t = ppTabOf(g);
+  return '<div class="pp' + (also ? ' also' : '') + '" data-gid="' + g.gid + '"><div class="faces">' + g.faces_shown.map(function (f) {
+    return '<button type="button" class="face" title="See the whole still, and the video it is from" data-fp="' + f.fp + '" data-shot="' + f.shot + '" data-x="' + f.x + '" data-y="' + f.y + '" data-w="' + f.w + '" data-h="' + f.h + '" data-path="' + esc(f.path || '') + '" data-start="' + (f.start || 0) + '">' +
+      '<img loading="lazy" alt="" onload="ppFit(this)" src="thumb.php?fp=' + f.fp + '&shot=' + f.shot + '"></button>'; }).join('') + '</div>' +
+    '<div class="do"><span class="note">in ' + g.videos + ' video' + (g.videos === 1 ? '' : 's') + ' · ' + g.faces + ' face' + (g.faces === 1 ? '' : 's') +
+      (g.child && t === 'named' ? ' · mostly seen as a child: left out of Search' : '') + '</span>' +
+    // the helper finds it close to someone with a name: one click joins it
+    (t === 'new' ? g.maybe.map(function (m) { return ' <button class="btn" type="button" data-act="same" data-name="' + esc(m.name) + '">Is this ' + esc(m.name) + '? Yes</button>'; }).join('') : '') +
+    (t === 'discarded' ? '' : ' <input type="text" list="ppNames" maxlength="80" placeholder="' + (t === 'new' && g.maybe.length ? 'or someone else' : 'Who is this?') + '" aria-label="Name" value="' + esc(g.name) + '"> <button class="btn' + (t === 'new' && g.maybe.length ? ' quiet' : '') + '" type="button" data-act="name">' + (t === 'named' ? 'Rename' : 'Name') + '</button>') +
+    (t === 'new' ? ' <button class="btn quiet" type="button" data-act="discard">Discard</button>' : ' <button class="btn quiet" type="button" data-act="forget">' + (t === 'named' ? 'Forget the name' : 'Bring back') + '</button>') +
+    (t === 'named' && g.parts ? ' <button class="btn quiet" type="button" data-act="separate" title="The groups that were joined to this person are taken apart again, to name one by one">Separate the ' + g.parts + ' joined</button>' : '') +
+    '</div></div>';
+}
+// The counts, wherever they come from (the list, an action's answer, the minute's look)
+function ppCounts(c, mine) {
+  const tabs = { new: 'To name ' + c.new.toLocaleString(), named: 'Named ' + c.named.toLocaleString(), discarded: 'Discarded ' + c.discarded.toLocaleString() };
+  document.querySelectorAll('#ppTabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.t === ppTab); b.textContent = tabs[b.dataset.t]; });
+  $('nPeople').textContent = c.new || '';
+  PP_FAR = c.of > 0 && c.files < c.of;           // still looking: the page asks for the counts by itself (below)
+  PP_TOTAL = { new: c.new, named: c.named, discarded: c.discarded }[ppTab];
+  $('ppStat').textContent = !c.looked ? 'The helper has not looked for faces yet. It does after describing, about once an hour, when nothing is being copied.'
+    : (c.of ? 'Looked at ' + c.files.toLocaleString() + ' of ' + c.of.toLocaleString() + ' described files' + (PP_FAR ? ' so far' : '') + ' · ' : '') + c.found.toLocaleString() + ' faces found' +
+      (c.kids ? ' · ' + c.kids.toLocaleString() + ' group' + (c.kids === 1 ? '' : 's') + ' left out: children' : '');
+  // groups the helper found since this list was drawn: said, never drawn under someone at work
+  if (mine) PP_NEW = c.new;
+  const more = c.new - PP_NEW;
+  $('ppNew').hidden = !(more > 0 && ppTab === 'new'); $('ppNew').textContent = more + ' new group' + (more === 1 ? '' : 's') + ' · show ' + (more === 1 ? 'it' : 'them');
+}
+function ppNames(names) { $('ppNames').innerHTML = names.map(function (x) { return '<option value="' + esc(x) + '">'; }).join(''); }
 async function loadPeople(offset) {
   let d;
   try { d = await (await fetch('people.php?tab=' + ppTab + '&offset=' + offset)).json(); } catch (e) { $('ppStat').textContent = 'Could not read the people: ' + e.message; return; }
   if (d.error) { $('ppStat').textContent = d.error; return; }
-  ppAt = offset;
-  const tabs = { new: 'To name', named: 'Named', discarded: 'Discarded' }, n = { new: ppTab === 'new' ? d.total : null, named: d.named, discarded: d.discarded };
-  document.querySelectorAll('#ppTabs button').forEach(function (b) {
-    b.classList.toggle('on', b.dataset.t === ppTab);
-    b.textContent = tabs[b.dataset.t] + (n[b.dataset.t] != null ? ' ' + n[b.dataset.t] : '');
-  });
-  if (ppTab === 'new') $('nPeople').textContent = d.total || '';
-  PP_FAR = d.of > 0 && d.files < d.of;           // still looking: the page asks again by itself (below)
-  $('ppStat').textContent = !d.looked ? 'The helper has not looked for faces yet. It does after describing, about once an hour, when nothing is being copied.'
-    : (d.of ? 'Looked at ' + d.files.toLocaleString() + ' of ' + d.of.toLocaleString() + ' described files' + (PP_FAR ? ' so far' : '') + ' · ' : '') + d.found.toLocaleString() + ' faces found' + (PP_FAR ? ' · this page fills as it goes' : '');
-  $('ppNames').innerHTML = d.names.map(function (x) { return '<option value="' + esc(x) + '">'; }).join('');
-  const html = d.groups.map(function (g) {
-    return '<div class="pp" data-gid="' + g.gid + '"><div class="faces">' + g.faces_shown.map(function (f) {
-      return '<button type="button" class="face" title="See the whole still, and the video it is from" data-fp="' + f.fp + '" data-shot="' + f.shot + '" data-x="' + f.x + '" data-y="' + f.y + '" data-w="' + f.w + '" data-h="' + f.h + '" data-path="' + esc(f.path || '') + '" data-start="' + (f.start || 0) + '">' +
-        '<img loading="lazy" alt="" onload="ppFit(this)" src="thumb.php?fp=' + f.fp + '&shot=' + f.shot + '"></button>'; }).join('') + '</div>' +
-      '<div class="do"><span class="note">in ' + g.videos + ' video' + (g.videos === 1 ? '' : 's') + ' · ' + g.faces + ' face' + (g.faces === 1 ? '' : 's') + '</span>' +
-      (ppTab === 'discarded' ? '' : '<input type="text" list="ppNames" maxlength="80" placeholder="Who is this?" aria-label="Name" value="' + esc(g.name) + '"> <button class="btn" type="button" data-act="name">' + (ppTab === 'named' ? 'Rename' : 'Name') + '</button>') +
-      (ppTab === 'new' ? ' <button class="btn quiet" type="button" data-act="discard">Discard</button>' : ' <button class="btn quiet" type="button" data-act="forget">' + (ppTab === 'named' ? 'Forget the name' : 'Bring back') + '</button>') +
-      '</div></div>';
-  }).join('');
+  ppCounts(d.counts, true); ppNames(d.names);
+  const have = {}; if (offset) document.querySelectorAll('#ppList .pp').forEach(function (c) { have[c.dataset.gid] = 1; });
+  const html = d.groups.filter(function (g) { return !have[g.gid]; }).map(function (g) { return ppCard(g); }).join('');
   if (offset) $('ppList').insertAdjacentHTML('beforeend', html);
   else $('ppList').innerHTML = html || '<p class="note" style="margin:12px 0 0">' + ({ new: d.looked ? 'Nobody to name: no unnamed group is in more than one video.' : '', named: 'Nobody has a name yet.', discarded: 'Nothing discarded.' }[ppTab]) + '</p>';
   $('ppMore').hidden = offset + d.groups.length >= d.total;
 }
-$('ppMore').onclick = function () { loadPeople(ppAt + 40); };
+// how many of the list's own cards are on the page (not the look-alikes an answer put under a card): where the next part starts
+function ppShown() { return document.querySelectorAll('#ppList .pp:not(.also)').length; }
+$('ppMore').onclick = function () { loadPeople(ppShown()); };
+$('ppNew').onclick = function () { loadPeople(0); };
 document.querySelectorAll('#ppTabs button').forEach(function (b) { b.onclick = function () { ppTab = b.dataset.t; $('ppSaid').textContent = ''; loadPeople(0); }; });
-$('ppList').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('input')) e.target.closest('.pp').querySelector('[data-act="name"]').click(); });
-// One action, said in words; Not this person can be undone until the next action
-let PP_UNDO = null, PP_FAR = false, PP_FACE = null;
-async function ppDo(ask, b) {
-  if (b) b.disabled = true;
+$('ppList').addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.matches('input')) { e.preventDefault(); e.target.closest('.pp').querySelector('[data-act="name"]').click(); } });
+// One action. Its button says it is being done at once; then only its own card changes: it leaves, or is drawn
+// again as the group now is. Not this person can be undone until the next action.
+const PP_DOING = { name: 'Naming…', same: 'Joining…', discard: 'Discarding…', forget: 'Taking it back…', separate: 'Separating…' };
+async function ppDo(ask, b, card) {
+  const was = b ? b.textContent : '';
+  if (card) card.querySelectorAll('button, input').forEach(function (x) { x.disabled = true; });
+  if (b && PP_DOING[b.dataset.act || ask.action]) b.textContent = PP_DOING[b.dataset.act || ask.action];
   let r; try { r = await (await fetch('people.php', { method: 'POST', body: new URLSearchParams(ask) })).json(); } catch (err) { r = { error: err.message }; }
-  if (b) b.disabled = false;
+  if (r.error) {
+    if (card) card.querySelectorAll('button, input').forEach(function (x) { x.disabled = false; });
+    if (b) b.textContent = was;
+    $('ppSaid').textContent = 'Not done: ' + r.error; return;
+  }
   PP_UNDO = r.undo || null;
-  $('ppSaid').innerHTML = esc(r.error ? 'Not done: ' + r.error : r.said) + (PP_UNDO ? ' <button class="btn quiet" type="button" id="ppUndo">Undo</button>' : '');
-  if (PP_UNDO) $('ppUndo').onclick = function () { ppDo(PP_UNDO, this); };
-  if (!r.error) loadPeople(0);
+  $('ppSaid').innerHTML = esc(r.said) + (PP_UNDO ? ' <button class="btn quiet" type="button" id="ppUndo">Undo</button>' : '');
+  if (PP_UNDO) $('ppUndo').onclick = function () { ppDo(PP_UNDO, this, null); };
+  ppCounts(r.counts, true); ppNames(r.names);
+  const g = r.group, fits = function (x) { return x && ppTabOf(x) === ppTab && (ppTab !== 'new' || (x.videos > 1 && !x.child)); };
+  const next = card && card.nextElementSibling;
+  // the look-alikes of the person just named, right under where the card was
+  if (card && ppTab === 'new' && r.also) r.also.forEach(function (x) { if (!$('ppList').querySelector('.pp[data-gid="' + x.gid + '"]')) card.insertAdjacentHTML('afterend', ppCard(x, true)); });
+  const own = g && $('ppList').querySelector('.pp[data-gid="' + g.gid + '"]');
+  if (own && fits(g)) own.outerHTML = ppCard(g, own.classList.contains('also'));       // drawn again as it now is (renamed, a face out or back, separated)
+  else if (own) own.remove();
+  if (card && card.isConnected && !(own === card)) card.remove();                      // it left this list (named, joined, discarded, brought back)
+  if (!own && fits(g) && !card) $('ppList').insertAdjacentHTML('afterbegin', ppCard(g));   // an undo brought it back
+  const to = (card && card.isConnected ? card.nextElementSibling : null) || (card && card.nextElementSibling) || (next && next.isConnected ? next : null) || $('ppList').querySelector('.pp');
+  const inp = ['name', 'same', 'discard'].indexOf(ask.action) >= 0 && to && to.querySelector('input');
+  if (inp) inp.focus({ preventScroll: true });
+  if (ppShown() < 12 && ppShown() < PP_TOTAL) loadPeople(ppShown() || 0);              // the list is kept full from further down
+  else if (!$('ppList').querySelector('.pp')) loadPeople(0);
 }
 $('ppList').addEventListener('click', function (e) {
   const card = e.target.closest('.pp'); if (!card) return;
@@ -865,20 +908,21 @@ $('ppList').addEventListener('click', function (e) {
     $('ppPlay').onclick = function () { $('ppBig').innerHTML = '<video controls autoplay muted playsinline src="play.php?p=' + encodeURIComponent(d.path) + '#t=' + (+d.start) + '"></video>'; };
     $('ppDlg').showModal(); return;
   }
-  if (!b) return;
+  if (!b || b.disabled) return;
   const ask = { action: b.dataset.act, gid: card.dataset.gid };
+  if (ask.action === 'same') { ask.action = 'name'; ask.name = b.dataset.name; ppDo(ask, b, card); return; }
   if (ask.action === 'name') { ask.name = card.querySelector('input').value.trim(); if (!ask.name) { $('ppSaid').textContent = 'Type a name first.'; card.querySelector('input').focus(); return; } }
-  ppDo(ask, b);
+  if (ask.action === 'separate' && !sure(b, 'The groups joined to this person are taken apart again and go back to To name. The name stays with the first group.', 'sep:' + ask.gid)) return;
+  ppDo(ask, b, card);
 });
 $('ppClose').onclick = function () { $('ppDlg').close(); };
 $('ppDlg').addEventListener('close', function () { $('ppBig').innerHTML = ''; });      // a playing video stops
-$('ppNot').onclick = function () { $('ppDlg').close(); ppDo(PP_FACE, null); };
-// While the helper is still looking, the list is asked for again every minute: never under a name being typed,
-// an open still, or a list someone has scrolled further down
-setInterval(function () {
-  if (!PP_FAR || $('pane-people').hidden || document.hidden || $('ppDlg').open || ppAt > 0) return;
-  if ([].some.call(document.querySelectorAll('#ppList input'), function (i) { return i.value !== i.defaultValue || i === document.activeElement; })) return;
-  loadPeople(0);
+$('ppNot').onclick = function () { $('ppDlg').close(); ppDo(PP_FACE, null, $('ppList').querySelector('.pp[data-gid="' + PP_FACE.gid + '"]')); };
+// While the helper is still looking, the counts are asked for every minute: what it found since is said
+// ("12 new groups · show them"), and the list itself is left alone
+setInterval(async function () {
+  if (!PP_FAR || $('pane-people').hidden || document.hidden) return;
+  try { const d = await (await fetch('people.php?count=1')).json(); if (d.counts) ppCounts(d.counts, false); } catch (e) {}
 }, 60000);
 loadPeople(0);                                  // the menu's count of groups waiting for a name
 
@@ -1586,8 +1630,11 @@ function drvLevels(x, brief) {
   const L = x.levels; if (!L) return '';
   return '<div class="lvs">' +
     (brief ? '' : lvRow('Searchable', x.now ? 'listing…' : L.n ? '✓' : '—', x.now ? 50 : L.n ? 100 : 0)) +
+    // a folder of photos: what matters is how many of its photos are described (its videos, if any, after)
+    (x.kind === 'photos' ? lvRow('Photos described', L.i ? pct(L.id, L.i) + '%' : 'no photos yet', pct(L.id, L.i)) + (L.v ? lvRow('Videos described', pct(L.d, L.v) + '%', pct(L.d, L.v)) : '') + '</div>' : '') +
+    (x.kind === 'photos' ? '' :
     lvRow('Playable', L.v ? pct(L.p, L.v) + '%' : 'no videos', pct(L.p, L.v)) +
-    lvRow('Described', L.v ? pct(L.d, L.v) + '%' : 'no videos', pct(L.d, L.v)) + '</div>';
+    lvRow('Described', L.v ? pct(L.d, L.v) + '%' : 'no videos', pct(L.d, L.v)) + '</div>');
 }
 // ── the drive's switch: keep it playable and described by itself (analyze.php, action auto) ──
 // On, every folder of the drive that has videos goes on the list by itself, folders made later too. Off until
@@ -1900,6 +1947,7 @@ function drawDrives(d) {
           (x.files != null && (x.kind === 'archive' || x.roles.indexOf('In Search') >= 0)
             ? '<div>' + (x.files ? x.files.toLocaleString() + ' files in Search · ' + tb(x.bytes) : x.now ? 'Being listed' : 'Not in Search yet') + '</div>' : '') +
           '<div class="roles">' + x.roles.map(function (r) { return '<span>' + esc(r) + '</span>'; }).join('') + '</div>' +
+          (x.levels && x.levels.i ? '<div>' + x.levels.i.toLocaleString() + ' photos · ' + x.levels.id.toLocaleString() + ' described</div>' : '') +
           (x.levels && x.levels.v ? '<div>' + x.levels.v.toLocaleString() + ' videos' + (x.auto ? ' · kept playable and described' : '') + '</div>' : '') +
           '<div class="go">Click to open · right click for what can be done</div></div>' +
         (x.roles.indexOf('To copy from') >= 0 ? '<div class="acts"><button class="lnk" data-how="in_place" data-src="' + esc(x.path) + '" title="Kept where it is: nothing is copied or moved">Add to Rushes, where it is</button></div>' : '') +
@@ -2777,7 +2825,7 @@ function drawPrepare(rows, a) {
       const line = '<tr class="sum' + (fold ? ' isdone' : '') + (isOpen ? ' on' : '') + '" data-f="' + esc(r.folder) + '" title="' + (isOpen ? 'Click to close' : 'Click for the details') + '">' +
         '<td>' + (doneRow(r) && needs.length ? '' : where) + '</td>' +
         '<td><button class="rowtog" type="button" aria-expanded="' + isOpen + '" aria-label="Details of ' + esc(nm) + '">' + (isOpen ? '▾' : '▸') + '</button><b title="' + esc(r.folder) + '">' + esc(nm) + '</b>' + (at ? '<div class="note" style="margin-left:18px">' + esc(at) + '</div>' : '') + '</td><td>' +
-        (p.videos || !p.media ? n(p.videos) + ' videos · ' + gb(p.bytes) : n(p.media) + ' sound files') + (r.left_how === 'measured' ? ' · <b>about ' + hm(r.left) + ' left</b>' : r.left_how === 'working' ? ' · <span class="dim">working out the time left</span>' : r.left_how === 'guess' && r.left ? ' · <span class="dim">perhaps ' + hm(r.left) + ' (a guess)</span>' : '') +
+        (p.photos ? n(p.photos) + ' photos · ' + (p.videos ? n(p.videos) + ' videos · ' + gb(p.bytes) : 'no videos') : p.videos || !p.media ? n(p.videos) + ' videos · ' + gb(p.bytes) : n(p.media) + ' sound files') + (r.left_how === 'measured' ? ' · <b>about ' + hm(r.left) + ' left</b>' : r.left_how === 'working' ? ' · <span class="dim">working out the time left</span>' : r.left_how === 'guess' && r.left ? ' · <span class="dim">perhaps ' + hm(r.left) + ' (a guess)</span>' : '') +
         '</td><td>' + pHead + '</td><td>' + dHead + '</td>' +
         '<td style="text-align:right;white-space:nowrap" class="ltools">' + mark + tools + '</td></tr>';
       // the details, as they were written on the row before: nothing is left out of them

@@ -3,6 +3,18 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.17.1 — December 2026
+
+- **People is quick, and stays still.** Naming or discarding changes only that card: it leaves at once, the page does not jump or blink, and the button says what it is doing. With 5,000 groups every click used to ask for the whole list again (four seconds); a list now takes a fraction of a second.
+- **Enter in the name box** names the group and puts the cursor in the next one.
+- **"Is this …? Yes".** When the helper finds a group close to someone already named, the group offers that name: one click joins it. After a name is given, the groups that look like that person are shown right under it. Nothing is ever joined by itself.
+- **Separate**, on a named person: the groups joined to them are taken apart again and go back to To name.
+- **No children.** A group whose faces are mostly from shots the describing AI saw only infants, children or teens in is left out: not listed, not nameable, never in Search. The page says how many were left out. The face tools know no ages, so a child always filmed beside adults can still show: Discard is for those.
+- **Faces are found while a long folder is still being described** (once an hour, quietly beside it), so People fills as a folder of photos is described, not days later.
+- New groups found while you work are said ("12 new groups · show them"), never drawn under you.
+- **A folder of photos says photos:** its row in Describe reads "17,377 photos · 165 videos", and its card shows how many photos are described.
+- Reading one folder no longer makes every folder on the Describe list show a first guess ("7 of 40 play") for a minute.
+
 ## 0.17.0 — December 2026
 
 - **Add a folder of photos** (Manage → Overview, under the drives). A shared folder people save pictures into, on any drive or share: paste its path and Rushes reads it where it is. Nothing in it is ever moved, changed or written.

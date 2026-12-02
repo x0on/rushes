@@ -2706,6 +2706,7 @@ def watch(root, every=20):
     last = None
     blocked = False        # said the source was gone; do not say it again
     threading.Thread(target=report_forever, daemon=True).start()
+    _faces_beside[1] = True                                           # the real helper: faces are looked for beside a long folder too
     threading.Thread(target=describe_lane, daemon=True).start()      # the second lane
     if not control().get("paused") and not stopped():                # Rushes' copies, brought up to date once
         try:                                                         # read off the share: within a time limit
@@ -3349,10 +3350,27 @@ def faces_pass_due():
     return time.time() - last > 3600
 
 
-def faces_pass(more_to_describe):
+_faces_beside = [None, False]                   # its thread; whether it may start: only in the helper's own describing lane (describe_lane),
+                                                # never where describing is run by a check, which counts the processes it starts
+
+
+def faces_beside():
+    """While a long folder is being described (a folder of photos is days of it), the faces pass still runs once an
+    hour, beside it and without a word in the top bar: finding faces in stills is light work, and People fills as
+    the folder is described instead of days later (0.17.1). Called from the describing loop, as lines come."""
+    t = _faces_beside[0]
+    if _faces_beside[1] and not _copying.is_set() and (t is None or not t.is_alive()) and faces_pass_due():
+        (HOME / "faces-checked").write_text(str(time.time()))      # not started twice while this one is at it
+        _faces_beside[0] = threading.Thread(target=lambda: faces_pass(lambda: False, quiet=True), daemon=True)
+        _faces_beside[0].start()
+
+
+def faces_pass(more_to_describe, quiet=False):
     """Finds the faces in the stills of described files and groups them (Manage → People), on this machine. Said in
     the top bar as it goes; stopped within seconds for a folder to describe, Pause, the night's end or a test (each
-    file's faces are written whole, so a stop loses at most the file it was on)."""
+    file's faces are written whole, so a stop loses at most the file it was on). quiet: beside a folder being
+    described (faces_beside): the top bar keeps saying what is described."""
+    status = (lambda **k: None) if quiet else globals()["status"]
     py, _, _ = analysis_tools()
     looked_now = lambda: (HOME / "faces-checked").write_text(str(time.time()))
     if not py:
@@ -3757,6 +3775,7 @@ def describe_folder(path, asked=""):
                         n=d.get("n", 0), of=d.get("of", 0), shot=d.get("shot", 0), shots=d.get("shots", 0),
                         per_shot=d.get("per_shot", ""), failed=d.get("failed", 0), step=d.get("step", "shots"))
             status(**last)
+            faces_beside()                    # once an hour, the faces of what has been described so far
         else:
             print(line.rstrip(), flush=True)
             if line.strip(): tail.append(line.strip())
@@ -4355,6 +4374,12 @@ def selftest():
                 assert said[-1]["phase"] == "faces" and said[-1]["of"] == "2" and "2 of 2 described files" in said[-1]["note"], said[-1:]
                 assert any("fetching the face model" in x.get("note", "") for x in said), "what it waits for is said"
                 assert kept[-1][0] == "faces" and kept[-1][2] == 2 and not faces_pass_due()
+                (HOME / "faces-checked").unlink()
+                # beside a folder being described: once an hour, in a thread, and the top bar is left to describing
+                open(fake, "w").write('#!/bin/sh\necho "[1/1] a.mov — faces: 2"\n')
+                _faces_beside[1] = True
+                n0 = len(said); kept.clear(); faces_beside(); faces_beside(); _faces_beside[0].join(10); _faces_beside[1] = False
+                assert len(said) == n0 and kept[-1][0] == "faces" and len(kept) == 1 and not faces_pass_due(), (said[n0:], kept)
                 (HOME / "faces-checked").unlink()
                 open(fake, "w").write('#!/bin/sh\necho "FAILED could not install what finding faces needs"\n')
                 kept.clear(); faces_pass(lambda: False)

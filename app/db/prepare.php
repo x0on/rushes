@@ -116,7 +116,7 @@ function prepare_plan(string $rel, bool $fresh = false, bool $look = true): arra
         if (not_footage($x[0])) continue;                                                  // caches and code: not counted (config.php)
         if (preg_match('/\.(wav|mp3|m4a|aiff?|aac|flac)$/i', $x[0])) { $p['media']++; continue; }
         // a folder of photos (0.17.0): its still images are described too (analyze.py's own list of them)
-        if ($photos && preg_match('/\.(jpe?g|png|tiff?|heic|webp|dng)$/i', $x[0])) { $p['media']++; continue; }
+        if ($photos && preg_match('/\.(jpe?g|png|tiff?|heic|webp|dng)$/i', $x[0])) { $p['media']++; $p['photos'] = ($p['photos'] ?? 0) + 1; continue; }
         if (!preg_match('/\.(mxf|mov|mp4|avi|mts|m4v|braw|r3d)$/i', $x[0])) continue;   // the same list as proxy.sh
         $p['videos']++; $p['media']++; $p['bytes'] += (int)$x[1];
         if ($x[2] === '1') { $p['have']++; $p['asis']++; }                                    // light enough to play as it is
