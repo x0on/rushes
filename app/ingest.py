@@ -3709,6 +3709,9 @@ def describe_folder(path, asked=""):
            *preview_args(path), *(["--no-piles"] if (SETTINGS.get("analysis") or {}).get("piles") is False else [])]
     if path in (control().get("again") or []):        # Describe again (Manage → Describe): files described with an older version, redone
         cmd.append("--again")
+    # A folder of photos added to Rushes (Manage → Overview, 0.17.0): the one place still images are described
+    if any(path == r or path.startswith(r.rstrip("/") + "/") for r in (control().get("photos") or [])):
+        cmd.append("--stills")
     if sys.platform == "darwin" and shutil.which("caffeinate"):
         cmd = ["caffeinate", "-i"] + cmd
     # its first step (0.13.53: the model loads only when a file needs describing; this said "loading the model"

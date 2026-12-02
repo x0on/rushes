@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
         header('Content-Type: application/octet-stream'); header('Content-Length: ' . filesize($f)); header('Cache-Control: no-store');
         readfile($f); exit;
     }
-    if (isset($_GET['control'])) out(helper_control());
+    if (isset($_GET['control'])) out(helper_control() + ['photos' => photo_roots()]);   // photos: the folders whose still images are described
     if (isset($_GET['builtin'])) out(helper_mode() === 'built_in' ? 'yes' : 'no', 'text/plain');
     // Where helpers should find Rushes: the address in Setup, and this machine's
     // name, which keeps working when its number changes.

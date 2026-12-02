@@ -13,6 +13,8 @@
 //   POST action=save from=<drive> drive=… folder=… nightly=…   a copy from one drive onto another (copies[])
 //   POST action=now [id=]                                      a run now, besides the nightly one
 //   POST action=off [id=]                                      no more runs (nothing on any drive changes)
+//   POST action=folder path=<a folder on a drive or share>      a folder of photos, read where it is (0.17.0)
+//   POST action=look drive=<that folder>                       look at it again now, as every night
 //   POST action=source drive=<path> [how=in_place|copy]        that drive becomes a source (as Setup 03 would): kept where it is, or copied from
 //   POST action=make_archive drive=<path> old=read|backup|forget  Overview → that drive becomes the archive
 //   POST action=unsource drive=<path>                          Overview → Remove from Rushes (nothing on it changes)
@@ -121,6 +123,38 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'sourc
         : 'Added ' . $v['name'] . ' as a drive to copy into the archive';
     activity_add('changed', $said);
     bk_said(200, ['ok' => true, 'said' => $said]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'folder') {
+    // Overview → Add a folder of photos (0.17.0). One folder of a drive or share, read where it is: listed, looked
+    // at again every night (people save into it without Rushes), its photos described and their faces found.
+    // Nothing is ever written in it. A path typed by someone signed in to Manage, so it is held to a mounted drive
+    // or share (/Volumes/…), a folder that is there, and never the archive, a part of it, or a place holding it.
+    $p = rtrim(trim((string)($_POST['path'] ?? '')), '/'); $A = rtrim(archive_dir(), '/');
+    if (!preg_match('~^/Volumes/[^/]+~', $p) || in_array('..', explode('/', $p), true)) bk_said(400, ['error' => 'Give the folder\'s whole path on a drive or share, like /Volumes/Media/Photo gallery. In Finder: right-click the folder holding ⌥, then Copy as Pathname.']);
+    if (!is_dir($p)) bk_said(400, ['error' => 'There is no folder at that path right now (is the share connected?).']);
+    if ($p === $A || str_starts_with("$p/", "$A/") || str_starts_with("$A/", "$p/")) bk_said(400, ['error' => 'That is the archive, or holds it, or is inside it: the archive\'s photos are in Search already.']);
+    $s = settings();
+    foreach ($s['sources'] ?? [] as $r) {
+        $q = rtrim((string)($r['path'] ?? ''), '/');
+        if ($q !== '' && ($p === $q || str_starts_with("$p/", "$q/") || str_starts_with("$q/", "$p/"))) bk_said(400, ['error' => 'That folder, or a place holding it, is in Rushes already (' . ($r['label'] ?? basename($q)) . ').']);
+    }
+    $s['sources'][] = ['label' => basename($p), 'path' => $p, 'seen_by' => 'helper', 'how' => 'in_place', 'photos' => true];
+    if (!save_settings($s)) bk_said(500, ['error' => 'Could not save — is the web folder writable?']);
+    settings(true);
+    $said = 'Added the folder ' . basename($p) . ' to Rushes, read where it is: listed within a minute, looked at again every night, its photos described and their faces found';
+    activity_add('changed', $said);
+    bk_said(200, ['ok' => true, 'said' => $said]);
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'look') {
+    // A folder of photos → Look now: what the runner does every night, asked for now
+    $p = rtrim((string)($_POST['drive'] ?? ''), '/'); $src = null;
+    foreach (drives_seen() as $d) if (!empty($d['photos']) && rtrim((string)$d['path'], '/') === $p) $src = $d;
+    if (!$src) bk_said(400, ['error' => 'That is not a folder of photos in Rushes.']);
+    if (empty($src['connected'])) bk_said(400, ['error' => 'It is not connected right now.']);
+    @file_put_contents(web_dir() . '/queue/' . date('Ymd-His') . '-look.job', "ACTION=reindex\nONLY={$src['source']}\n");
+    bk_said(200, ['ok' => true, 'said' => 'Looking at ' . $src['name'] . ' now: Activity says what it found, and new photos are described next']);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'make_archive') {

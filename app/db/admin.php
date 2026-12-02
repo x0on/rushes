@@ -1567,10 +1567,10 @@ $('cpGo').onclick = function () {
 // ── tiles: two that are always true, then only what is ─────────────────────
 // Overview → Drives: an icon for what each is (the archive, a NAS share, a drive, a card), how full,
 // and what Rushes does with it, so plugging one in shows at once
-const DRV_ICON = <?= json_encode(['archive' => icon('archive', 1.6), 'nas' => icon('server', 1.6), 'drive' => icon('drive', 1.6), 'card' => icon('card', 1.6)]) ?>;
-const DRV_KIND = { archive: 'the archive', nas: 'network share (NAS)', drive: 'drive plugged in', card: 'card' };
+const DRV_ICON = <?= json_encode(['archive' => icon('archive', 1.6), 'nas' => icon('server', 1.6), 'drive' => icon('drive', 1.6), 'card' => icon('card', 1.6), 'photos' => icon('project', 1.6)]) ?>;
+const DRV_KIND = { archive: 'the archive', nas: 'network share (NAS)', drive: 'drive plugged in', card: 'card', photos: 'folder of photos' };
 function drvMeter(x) {
-  if (!x.total) return '<div class="sp">' + (x.kind === 'nas' ? 'size not reported by the share' : 'size not reported') + '</div>';
+  if (!x.total) return '<div class="sp">' + (x.kind === 'photos' ? 'read where it is · looked at every night' : x.kind === 'nas' ? 'size not reported by the share' : 'size not reported') + '</div>';
   const used = Math.round((x.total - x.free) / x.total * 100);
   return '<div class="meter"><i class="' + (used >= 90 ? 'full' : used >= 80 ? 'hot' : '') + '" style="width:' + used + '%"></i></div>' +
     '<div class="sp">' + tb(x.free) + ' free of ' + tb(x.total) + (used >= 80 ? ' · ' + used + '% full' : '') + '</div>';
@@ -1760,6 +1760,7 @@ async function loadDrive(fresh) {
   const isSrc = drv.roles && (drv.roles.indexOf('In Search') >= 0 || drv.roles.indexOf('To copy from') >= 0);
   $('dvActs').innerHTML = autoSwitch(drv, window.lastState).replace('class="more auto"', 'class="auto" style="flex-basis:100%"') +
     (prepOk ? '<button class="btn quiet" data-dv="describe">Previews and descriptions, in order</button>' : '') +
+    (drv.photos ? '<button class="btn quiet" data-dv="look" title="Rushes looks by itself every night; this looks now">Look now for new photos</button>' : '') +
     (isSrc && !arch ? '<button class="btn quiet" data-dv="unsource">Remove from Rushes</button>' : '') +
     (!arch && drv.kind !== 'card' && (window.lastState || {}).can_make_archive !== false && mkOpen !== drv.path ? '<button class="btn quiet" data-mk="' + esc(drv.path) + '">Make this the archive…</button>' : '') +
     '<div id="dvMk" style="flex-basis:100%">' + (mkSaid ? '<div class="note">' + esc(mkSaid) + '</div>' : '') + mkPanel(drv, (((window.lastState || {}).drives_in || []).find(function (y) { return y.kind === 'archive'; }) || {}).name || (window.lastState || {}).archive_name || 'the archive now') + '</div>';
@@ -1773,6 +1774,15 @@ async function loadDrive(fresh) {
     b.onclick = async function (e) {
       const k = b.dataset.dv; if (e) e.preventDefault();
       if (k === 'count') { loadDrive(true); return; }
+      if (k === 'look') {                       // a folder of photos: the nightly look, now
+        b.disabled = true;
+        try {
+          const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'look', drive: drv.path }) })).json();
+          if (x.error) throw new Error(x.error);
+          $('dvSaid').textContent = x.said;
+        } catch (e) { $('dvSaid').textContent = 'Did not happen: ' + e.message; }
+        b.disabled = false; return;
+      }
       if (k === 'first' || k === 'out') {
         // said where it was pressed, and the row redrawn from what Rushes now has
         if (k === 'out' && b.dataset.on === '1' && !sure(b, 'The drive\'s switch passes ' + b.dataset.f.split('/').pop() + ' by, and it comes off the list. Nothing made of it is deleted.', 'out:' + b.dataset.f)) return;
@@ -1865,6 +1875,7 @@ function mkBind(root, redraw) {
     };
   });
 }
+let addPhOpen = false, addPhTyped = '', addPhMsg = '';      // the form is redrawn with the drives every few seconds: what was typed is kept
 function drawDrives(d) {
   const ins = d.drives_in || [], other = d.drives_other || [];
   const inPlace = !!d.in_place;
@@ -1906,9 +1917,27 @@ function drawDrives(d) {
               '<button class="btn quiet" data-copyfrom="' + esc(x.path) + '">Copy into the archive…</button>' +
               (canMk && mkOpen !== x.path ? '<button class="btn quiet" data-mk="' + esc(x.path) + '">Make it the archive…</button>' : '')) +
           mkPanel(x, archNow) + '</div>';
-      }).join('') + '</details>' : '');
-  $('drivesNow').hidden = pane !== 'overview' || (!ins.length && !other.length);
+      }).join('') + '</details>' : '') +
+    // A folder of photos (0.17.0): one folder of a drive or share, read where it is
+    '<details class="also" id="addPh"' + (addPhOpen ? ' open' : '') + '><summary>Add a folder of photos <small>a shared folder people save pictures into: read where it is, looked at again every night, its photos described</small></summary>' +
+      '<div class="row"><input type="text" id="addPhPath" placeholder="/Volumes/…/the folder" style="flex:1;min-width:260px" aria-label="The folder\'s path"> <button class="btn quiet" id="addPhGo" type="button">Add to Rushes</button></div>' +
+      '<div class="note" id="addPhSaid" role="status">In Finder: right-click the folder holding ⌥, then <b>Copy as Pathname</b>, and paste it here. Nothing in the folder is ever moved or changed.</div></details>';
+  $('drivesNow').hidden = pane !== 'overview';
   if ($('alsoD')) $('alsoD').ontoggle = function () { alsoOpen = this.open; };
+  if ($('addPh')) {
+    $('addPh').ontoggle = function () { addPhOpen = this.open; };
+    $('addPhPath').value = addPhTyped; $('addPhPath').oninput = function () { addPhTyped = this.value; };
+    if (addPhMsg) $('addPhSaid').textContent = addPhMsg;
+    $('addPhGo').onclick = async function () {
+      const b = this; b.disabled = true;
+      try {
+        const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'folder', path: $('addPhPath').value }) })).json();
+        if (x.error) throw new Error(x.error);
+        addPhTyped = ''; $('addPhPath').value = ''; addPhMsg = 'Added ✓ ' + x.said + '.';
+      } catch (e) { addPhMsg = 'Not added: ' + e.message; }
+      $('addPhSaid').textContent = addPhMsg; b.disabled = false;
+    };
+  }
   $('drivesNow').querySelectorAll('[data-addsrc]').forEach(function (b) {
     b.onclick = async function () {
       if (!sure(b, 'Kept where it is: nothing on it is copied, moved or changed. Its files become searchable, and its folders can be previewed and described. Listing ' + (b.dataset.size ? b.dataset.size + ' ' : '') + 'takes a while on a big share.', 'add:' + b.dataset.addsrc)) return;
