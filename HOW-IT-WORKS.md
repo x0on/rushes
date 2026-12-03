@@ -268,6 +268,14 @@ remember footage.
 - **Cache files are never part of Search.** What an editing app makes for itself and can make again
   (its preview renders, peak files: `labels.php`) is not footage. There is no filter to show them;
   Manage → Cache is where they are looked at.
+- **What it is** tells camera footage from finished videos (`labels.php`, rules 6; 0.18.0). The first rule that fits:
+  a person's word (right-click → **This is…**, for the files chosen or their whole folder; never changed by
+  Rushes; `label.php`, table `label_said`); a folder or name for finished work (Output, Final, Finales, Export,
+  Entrega, Entregables, Deliverables; "final" in the name); proof of a camera (a name given by Ingest, a
+  camera's own name or folder); then how it looks: 5 cuts or more with one at least every 15 seconds is a
+  Deliverable (a phone's or chat app's video too), and with no such cuts the camera written in the file says
+  camera footage. The rest is **Not sure**, a group of its own. The cut rule needs a description. A file's
+  panel says which rule gave its label.
 - Files sitting in Recently Removed show as "moved aside".
 - Links work: `?q=` opens a search, and `?pull=` makes a pull the current one.
 

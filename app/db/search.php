@@ -186,7 +186,7 @@ if ($only !== 'videos') {
                                (SELECT group_concat(place || '|' || present || '|' || checked, ';') FROM copies WHERE file_id = files.id) AS copies,
                                (SELECT fp || ':' || shot FROM moments WHERE moments.path = files.path AND kind = 'shot' ORDER BY shot LIMIT 1) AS still,
                                (SELECT group_concat(name) FROM person_files pf WHERE pf.path = files.path) AS who,
-                               lb.vkey, lb.vrank, (SELECT COUNT(*) FROM labels x WHERE x.vkey = lb.vkey) AS versions
+                               lb.vkey, lb.vrank, (SELECT COUNT(*) FROM labels x WHERE x.vkey = lb.vkey) AS versions, lb.label AS what, lb.why AS what_why
                         FROM files LEFT JOIN media ON media.file_id = files.id LEFT JOIN labels lb ON lb.path = files.path$fsql ORDER BY $order LIMIT ? OFFSET ?");
     $bind($st, $fargs);
     $st->bindValue(count($fargs) + 1, $limit, SQLITE3_INTEGER);

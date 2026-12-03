@@ -345,7 +345,14 @@ foreach ([
     ['BIKE LANES/02-VIDEO/Sound FX/camera-flash-2025-08-27-06-26-33-utc/Camera Flash.wav', 'sfx'],
     ['MOSS MEDICAL/classic-lower-thirds-for-after-effects-2025-07-16-06-35-04-utc/After Effects/Classic Lower Thirds.aep', 'template'],
     ['Autumn Promo/openart-download/openart-video_1791222979906_ac8e11e5_1791222980489_bf769783.mp4', 'ai'],
-    ['Autumn Promo/youtube ENG.mp4', 'made_here'],
+    ['Autumn Promo/youtube ENG.mp4', 'unsure'],                                    // 0.18.0: nothing says what it is; its cuts will (labels_look)
+    ['Fair/Final/Fair Promo.mp4', 'deliverable'], ['Fair/Entregables/Feria.mp4', 'deliverable'], ['Fair/EXPORTS/Fair.mov', 'deliverable'],
+    ['Fair/Renders/part 3.mov', 'unsure'],                                         // a render is a part made for the edit
+    ['Fair/Fair Promo FINAL.mp4', 'deliverable'], ['Fair/Semifinal game.mp4', 'unsure'],
+    ['Parks/2026/Golf Gala/20261022GolfGala 51.MP4', 'camera'],                    // named by Rushes Ingest: it came off a card
+    ['Parks/2026/Seeds/20261013city seeds 10.MP4', 'camera'], ['Fair/RPReplay_Final1606166790.MP4', 'unsure'],     // a phone's screen recording, not a final
+    ['Fair/WhatsApp Video 2026-04-29 at 08.00.04.mp4', 'camera'], ['Fair/A CAM/136A8539.MOV', 'camera'], ['Fair/Cam 2/clip.mov', 'camera'], ['Fair/Campaign/clip.mov', 'unsure'], ['Fair/IMG_1311.MOV', 'camera'],
+    ['Fair/Plexus overlay v2.mov', 'made_here'], ['Fair/logo 1.mp4', 'made_here'], ['Fair/Lower Thirds pack.mov', 'made_here'],
     ['Autumn Promo/A091C007_261001QK_CANON.mp4', 'camera'],
     ['Autumn Promo/DJI_0009.MOV', 'camera'],
     ['THIS IS WAY/Autumn Message youtube.mp4', 'deliverable_reused'],
@@ -362,6 +369,46 @@ foreach ([
     $got = label_of($p, $want === 'deliverable_reused' || $want === 'deliverable' ? 900 : 5, $out)[0];
     check($got === $want, "labels: $p is " . ($want ?: 'ignored') . ($got === $want ? '' : " (got $got)"));
 }
+// 0.18.0: what a video looks like, what its file says, and a person's word
+$lv = function (string $rel, array $shots = [], string $camera = '') use ($arch) {      // a video in the catalogue, described as these shot lengths
+    $p = "$arch/zz-look/$rel"; @mkdir(dirname($p), 0777, true); file_put_contents($p, 'v'); landed($p, 1);
+    $t = 0; $fpx = substr(sha1($rel), 0, 24);
+    foreach ($shots as $i => $len) {
+        $ins = db()->prepare("INSERT INTO moments (fp, path, kind, shot, start_s, end_s, what, hay) VALUES (?, ?, 'shot', ?, ?, ?, 'x', 'x')");
+        foreach ([$fpx, $p, $i, $t, $t + $len] as $k => $v) $ins->bindValue($k + 1, $v); $ins->execute(); $t += $len;
+    }
+    if ($camera !== '') { $id = (int)db()->querySingle("SELECT id FROM files WHERE path = '" . SQLite3::escapeString($p) . "'");
+        db()->exec("INSERT OR REPLACE INTO media (file_id, camera) VALUES ($id, '" . SQLite3::escapeString($camera) . "')"); }
+    return $p;
+};
+$L = fn(string $p) => db()->querySingle("SELECT label FROM labels WHERE path = '" . SQLite3::escapeString($p) . "'");
+$W = fn(string $p) => (string)db()->querySingle("SELECT why FROM labels WHERE path = '" . SQLite3::escapeString($p) . "'");
+$edit = $lv('Fair/Fair recap.mp4', [3, 4, 2, 6, 5, 3, 4]); $take = $lv('Fair/long interview.mp4', [40, 55]);
+$slices = $lv('Fair/one take in parts.mp4', [5.2, 5.2, 5.2, 5.2, 5.2, 5.2]);               // an older describing cut one take into equal parts
+$cam = $lv('Fair/20261022Fair 7.MP4', [3, 4, 2, 6, 5, 3, 4]);                               // came off a card: its "cuts" are a hand-held move
+$wa = $lv('Fair/WhatsApp Video 2026-04-29 at 08.00.04.mp4', [3, 4, 2, 6, 5, 3, 4]); $wa1 = $lv('Fair/WhatsApp Video 2026-04-30 at 09.00.00.mp4', [20]);
+$made = $lv('Fair/b cam angle.mp4', [30], 'Sony ILCE-7SM3'); $enc = $lv('Fair/export test.mp4', [30], 'Lavf58.76.100'); $none = $lv('Fair/who knows.mp4');
+meta_set('analysis_at', (string)time()); labels_refresh();
+check($L($edit) === 'deliverable_look' && str_starts_with($W($edit), '7 cuts, one every 4 s') && $L($take) === 'unsure' && $L($slices) === 'unsure',
+      'a video with many cuts is a Deliverable, and says so; a long take, or one cut into equal parts by an older describing, is not');
+check($L($cam) === 'camera' && $L($wa) === 'deliverable_look' && $L($wa1) === 'camera',
+      'proof of a camera comes before cuts; a phone or chat video is camera footage unless its cuts say it was edited');
+check($L($made) === 'camera' && str_contains($W($made), 'Sony ILCE-7SM3') && $L($enc) === 'unsure' && $L($none) === 'unsure',
+      'with no cuts, the camera written in the file says camera footage; an encoder\'s name does not; nothing known is Not sure');
+$f = $find(['in' => 'deliverables']); $u = $find(['in' => 'unsure']);
+check(in_array($edit, array_column($f['rows'], 'path'), true) && in_array($none, array_column($u['rows'], 'path'), true) && !in_array($edit, array_column($u['rows'], 'path'), true)
+      && array_column($f['rows'], 'what_why', 'path')[$edit] === $W($edit),
+      'Search: Deliverables holds the ones known by their cuts, Not sure is its own group, and each file says why');
+check(str_contains(labels_say([$none], 'camera', false), 'now Camera footage') && $L($none) === 'camera' && $W($none) === 'said by a person',
+      'This is…: a person says what a file is');
+db()->exec("DELETE FROM labels"); meta_set('label_rules', ''); labels_refresh(); labels_said_apply();
+check($L($none) === 'camera' && $L($edit) === 'deliverable_look', 'a person\'s word stands when every label is made again');
+labels_say(["$arch/zz-look/Fair"], 'made_here', true);
+check($L($edit) === 'made_here' && $L($cam) === 'made_here' && $L($none) === 'camera' && str_contains($W($edit), 'whole folder (Fair)'),
+      'This is…, for a whole folder: everything in it, but a file someone spoke for by itself keeps that');
+labels_say(["$arch/zz-look/Fair"], '', true); labels_say([$none], '', false);
+check($L($edit) === 'deliverable_look' && $L($cam) === 'camera' && $L($none) === 'unsure', 'Let Rushes decide takes the word back: the rules say again');
+
 // Versions of one piece (labels.php version_of): every naming seen on a real archive's finished videos
 $vk = fn($n) => version_of("/a/2022/Fair/OUTPUT/$n", 'deliverable')[0];
 foreach ([['Fair Promo.mp4', 'Fair Promo v2.mp4', 'Fair Promo V3.mp4', 'Fair Promo- V4.mp4', 'Fair Promo_1.mp4', 'Fair Promo FINAL.mp4',
