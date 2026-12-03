@@ -9,7 +9,7 @@ let t = Date.now();
 V.load(Object.assign({}, info, { root: R.archive.replace(/\/$/, ''), related: R.related, sections: R.sections }), unpack('files'), unpack('moments'), unpack('words', 'latin1'));
 console.log('lists read in', Date.now() - t, 'ms');
 const norm = v => v === null || v === undefined || v === '' ? null : typeof v === 'number' ? v : /^-?\d+(\.\d+)?$/.test(v) ? +v : Array.isArray(v) ? v.map(norm) : v;
-const pickRow = (a, b) => { const o = {}; Object.keys(a).forEach(k => { if (k !== 'copies' && k !== 'comp') o[k] = [norm(a[k]), norm(b[k])]; }); return o; };
+const pickRow = (a, b) => { const o = {}; Object.keys(a).forEach(k => { if (k !== 'copies' && k !== 'comp' && k !== 'what_why') o[k] = [norm(a[k]), norm(b[k])]; }); return o; };
 const m_count = a => (a.moments || {}).count || 0;
 const qs = fs.readFileSync(0, 'utf8').split('\n').filter(Boolean);
 (async () => { let bad = 0;

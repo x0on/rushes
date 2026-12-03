@@ -223,7 +223,7 @@ function search(g) {
       mine.forEach(function (i) { const m = mcols(i, 4); if (m[2] === 'shot' && (st === null || +m[3] < st[1])) st = [m[0], +m[3]]; });
       rows.push({ path: INFO.root + '/' + r.path, name: name, ext: dot > 0 ? name.slice(dot + 1).toLowerCase() : '', kind: r.kind, bytes: r.bytes, year: r.year, event: r.event, dept: r.dept,
         width: r.width, height: r.height, fps: r.fps, codec: r.codec, duration: r.duration, proxy_at: r.proxy_at, recorded: r.recorded, timecode: r.timecode,
-        reel: r.reel, camera: r.camera, asis: r.asis, copies: null, still: st ? st[0] + ':' + st[1] : null, vkey: r.vkey, vrank: r.vrank, versions: r.versions || 0 });
+        reel: r.reel, camera: r.camera, asis: r.asis, copies: null, still: st ? st[0] + ':' + st[1] : null, vkey: r.vkey, vrank: r.vrank, versions: r.versions || 0, what: r.label || null, what_why: null });
     });
   }
 

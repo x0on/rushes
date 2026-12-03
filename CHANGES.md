@@ -3,6 +3,17 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.0 — December 2026
+
+- **Search tells camera footage from finished videos properly.** "Graphics & animation" had become the place for every video Rushes was not sure about: 32,000 of them on one archive, camera clips renamed by Ingest and finished videos outside an Output folder among them. The rules now, the first that fits:
+  1. **A person's word.** Right-click in Search → **This is…**: Deliverable, Camera footage, Graphics & animation or Stock footage, for the files chosen or for everything in their folder. Rushes never changes it; "Let Rushes decide" takes it back. (Signed in to Manage.)
+  2. **A folder or name for finished work**: Output as before, and now Final, Finales, Export, Entrega, Entregables, Deliverables; or "final" in the file's name.
+  3. **Proof of a camera**: a name given by Rushes Ingest (it came off a card), a camera's own name or folder ("A CAM", "Cam 2" now too). Camera footage, whatever it looks like.
+  4. **How it looks**: a video with 5 cuts or more, one at least every 15 seconds, is a Deliverable, a phone's or WhatsApp video too. With no such cuts, the camera written in the file says Camera footage.
+- What is left is in **Not sure**, a group of its own, and Graphics & animation holds what is named as a graphic.
+- **Every file says why**: its panel has "What it is", with the reason ("7 cuts, one every 4 s: an edited video", "named by Rushes Ingest", "said by a person").
+- The cut rule needs a description: a video not described yet stays in Not sure until it is.
+
 ## 0.17.2 — December 2026
 
 - **A share that drops and comes back is still connected.** A folder of photos (or a drive kept where it is) on a network share said "Not connected" after the share had reconnected, and its describing stopped. A share has no ID of its own, and Rushes was telling it apart by a number that changes at every mount; a share is now known by where it is. Its file list keeps one name, so nothing is listed again for it.

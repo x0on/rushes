@@ -14,12 +14,12 @@ const LABEL_AUDIO  = ['wav', 'mp3', 'aif', 'aiff', 'm4a', 'aac', 'flac'];
 const LABEL_RAW    = ['nef', 'cr2', 'cr3', 'arw', 'dng', 'raf', 'orf', 'rw2'];
 const LABEL_IMAGE  = ['jpg', 'jpeg', 'png', 'heic', 'tif', 'tiff', 'webp', 'gif'];
 const LABEL_DESIGN = ['psd', 'ai', 'indd', 'eps', 'svg', 'afdesign', 'sketch', 'fig'];
-const LABEL_RULES  = '5';   // raise when the rules change: every label is made again
+const LABEL_RULES  = '6';   // raise when the rules change: every label is made again
 const LABEL_PROJ   = ['prproj', 'prin', 'aep', 'aepx', 'drp', 'drx', 'sesx', 'fcpxml'];
 
 // What Search shows under each name (find.php's rail), and which labels each takes in
 const LABEL_SHOWN = [
-    'deliverables'     => ['deliverable'],
+    'deliverables'     => ['deliverable', 'deliverable_look'],      // _look: an edited video by its cuts (labels_look)
     'library'          => ['stock', 'music', 'sfx', 'template', 'stock_graphics'],
     'library/stock'    => ['stock'], 'library/music' => ['music'], 'library/sfx' => ['sfx'],
     'library/templates'=> ['template'], 'library/graphics' => ['stock_graphics'],
@@ -30,14 +30,29 @@ const LABEL_SHOWN = [
     'recordings'       => ['recording'],
     'made'             => ['made_here'],
     'camera'           => ['camera'],
+    'unsure'           => ['unsure'],                                // a video nothing says anything about yet
 ];
+
+// What a person may say a file or a whole folder is (Search → right-click → This is…): their word comes first
+const LABEL_SAID = ['deliverable' => 'Deliverable', 'camera' => 'Camera footage', 'made_here' => 'Graphics & animation', 'stock' => 'Stock footage'];
+// How each label reads in a file's Properties
+const LABEL_NAMES = ['deliverable' => 'Deliverable', 'deliverable_look' => 'Deliverable', 'deliverable_reused' => 'Deliverable (a copy, reused)',
+    'camera' => 'Camera footage', 'made_here' => 'Graphics & animation', 'unsure' => 'Not sure', 'stock' => 'Stock footage', 'music' => 'Music',
+    'sfx' => 'Sound effects', 'template' => 'Template', 'stock_graphics' => 'Stock graphics', 'ai' => 'AI-generated', 'photo' => 'Photo',
+    'design' => 'Design', 'design_editable' => 'Design', 'voiceover' => 'Voice over', 'recording' => 'Recording', 'project' => 'Project file'];
+// An edited video, by how it looks to the describing AI (0.18.0): this many cuts or more, with one at least this often.
+// Tried on 12,000 described videos of a real archive: it caught 80% of the videos in Output folders and took 8.5% of
+// camera-named clips (the cut finder is fooled by a hand-held move, a drone's turn, a jump in exposure), which is why
+// proof of a camera comes before it (label_of) and only a video with no such proof is judged by its cuts.
+const LOOK_CUTS = 5;
+const LOOK_EVERY = 15;
 
 // Versions of one piece: "Promo.mp4", "Promo v2.mp4", "Promo_1.mp4", "Promo FINAL.mp4",
 // "Promo ENG.mp4" and "Promo SPA.mp4" are one video, shown once with how many there are.
 // Only what is made here is grouped (a camera's C0001, C0002 are different takes), and
 // only beside each other: the same folder, or anywhere under the same Output folder.
 // Tried on 1,984 finished videos of a real archive: 354 pieces had versions, none wrongly joined.
-const LABEL_VERSIONED = ['deliverable', 'deliverable_reused', 'made_here', 'design', 'design_editable', 'voiceover', 'project', 'music', 'sfx', 'audio'];   // a track as MP3 and WAV is one
+const LABEL_VERSIONED = ['deliverable', 'deliverable_look', 'unsure', 'deliverable_reused', 'made_here', 'design', 'design_editable', 'voiceover', 'project', 'music', 'sfx', 'audio'];   // a track as MP3 and WAV is one
 // A backup an app saved by itself: "Central Park_20250520T124759.149073.sesx" (Audition),
 // "Promo-2024-03-12_10-11-22.prproj" (an auto-save). The same piece, behind the real one.
 const VERSION_STAMP = '/[\s_-]*\d{4}-?\d{2}-?\d{2}[t_ -]?\d{2}[-:.]?\d{2}[-:.]?\d{2}(\.\d+)?$/u';
@@ -79,8 +94,10 @@ function label_of(string $path, int $bytes, array $outputs): array {
     if (str_starts_with($name, '._') || in_array($ext, ['cube', '3dl', 'look'], true)) return ['', 'ignored: a macOS leftover or a LUT'];
     if (not_footage($path)
         || in_array($ext, ['pek', 'pkf', 'cfa', 'lrf', 'ims'], true)) return ['cache', 'a cache, rebuilt by itself'];
-    // Only an Output folder says "finished": a render beside it is a part made for the edit
-    if (preg_match('#/outputs?/#', $dirs)) return ['deliverable', 'in an Output folder'];
+    // A folder for finished work says "finished" (0.18.0: Final, Export, Entrega… beside Output); never Renders: a
+    // render is a part made for the edit
+    if (preg_match('#/(outputs?|finals?|finales|exports?|exportados?|entregas?|entregables?|deliverables?)/#', $dirs, $fm))
+        return ['deliverable', 'in a folder for finished work (' . ucfirst($fm[1]) . ')'];
     if (str_contains($low, 'openart') || preg_match('/^(runway|kling|sora|pika|luma|hailuo|midjourney|higgsfield|minimax|seedance)[-_ ]/', $lname))
         return ['ai', 'named by an AI tool (' . (str_contains($low, 'openart') ? 'OpenArt' : 'its name') . ')'];
     $sfx = (bool)preg_match('#sfx|sound ?(fx|effects?)|foley|efectos#', $dirs . $lname);
@@ -119,9 +136,17 @@ function label_of(string $path, int $bytes, array $outputs): array {
     if (in_array($ext, LABEL_VIDEO, true)) {
         if (isset($outputs[strtolower($name) . "\t" . $bytes])) return ['deliverable_reused', 'the same file as a finished one: ' . $outputs[strtolower($name) . "\t" . $bytes]];
         if (str_contains($dirs, '/stock')) return ['stock', 'in a stock folder'];
-        if (preg_match($camera, $lname) || preg_match('#/(clips\d*|contents|private|dcim|dji[_ ]?\w*|footage|\(footage\))/#', $dirs))
+        // Proof of a camera comes before anything a video looks like:
+        // named by Rushes Ingest ("20261022GolfGala 51.MP4": the day, the event, its number): it came off a card
+        if (preg_match('/^(19|20)\d{6}\D.* \d+\.[a-z0-9]+$/', $lname)) return ['camera', 'named by Rushes Ingest: it came off a card'];
+        // a phone or a chat app: camera footage, unless its cuts say it was edited (labels_look takes it then)
+        if (preg_match('/^(img_\d+|pxl_\d+|vid[-_]\d{8}|whatsapp video|trim\.|video-\d{4}-\d\d-\d\d)/', $lname)) return ['camera', 'a phone\'s or a chat app\'s name'];
+        if (preg_match($camera, $lname) || preg_match('#/(clips\d*|contents|private|dcim|dji[_ ]?\w*|footage|\(footage\)|[a-d][ _-]?cam|cam(era)?[ _-]?[a-d\d])/#', $dirs))
             return ['camera', 'a camera name or a camera folder'];
-        return ['made_here', 'a video without a camera name, outside Output: a part made for the edit'];
+        if (!str_starts_with($lname, 'rpreplay') && preg_match('/(^|[\s_.-])(finale?s?|master|entrega)([\s_.-]|\d|$)/', pathinfo($lname, PATHINFO_FILENAME))) return ['deliverable', 'named as finished'];
+        if (preg_match('/overlay|lower[\s_-]?thirds?|\blogo|anima(te|tion|cion|ción)|\bintro\b|\boutro\b|transition|bumper|plexus|\btitles?\b|graphic|motion/', pathinfo($lname, PATHINFO_FILENAME)))
+            return ['made_here', 'named as a graphic or an animation'];
+        return ['unsure', 'nothing says what it is yet: no camera name, no folder for finished work'];
     }
     return ['other', '.' . ($ext ?: 'no extension')];
 }
@@ -159,5 +184,78 @@ function labels_refresh(?SQLite3 $db = null): int {
         $db->exec('COMMIT');
     }
     $db->exec('DELETE FROM labels WHERE path NOT IN (SELECT path FROM files)');
+    // What the descriptions and the files themselves say, whenever either has news (a file described since)
+    $key = meta_get('analysis_at', '0') . ':' . (int)$db->querySingle('SELECT COUNT(*) FROM labels');
+    if ($todo || meta_get('labels_look', '') !== $key) { labels_look($db); meta_set('labels_look', $key); }
+    if ($todo) labels_said_apply($db);
     return count($todo);
+}
+
+/** A video nothing else settled, judged by how it looks and by what its file says (0.18.0):
+ *  - LOOK_CUTS cuts or more, one at least every LOOK_EVERY seconds: an edited video, a Deliverable. A phone's or a
+ *    chat app's video too. A take cut into equal parts by an older describing (every part the same length) has no cuts.
+ *  - else, the camera that made it written in the file: Camera footage.
+ *  A video that was taken for edited and, described again, no longer is, goes back to Not sure. */
+function labels_look(SQLite3 $db): void {
+    if (!$db->querySingle("SELECT COUNT(*) FROM sqlite_master WHERE name = 'moments'")) return;
+    $db->exec('BEGIN');
+    $db->exec('DROP TABLE IF EXISTS temp.look');
+    $db->exec("CREATE TEMP TABLE look AS SELECT path, COUNT(*) n, MAX(end_s) dur FROM moments WHERE kind = 'shot' GROUP BY path
+               HAVING COUNT(*) >= " . LOOK_CUTS . " AND MAX(end_s) / COUNT(*) <= " . LOOK_EVERY . " AND MAX(end_s - start_s) - MIN(end_s - start_s) > 1");
+    $db->exec('CREATE INDEX temp.i_look ON look (path)');
+    $db->exec("UPDATE labels SET label = 'unsure', why = 'described again: few cuts, and nothing else says what it is', vkey = NULL
+               WHERE label = 'deliverable_look' AND path NOT IN (SELECT path FROM look)");
+    $db->exec("UPDATE labels SET label = 'deliverable_look', vkey = NULL,
+               why = (SELECT n || ' cuts, one every ' || CAST(ROUND(dur / n) AS INTEGER) || ' s: an edited video' FROM look WHERE look.path = labels.path)
+               WHERE path IN (SELECT path FROM look) AND (label = 'unsure' OR (label = 'camera' AND why LIKE 'a phone%'))");
+    $db->exec("UPDATE labels SET label = 'camera', vkey = NULL, vrank = 0,
+               why = 'made by ' || (SELECT m.camera FROM files f JOIN media m ON m.file_id = f.id WHERE f.path = labels.path) || ' (written in the file)'
+               WHERE label = 'unsure' AND path IN (SELECT f.path FROM files f JOIN media m ON m.file_id = f.id WHERE m.camera != ''
+                   AND lower(m.camera) NOT LIKE '%lavf%' AND lower(m.camera) NOT LIKE '%adobe%' AND lower(m.camera) NOT LIKE '%premiere%'
+                   AND lower(m.camera) NOT LIKE '%ffmpeg%' AND lower(m.camera) NOT LIKE '%handbrake%' AND lower(m.camera) NOT LIKE '%resolve%' AND lower(m.camera) NOT LIKE '%compressor%')");
+    // versions of one piece, for the ones whose label just changed
+    $r = $db->query("SELECT path, label FROM labels WHERE vkey IS NULL AND label IN ('deliverable_look', 'unsure')");
+    $up = $db->prepare('UPDATE labels SET vkey = ?, vrank = ? WHERE path = ?'); $todo = [];
+    while ($x = $r->fetchArray(SQLITE3_NUM)) $todo[] = $x;
+    foreach ($todo as [$p, $l]) { [$vk, $vr] = version_of($p, $l); $up->bindValue(1, $vk === '' ? "\t$p" : $vk); $up->bindValue(2, $vr); $up->bindValue(3, $p); $up->execute(); $up->reset(); }
+    $db->exec('COMMIT');
+}
+
+/** What a person said a file or a folder is: their word over every rule. Kept in a table of its own, by path. */
+function labels_said_apply(?SQLite3 $db = null): void {
+    $db = $db ?? db();
+    $db->exec('CREATE TABLE IF NOT EXISTS label_said (path TEXT PRIMARY KEY, label TEXT NOT NULL, dir INTEGER NOT NULL DEFAULT 0, at INTEGER)');
+    $r = $db->query('SELECT path, label, dir FROM label_said ORDER BY dir DESC, length(path)');    // a folder first, the nearest one last; then single files
+    $said = []; while ($x = $r->fetchArray(SQLITE3_NUM)) $said[] = $x;
+    $one = $db->prepare("UPDATE labels SET label = ?1, why = ?2, vkey = NULL WHERE (path = ?3 OR (?4 = 1 AND path >= ?3 || '/' AND path < ?3 || '0')) AND label NOT IN ('', 'cache')");
+    foreach ($said as [$p, $l, $dir]) {
+        $one->bindValue(1, $l); $one->bindValue(2, 'said by a person' . ($dir ? ', for its whole folder (' . basename($p) . ')' : ''));
+        $one->bindValue(3, $p); $one->bindValue(4, (int)$dir, SQLITE3_INTEGER); $one->execute(); $one->reset();
+    }
+    if (!$said) return;
+    $r = $db->query("SELECT path, label FROM labels WHERE vkey IS NULL AND why LIKE 'said by a person%'");
+    $up = $db->prepare('UPDATE labels SET vkey = ?, vrank = ? WHERE path = ?'); $todo = [];
+    while ($x = $r->fetchArray(SQLITE3_NUM)) $todo[] = $x;
+    foreach ($todo as [$p, $l]) { [$vk, $vr] = version_of($p, $l); $up->bindValue(1, $vk === '' ? "\t$p" : $vk); $up->bindValue(2, $vr); $up->bindValue(3, $p); $up->execute(); $up->reset(); }
+}
+
+/** Search → This is…: a person says what files, or a whole folder, are ('' takes their word back). -> what was done, in words */
+function labels_say(array $paths, string $label, bool $dir): string {
+    $db = db(); labels_refresh($db); labels_said_apply($db);
+    $paths = array_values(array_filter(array_map(fn($p) => rtrim((string)$p, '/'), $paths), fn($p) => $p !== '' && $p[0] === '/' && !in_array('..', explode('/', $p), true)));
+    if (!$paths) return '';
+    $db->exec('BEGIN');
+    foreach ($paths as $p) {
+        if ($label === '') { $st = $db->prepare('DELETE FROM label_said WHERE path = ?'); $st->bindValue(1, $p); $st->execute(); }
+        else {
+            $st = $db->prepare('INSERT OR REPLACE INTO label_said (path, label, dir, at) VALUES (?, ?, ?, ?)');
+            $st->bindValue(1, $p); $st->bindValue(2, $label); $st->bindValue(3, (int)$dir, SQLITE3_INTEGER); $st->bindValue(4, time(), SQLITE3_INTEGER); $st->execute();
+        }
+        // their labels are made again from the rules, then every word said is put back over them
+        $st = $db->prepare("DELETE FROM labels WHERE path = ?1 OR (path >= ?1 || '/' AND path < ?1 || '0')"); $st->bindValue(1, $p); $st->execute();
+    }
+    $db->exec('COMMIT');
+    labels_refresh($db); labels_said_apply($db);
+    $what = count($paths) === 1 ? ($dir ? 'everything in ' : '') . basename($paths[0]) : count($paths) . ' files';
+    return $label === '' ? "Rushes decides again what $what is." : ($dir ? ucfirst($what) : $what) . (count($paths) > 1 ? ' are' : ' is') . ' now ' . LABEL_SAID[$label] . ', and Rushes will not change that.';
 }

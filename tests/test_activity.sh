@@ -57,3 +57,9 @@ assert [x["at"] for x in e] == sorted((x["at"] for x in e), reverse=True), "newe
 curl -s -b "$R/cj" "$U/db/state.php" | python3 -c 'import json,sys; r = json.load(sys.stdin)["recent"]; assert r and r[0]["who"] == "Ana M", r[:2]' \
   && ok "Manage tells the same story" || no "state.php recent"
 [ "$(curl -s -o /dev/null -w '%{http_code}' "$U/activity.tsv")" = 403 ] && ok "the record itself is never handed out" || no "activity.tsv served"
+# 0.18.0: a person says what a file is (Search → This is…); it answers, and it is in the record with who
+L=$(curl -s -b "$R/cj" -d label=deliverable --data-urlencode "paths=[\"$A/Parks/a.mov\"]" "$U/db/label.php")
+case "$L" in *'"ok":true'*) ok "This is…: a person's word is taken, and answered" ;; *) no "label.php: $L" ;; esac
+curl -s -b "$R/cj" "$U/db/activity.php" | python3 -c 'import json,sys; e = [x for x in json.load(sys.stdin)["events"] if "a.mov" in x["text"] and "Deliverable" in x["text"]]; assert e and e[0]["who"] == "Ana M", e' \
+  && ok "and it is in the record, with who said it" || no "label not in the record"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -d label=camera --data-urlencode "paths=[\"$A/Parks/a.mov\"]" "$U/db/label.php")" = 403 ] && ok "not for someone who is not signed in" || no "unsigned label"

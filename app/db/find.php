@@ -15,7 +15,7 @@
 // Versions of one piece (v2, _1, FINAL, ENG/SPA, YouTube/Instagram: labels.php) show once.
 $NAV = 'search';
 require __DIR__ . '/config.php';
-if (isset($_GET['viewer'])) require_once __DIR__ . '/labels.php';     // the sections' names, for the Viewer's own search
+require_once __DIR__ . '/labels.php';                                   // the sections' names, for the Viewer's own search
 // Inside Premiere (the panel in premiere/ shows this page with ?premiere=1): the same Search, dressed as a Premiere
 // panel, with the pull being filled along the bottom and Copy and import on it. A panel is a browser of its own,
 // so the question "who is using Rushes here?" is answered for it.
@@ -578,7 +578,7 @@ const FILTERS = [
   { k: 'show', t: 'Show', show: 1 },
   { k: 'in', t: 'What it is', one: [['', 'Everything'], ['deliverables', 'Deliverables'], ['library', 'Stock library'], ['library/stock', 'Stock footage', 1],
       ['library/music', 'Music', 1], ['library/sfx', 'Sound effects', 1], ['library/templates', 'Templates', 1], ['library/graphics', 'Graphics', 1],
-      ['made', 'Graphics & animation'], ['camera', 'Camera footage'], ['photos', 'Photos'], ['design', 'Design'], ['voiceover', 'Voice over'], ['recordings', 'Recordings']] },
+      ['made', 'Graphics & animation'], ['camera', 'Camera footage'], ['photos', 'Photos'], ['design', 'Design'], ['voiceover', 'Voice over'], ['recordings', 'Recordings'], ['unsure', 'Not sure']] },
   { k: 'ai', t: 'AI-generated', one: [['', 'Include'], ['only', 'Only AI-generated'], ['none', 'Leave it out']] },
   { k: 'where', t: 'Where', one: [['', 'Anywhere'], ['ARCHIVE', 'Archive'], ['PROJECTS', 'Projects']] },
   { k: 'orient', t: 'Orientation', many: [['h', 'Horizontal'], ['v', 'Vertical'], ['s', 'Square']] },
@@ -1145,6 +1145,7 @@ $('out').addEventListener('contextmenu', function (e) {
     (one && RUSHES.viewer && playable(el) ? '<button data-do="dl">Download this preview…</button>' : '') +
     (one ? '<button data-do="copy">Copy path</button>' : '') +
     (one ? '<button data-do="folder">Open folder</button>' : '') +
+    (!RUSHES.viewer && paths.length ? '<button data-do="what">This is…</button>' : '') +
     (one ? '<button data-do="props">Properties' + ((itemOf(el).versions || 0) > 1 ? ' and its ' + itemOf(el).versions + ' versions' : '') + '</button>' : '');
   m.hidden = false;
   m.style.left = Math.min(e.clientX, innerWidth - m.offsetWidth - 8) + 'px';
@@ -1155,6 +1156,21 @@ $('out').addEventListener('contextmenu', function (e) {
     if (b.dataset.do === 'open') { stopTiles(); openBig(el); }
     if (b.dataset.do === 'dl') { stopTiles(); openBig(el, true); }
     if (b.dataset.do === 'play') playTile(el);
+    if (b.dataset.do === 'what') {              // a person's word over the rules: for what is chosen, or for its whole folder
+      const ps = selPaths(), dir = dirOf(el.dataset.p), m = $('ctx');
+      m.innerHTML = '<div class="note" style="padding:6px 12px 2px">' + (ps.length > 1 ? 'These ' + ps.length + ' files are' : 'This file is') + '</div>' +
+        Object.keys(SAID).map(function (k) { return '<button data-say="' + k + '">' + esc(SAID[k]) + '</button>'; }).join('') + '<button data-say="">Let Rushes decide</button>' +
+        '<div class="note" style="padding:8px 12px 2px;border-top:1px solid var(--line)">Everything in its folder (' + esc(dir.split('/').pop()) + ') is</div>' +
+        Object.keys(SAID).map(function (k) { return '<button data-say="' + k + '" data-dir="1">' + esc(SAID[k]) + '</button>'; }).join('') + '<button data-say="" data-dir="1">Let Rushes decide</button>';
+      m.querySelectorAll('[data-say]').forEach(function (x) { x.onclick = async function (ev) {
+        ev.stopPropagation(); m.hidden = true; say('Saying what ' + (x.dataset.dir ? 'the folder is' : ps.length > 1 ? 'they are' : 'it is') + '…');
+        try {
+          const r = await (await fetch('label.php', { method: 'POST', body: new URLSearchParams({ label: x.dataset.say, paths: JSON.stringify(x.dataset.dir ? [dir] : ps), dir: x.dataset.dir ? '1' : '' }) })).json();
+          say(r.error ? 'Not changed: ' + r.error : r.said); if (!r.error) run();
+        } catch (err) { say('Not changed: ' + err.message); }
+      }; });
+      m.hidden = false; m.style.top = Math.max(8, Math.min(parseFloat(m.style.top), innerHeight - m.offsetHeight - 8)) + 'px'; return;
+    }
     if (b.dataset.do === 'props') openProps(el);
     if (b.dataset.do === 'folder') openFolder(dirOf(el.dataset.p));
     if (b.dataset.do === 'pull') togglePull(paths);
@@ -1292,8 +1308,8 @@ function render(where) {
         (Object.keys(words).length ? '<div class="sec">Keywords</div><div class="tags">' +
           Object.keys(words).slice(0, 24).map(function (k) { return '<button data-kw="' + esc(words[k]) + '">' + esc(words[k]) + '</button>'; }).join('') + '</div>' : '') +
       '</div></div>' +
-      '<div>' + head(r, true) + '<div class="vb">' + versionsBox(r, it) + whoBox(r) + '<div data-desc>' + describe(cur) + '</div>' + details(r, cur) + '</div></div>'
-    : '<button class="px" type="button" data-do="closeprops" title="Close Properties">×</button>' + head(r) + '<div class="vb">' + player + versionsBox(r, it) + whoBox(r) + '<div data-desc>' + describe(cur) + '</div>' + shotsBox + details(r, cur) + '</div>';
+      '<div>' + head(r, true) + '<div class="vb">' + versionsBox(r, it) + whoBox(r) + whatBox(r) + '<div data-desc>' + describe(cur) + '</div>' + details(r, cur) + '</div></div>'
+    : '<button class="px" type="button" data-do="closeprops" title="Close Properties">×</button>' + head(r) + '<div class="vb">' + player + versionsBox(r, it) + whoBox(r) + whatBox(r) + '<div data-desc>' + describe(cur) + '</div>' + shotsBox + details(r, cur) + '</div>';
   if (big) $('bigName').textContent = r.name;
   const box = big ? $('bigBody') : $('inspect');
   const keep = st.keep; st.keep = null;              // the player a click on a shot moved: it stays, playing from there
@@ -1341,6 +1357,11 @@ function composition(c) {
 function whoBox(r) {
   return r.who ? '<div class="sec">Who is in it</div><div class="tags">' + r.who.split(',').map(function (n) {
     return '<button data-who="' + esc(n) + '" title="All the footage ' + esc(n) + ' is in">' + esc(n) + '</button>'; }).join('') + '</div>' : '';
+}
+// What Rushes takes a file for, and why (labels.php): a wrong one is seen at a glance, and right-click → This is… mends it
+const WHAT = <?= json_encode(LABEL_NAMES) ?>, SAID = <?= json_encode(LABEL_SAID) ?>;
+function whatBox(r) {
+  return r.what && WHAT[r.what] ? '<div class="sec">What it is</div><div class="note" style="margin:0 0 6px"><b>' + esc(WHAT[r.what]) + '</b>' + (r.what_why ? ' · ' + esc(r.what_why) : '') + '</div>' : '';
 }
 function details(r, cur) {
   const shot = cur && cur.kind === 'shot' ? cur : null;
