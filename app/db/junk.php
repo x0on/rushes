@@ -16,6 +16,13 @@
 
 require __DIR__ . '/schema.php';
 header('Content-Type: text/plain');
+// Writing the list is the first half of "Move them out": signed in only. Asked here, before a word is printed:
+// once the page has said anything the session can no longer be read, so everyone was "not signed in", the answer
+// still said 200, and Remove then found no list and moved nothing (0.18.1).
+if (($_GET['write'] ?? '') === '1') {
+    require_once __DIR__ . '/auth.php';
+    if (!may_act()) { http_response_code(403); exit("Sign in first.\n"); }
+}
 
 // sweep: regenerated from the originals, safe to move out.
 // What counts as rebuildable scratch, and what is crash recovery that must never
@@ -99,11 +106,9 @@ if (($_GET['write'] ?? '') !== '1') {
 
 // The cleanup job already reads this file and moves each line into the
 // holding folder. Reuse it rather than inventing a second way to move things.
-// Writing the list is the first half of "Move them out": signed in only.
-require_once __DIR__ . '/auth.php';
-if (!may_act()) { http_response_code(403); exit("Sign in first.\n"); }
 $out = web_dir() . '/cache-files.txt';
-$fh = fopen($out, 'w');
+$fh = @fopen($out, 'w');
+if (!$fh) exit("\nThe list could not be written to $out.\n");
 $n = 0;
 // What looks like clutter but is not (the keep groups) is never on the list,
 // even if a sweep pattern would also match it.

@@ -69,6 +69,15 @@ $dest = rtrim($dest, '/');
 
 if (!is_dir($QUEUE)) { @mkdir($QUEUE, 0777, true); }
 
+// Cache files are moved or put back by one job at a time: a second ask while one runs or waits (a second press, a
+// second person) would find the list already used and say "Removed 0" (0.18.1).
+if (in_array($action, ['cacheclean', 'cache-undo'], true)) {
+    $st = trim((string)@file_get_contents(web_dir() . '/job-status.txt'));
+    $busy = in_array($st, ['running: cacheclean', 'running: cache-undo'], true);
+    foreach (glob("$QUEUE/*.job") ?: [] as $j) if (preg_match('/^ACTION=cache(clean|-undo)$/m', (string)@file_get_contents($j))) $busy = true;
+    if ($busy) { http_response_code(409); echo json_encode(['error' => 'Cache files are already being moved: wait for that to finish.']); exit; }
+}
+
 // Which copy of a duplicate is never kept: written for dedupe.sh from
 // rules.json and Manage → Duplicates now, so the plan follows what the settings say today.
 if (in_array($action, ['plan', 'apply', 'find'], true) && dedupe_rules_write() === null) {

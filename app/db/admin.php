@@ -383,6 +383,8 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
           </div>
           <p class="note" id="cSaid" style="margin:8px 0 0"></p>
         </div>
+        <!-- where Remove puts them, and where the space comes back (Delete All): right under the buttons (0.18.1) -->
+        <div id="rrCache"></div>
         <div class="panel" style="margin-top:12px">
           <div id="cRows"><div class="empty">Counting&hellip;</div></div>
         </div>
@@ -395,7 +397,6 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
           <summary>A few examples of what would move</summary>
           <div id="cEx" class="code block" style="white-space:pre;overflow-x:auto;margin-top:8px"></div>
         </details>
-        <div id="rrCache"></div>
       </section>
 
       <!-- ══ activity ══ -->
@@ -1223,34 +1224,57 @@ async function loadCache() {
     }).join('');
     $('cKeepN').textContent = '(' + d.keep.length + ' kinds, ' + d.keep.reduce(function (a, x) { return a + x.files; }, 0).toLocaleString() + ' files)';
     $('cEx').textContent = d.examples.join('\n') || 'Nothing to move.';
-    $('cMove').disabled = !n;
+    cacheN = n; cacheBtns(null);
   } catch (e) {
     $('cRows').innerHTML = '<div class="empty">Could not count the cache: ' + esc(e.message) + '</div>';
   }
+}
+// Remove and Recover cannot be pressed while either runs or waits its turn: the button says how far it is (0.18.1:
+// Remove was clickable again 4 seconds after a press, and nothing on the page said the job was running).
+let cacheN = 0, cacheAsked = '', cacheLast = null;
+const CACHEJOBS = ['cacheclean', 'cache-undo'];
+function cacheBtns(d) {
+  if (d) cacheLast = d; else d = cacheLast || {};
+  const run = CACHEJOBS.includes(d.running) ? d.running : '', wait = (d.queued || []).find(function (x) { return CACHEJOBS.includes(x); }) || '';
+  if (run || wait) cacheAsked = '';                                   // the runner has it: the page follows the runner from here
+  const on = run || wait || cacheAsked, p = d.progress || {};
+  const far = d.rereading ? 'reading the archive again…' : p.total ? (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() : 'starting…';
+  const words = function (job, idle, doing) { return on !== job ? idle : run === job ? doing + ' · ' + far : 'asked: starts within a minute…'; };
+  $('cMove').textContent = words('cacheclean', 'Remove', 'Removing'); $('cBack').textContent = words('cache-undo', 'Recover', 'Recovering');
+  $('cMove').disabled = !!on || !cacheN; $('cBack').disabled = !!on;
+}
+// a cache job that has just ended: what it did, in the runner's own words (Activity's line), and where the files are
+function cacheDone(d) {
+  const e = (d.recent || []).find(function (x) { return /^(Removed|Recovered|Nothing removed)/.test(x.text || ''); });
+  $('cSaid').textContent = e ? e.text + (/^Removed [1-9]/.test(e.text) ? '. They are in Recently Removed, just below: Delete All frees the space.' : '') : '';
 }
 // Remove: work out which files are cache now, then move them, into Recently Removed
 $('cMove').onclick = async function () {
   const btn = this;
   if (!sure(btn, 'They go to Recently Removed, on the same drive: nothing is deleted, and Recover puts them back. ' +
       'Editing software makes them again from the originals when it needs them.', 'cache-out')) return;
-  btn.disabled = true; btn.textContent = 'listing them…';
+  btn.disabled = true; btn.textContent = 'listing them…'; $('cBack').disabled = true;
   try {
-    const r = await fetch('junk.php?write=1&t=' + Date.now());
-    if (!r.ok) throw new Error('junk.php said ' + r.status);
-    btn.textContent = 'asked…';
+    const r = await fetch('junk.php?write=1&t=' + Date.now()), t = await r.text();
+    // the list is made, or nothing is asked for: a job with no list moves nothing
+    if (!r.ok || !/wrote [\d,]+ paths/.test(t)) throw new Error(r.status === 403 ? 'sign in to Manage again' : 'the list of cache files could not be made (' + (t.trim().split('\n').pop() || r.status) + ')');
     await job('cacheclean');
-    $('cSaid').textContent = 'Asked ✓ Removing starts within a minute; Activity says when it is done.';
+    cacheAsked = 'cacheclean'; setTimeout(function () { if (cacheAsked) { cacheAsked = ''; cacheBtns(null); } }, 120000);
+    $('cSaid').textContent = 'Asked ✓ Removing starts within a minute. The button shows how far it is.';
   } catch (e) { $('cSaid').textContent = 'Did not happen: ' + e.message; }
-  setTimeout(function () { btn.textContent = 'Remove'; btn.disabled = false; }, 4000);
+  cacheBtns(null);
 };
 // Recover: every cache file in Recently Removed goes back where it was
 $('cBack').onclick = async function () {
   const b = this;
   if (!sure(b, 'Every cache file in Recently Removed goes back where it was.', 'cache-back')) return;
-  b.disabled = true; b.textContent = 'asked…';
-  try { await job('cache-undo'); $('cSaid').textContent = 'Asked ✓ They go back within a minute; Activity says when it is done.'; }
-  catch (e) { $('cSaid').textContent = 'Did not happen: ' + e.message; }
-  setTimeout(function () { b.disabled = false; b.textContent = 'Recover'; }, 4000);
+  b.disabled = true; b.textContent = 'asked…'; $('cMove').disabled = true;
+  try {
+    await job('cache-undo');
+    cacheAsked = 'cache-undo'; setTimeout(function () { if (cacheAsked) { cacheAsked = ''; cacheBtns(null); } }, 120000);
+    $('cSaid').textContent = 'Asked ✓ They go back within a minute. The button shows how far it is.';
+  } catch (e) { $('cSaid').textContent = 'Did not happen: ' + e.message; }
+  cacheBtns(null);
 };
 
 function oops(msg) {
@@ -2216,8 +2240,9 @@ async function load() {
   $('err').hidden = true;
   // A Duplicates or Cache job that has just finished: what it found or moved, at once
   const was = lastRunning; lastRunning = d.running || '';
+  cacheBtns(d);
   if (was && !lastRunning && (pane === 'duplicates' || pane === 'cache')) {
-    if (pane === 'duplicates') loadDup(); else loadCache();
+    if (pane === 'duplicates') loadDup(); else { loadCache(); if (CACHEJOBS.includes(was)) cacheDone(d); }
     loadRemoved();
   } else if (pane === 'duplicates' && was !== lastRunning) drawDup();
 

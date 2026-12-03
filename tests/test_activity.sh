@@ -19,7 +19,7 @@ cat > "$W/ingest-history.tsv" <<'EOF'
 2026-10-05 10:00	checked	/Volumes/Drive/Parks	300	1000	60	2 differ from their fingerprint (a.mov …)
 2026-10-05 11:00	uploaded	phone/x1	3	3000000	9	by Sam into Parks/2026
 EOF
-(cd "$R" && exec "$PHP" -S 127.0.0.1:18670 -t "$W" "$HERE/app/router.php" > /dev/null 2>&1 & echo $! > "$R/pid"); sleep 1.5
+(cd "$R" && exec "$PHP" -d output_buffering=0 -S 127.0.0.1:18670 -t "$W" "$HERE/app/router.php" > /dev/null 2>&1 & echo $! > "$R/pid"); sleep 1.5
 U=http://127.0.0.1:18670
 ok() { echo "PASS $1"; }
 no() { echo "FAIL $1"; exit 1; }
@@ -63,3 +63,14 @@ case "$L" in *'"ok":true'*) ok "This is…: a person's word is taken, and answer
 curl -s -b "$R/cj" "$U/db/activity.php" | python3 -c 'import json,sys; e = [x for x in json.load(sys.stdin)["events"] if "a.mov" in x["text"] and "Deliverable" in x["text"]]; assert e and e[0]["who"] == "Ana M", e' \
   && ok "and it is in the record, with who said it" || no "label not in the record"
 [ "$(curl -s -o /dev/null -w '%{http_code}' -d label=camera --data-urlencode "paths=[\"$A/Parks/a.mov\"]" "$U/db/label.php")" = 403 ] && ok "not for someone who is not signed in" || no "unsigned label"
+# 0.18.1: Manage → Cache → Remove first has the list written (junk.php?write=1). Its sign-in was asked after the page
+# had begun to answer, so nobody was ever signed in, the answer still said 200, and no list was written. (The server
+# here runs with output_buffering=0, as the PHP inside the Mac app does: with a buffer the fault does not show.)
+mkdir -p "$A/Parks/Media Cache Files"; printf 'peak' > "$A/Parks/Media Cache Files/a.cfa"
+printf '4\t%s\n4\t%s\n' "$A/Parks/a.mov" "$A/Parks/Media Cache Files/a.cfa" > "$W/manifest.tsv"
+curl -s "$U/db/import.php?part=web&force=1" > /dev/null
+[ "$(curl -s -o /dev/null -w '%{http_code}' "$U/db/junk.php?write=1")" = 403 ] && [ ! -e "$W/cache-files.txt" ] && ok "the list of cache files is not written for someone not signed in, and the answer says so (403)" || no "unsigned junk.php?write=1"
+J=$(curl -s -b "$R/cj" "$U/db/junk.php?write=1")
+case "$J" in *"wrote 1 paths"*) grep -q "Media Cache Files/a.cfa" "$W/cache-files.txt" && ok "signed in: the list is written, with the cache file on it" || no "list: $(cat "$W/cache-files.txt" 2>&1)" ;; *) no "junk.php?write=1 signed in: $J" ;; esac
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$R/cj" -d action=cacheclean "$U/run.php")" = 200 ] && ok "Remove is asked for" || no "cacheclean not queued"
+[ "$(curl -s -o /dev/null -w '%{http_code}' -b "$R/cj" -d action=cacheclean "$U/run.php")" = 409 ] && ok "and not a second time while the first waits or runs" || no "a second cacheclean was queued"

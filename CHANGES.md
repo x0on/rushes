@@ -3,6 +3,14 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.1 — December 2026
+
+- **Manage → Cache → Remove moved nothing, and said "Removed 0 cache files".** The page writes the list of cache files first, and that step asked whether you were signed in too late to get an answer: it took everyone for a stranger, wrote no list, and still answered "fine". The removal then found no list. Fixed; the page now also checks that the list was really written before it asks for anything.
+- **Remove and Recover cannot be pressed twice.** While one runs or waits its turn both are greyed, and the button says how far it is ("Removing · 9,000 of 31,331"). A second ask is refused by the server too, so it holds with two people on the page.
+- **What was not moved is said**, in Activity: how many were not there (their drive is not connected, or they were gone already) and how many the rules no longer call cache. With no list: "Nothing removed", never "Removed 0".
+- **"Moving cache files aside" no longer stays up while the archive is read again** afterwards: it says "Reading the archive again, after moving cache files aside". When nothing moved, the archive is not read again at all.
+- **Recently Removed is right under the buttons** on the Cache page, with Delete All, and the page says so when a removal ends.
+
 ## 0.18.0 — December 2026
 
 - **Search tells camera footage from finished videos properly.** "Graphics & animation" had become the place for every video Rushes was not sure about: 32,000 of them on one archive, camera clips renamed by Ingest and finished videos outside an Output folder among them. The rules now, the first that fits:
