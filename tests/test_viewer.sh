@@ -29,7 +29,7 @@ no() { echo "FAIL $1"; tail -5 "$R/srv.log" "$W/php-errors.log" 2>/dev/null; exi
 curl -s "$U/db/import.php?part=web&force=1" > /dev/null
 curl -s "$U/db/search.php?q=kite" | grep -q '"total":' || no "Rushes' own search answers"
 # what the files are (the media ledger) and what was described in them, written as Rushes writes them
-python3 - "$W/rushes.sqlite" "$A" <<'PY' || no "the catalogue is filled"
+python3 - "$W/rushes.sqlite" "$A" "$D" <<'PY' || no "the catalogue is filled"
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1]); A = sys.argv[2]
 ids = {p[len(A) + 1:]: i for i, p in db.execute("SELECT id, path FROM files") if p.startswith(A + "/")}
@@ -87,16 +87,28 @@ db.execute("CREATE TABLE IF NOT EXISTS person_files (name TEXT, path TEXT, PRIMA
 for name, rel in [("Ana Ruiz", K + "A001C003_250101.mov"), ("Ana Ruiz", K + "Kite Promo.mp4"), ("Ana Ruiz", "VIDEOS/Parks/2024/Picnic/picnic table.jpg"),
                   ("leo", K + "Kite Promo.mp4"), ("Jean-Luc O'Neil (PIO)", "VIDEOS/Parks/2024/Picnic/DJI_0002.MP4")]:
     db.execute("INSERT INTO person_files VALUES (?, ?)", (name, A + "/" + rel))
+# Another place Search has (a drive kept where it is; a folder of photos and another server are the same to the lists):
+# a video with a preview, and a photo. The Viewer has them as Search does (0.18.4; before, only the archive's own).
+D = sys.argv[3]
+for n, (rel, kind, what, hay) in enumerate([("Old/kite on a drive.mov", "video", "A kite above a drive-in", "a kite above a drive-in cinema"), ("Photos/ferry girl.jpg", "image", "A girl waves at a ferry", "a girl waves at a ferry harbor")]):
+    db.execute("INSERT INTO files (path, name, ext, kind, bytes, year) VALUES (?, ?, ?, ?, 5, '2022')", (D + "/" + rel, rel.rsplit("/", 1)[1], rel.rsplit(".", 1)[1], kind))
+    if kind == "video": db.execute("INSERT INTO media (file_id, width, height, duration, proxy_at) VALUES ((SELECT id FROM files WHERE path = ?), 1920, 1080, 12.0, 1700000009)", (D + "/" + rel,))
+    db.execute("INSERT INTO moments (fp,path,kind,shot,start_s,end_s,what,on_screen,themes,tags,shot_size,people,ages,light,part_of_day,mood,language,model,hay) VALUES (?,?,'shot',0,0,?,?,'','','','wide','one','','daylight','day','calm','en','test',?)",
+               ("%024x" % (0xd00 + n), D + "/" + rel, 12 if kind == "video" else 0, what, hay))
+db.execute("INSERT INTO person_files VALUES ('leo', ?)", (D + "/Old/kite on a drive.mov",))
 db.commit()
 PY
 curl -s "$U/db/find.php?viewer=1" > "$R/Viewer.html"
+# Rushes labels what was just added (it does at every import); the lists read the catalogue's file as it lies, as they do the daily copy
+curl -s "$U/db/search.php?q=&in=camera" > /dev/null
+python3 -c 'import sqlite3, sys; sqlite3.connect(sys.argv[1]).execute("PRAGMA wal_checkpoint(TRUNCATE)")' "$W/rushes.sqlite"   # the lists read the file as it lies (the daily copy is whole)
 grep -q '<html lang="en" class="vw">' "$R/Viewer.html" && grep -q "RUSHES_LIST = function" "$R/Viewer.html" && ! grep -q 'href="/tokens.css' "$R/Viewer.html" \
   && grep -q '_rushes/viewer/moments.js' "$R/Viewer.html" && ok "the Viewer's page carries all it needs, and asks for its lists beside it" || no "page"
 grep -q "Who is using Rushes here" "$R/Viewer.html" && no "the Viewer never asks who is using Rushes"
 grep -q '"editors":\[{"name":"Alex","email":"alex@example.org"}\]' "$R/Viewer.html" && ok "the editors a request can go to are the ones set in Rushes (a name without an address is not one)" || no "editors"
 curl -s "$U/db/find.php" | grep -q "RUSHES_LIST\|class=\"vw\"" && no "Search in Rushes itself is as it was"
-(cd "$HERE/app" && python3 -c 'import sys, runner; i = runner.viewer_lists(sys.argv[1], sys.argv[2], sys.argv[3], say=lambda x: None); assert i["files"] == 14 and i["moments"] == 18, i' \
-  "$W/rushes.sqlite" "$A" "$A/_rushes/viewer") && ok "the lists: the archive's videos and pictures and what was described; no cache, no drive, no shot that failed" || no "lists"
+(cd "$HERE/app" && python3 -c 'import sys, runner; i = runner.viewer_lists(sys.argv[1], sys.argv[2], sys.argv[3], say=lambda x: None, places=[{"root": sys.argv[4], "key": "UUID-1", "name": "Films", "near": None}]); assert i["files"] == 16 and i["moments"] == 20, i' \
+  "$W/rushes.sqlite" "$A" "$A/_rushes/viewer" "$D") && ok "the lists: every video and picture Search has, the archive's and a drive's, and what was described; no cache, no shot that failed" || no "lists"
 # 0.18.2: a photo found by what it shows is a photo: in Images, counted as one, never under Videos, and not after every video
 kinds() { curl -s "$U/db/search.php?$1" | python3 -c 'import json,sys; m = json.load(sys.stdin)["moments"]; print(json.dumps(m.get("kinds") or {}, sort_keys=True), " ".join(r["fkind"] for r in m["rows"]))'; }
 [ "$(kinds 'q=picnic&byname=1')" = '{"image": 1, "video": 2} video image video' ] && ok "Everything: videos and photos found by what they show, the photo among them and not last" || no "everything: $(kinds 'q=picnic&byname=1')"
@@ -113,6 +125,11 @@ q=kite&byname=1&limit=120&sort=long
 q=kite&byname=1&limit=120&sort=name
 q=kite&kind=video&limit=120
 q=picnic&byname=1&limit=120
+q=drive-in&byname=1
+q=ferry&kind=image&byname=1
+q=films+kite
+q=&who=leo
+q=&kind=image&year=2022
 q=&who=Ana+Ruiz
 q=&who=Ana+Ruiz,leo
 q=&whonot=Ana+Ruiz&kind=video
@@ -177,33 +194,41 @@ python3 -c 'import sys, urllib.parse as u; print("q=&v=" + u.quote(sys.argv[1]))
 python3 -c 'import sqlite3, sys; [print("shots=" + r[0]) for r in sqlite3.connect(sys.argv[1]).execute("SELECT DISTINCT fp FROM moments LIMIT 4")]' "$W/rushes.sqlite" >> "$R/ask.txt"
 # Open folder: a folder's own files and the folders in it, the same from both
 python3 -c 'import sys, urllib.parse as u; a = sys.argv[1]; [print("q=&sort=name&dir=" + u.quote(a + d) + x) for d, x in (("/VIDEOS/Parks/2025/Kite Day", ""), ("/VIDEOS/Parks", ""), ("/VIDEOS", "&kind=video"), ("", ""), ("/VIDEOS/Parks/2025/Kite Day/", "&kind=image"))]' "$A" >> "$R/ask.txt"
+python3 -c 'import sys, urllib.parse as u; [print("q=&sort=name&dir=" + u.quote(sys.argv[1] + d)) for d in ("", "/Old", "/Photos")]' "$D" >> "$R/ask.txt"   # a folder of another place opens as one of the archive
 node "$HERE/tests/viewer_agree.js" "$A/_rushes/viewer" "$U" "$R/Viewer.html" "$HERE/app/db/viewer.js" < "$R/ask.txt" > "$R/agree.txt" 2>&1 \
   && ok "the Viewer answers as Rushes does: $(tail -1 "$R/agree.txt")" || { grep -A8 "^FAIL" "$R/agree.txt" | head -60; tail -12 "$R/agree.txt"; no "the Viewer and Rushes differ: $(tail -1 "$R/agree.txt")"; }
-grep -c "^PASS" "$R/agree.txt" | grep -q "^78$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
+grep -c "^PASS" "$R/agree.txt" | grep -q "^86$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
 grep "^PASS q=&sort=name&dir=.*Kite%20Day " "$R/agree.txt" | grep -qv "; 0 files" && ok "Open folder: a folder's files and folders, the same from the Viewer as from Rushes" || no "open folder: $(grep 'dir=' "$R/agree.txt" | head -3)"
 # 0.18.3: People in the Viewer: the filter, a name typed among the words, and who is in a file
 grep "^PASS q=&who=Ana+Ruiz " "$R/agree.txt" | grep -q "; 3 files" && grep "^PASS q=&who=Ana+Ruiz,leo " "$R/agree.txt" | grep -q "; 1 files" \
   && ok "the Viewer's People filter: the files a named person is in; two names, the files with both" || no "who: $(grep '^PASS q=&who' "$R/agree.txt")"
 grep "^PASS q=Ana+Ruiz " "$R/agree.txt" | grep -q "; 3 files" && grep "^PASS q=leon " "$R/agree.txt" | grep -q "; 0 files" \
   && ok "a name typed in the Viewer is that person; a longer word that begins with a name is not" || no "typed: $(grep '^PASS q=Ana+Ruiz \|^PASS q=leon ' "$R/agree.txt")"
-grep "^PASS q=kite&byname=1&limit=120 " "$R/agree.txt" | grep -q "3 videos" && ok "found by what they show, each video once" || no "kite: $(grep '^PASS q=kite&byname=1&limit=120 ' "$R/agree.txt")"
-# a drive kept where it is, a sound, a project file: in Rushes' Search, never in the Viewer (not reachable from it, or not footage)
+grep "^PASS q=kite&byname=1&limit=120 " "$R/agree.txt" | grep -q "4 videos" && ok "found by what they show, each video once, the one on a drive too" || no "kite: $(grep '^PASS q=kite&byname=1&limit=120 ' "$R/agree.txt")"
+# a sound, a project file, Rushes' own folders: never in the Viewer (not footage)
 python3 - "$W/rushes.sqlite" "$A" "$D" <<'PY'
 import sqlite3, sys
 db = sqlite3.connect(sys.argv[1])
-for p, k in ((sys.argv[3] + "/Old/kite on a drive.mov", "video"), (sys.argv[2] + "/VIDEOS/Parks/2025/Kite Day/kite song.mp3", "audio"), (sys.argv[2] + "/VIDEOS/Parks/2025/Kite Day/kite.prproj", "project"),
+for p, k in ((sys.argv[2] + "/VIDEOS/Parks/2025/Kite Day/kite song.mp3", "audio"), (sys.argv[2] + "/VIDEOS/Parks/2025/Kite Day/kite.prproj", "project"),
              (sys.argv[2] + "/PROXIES/VIDEOS/x.mp4", "video"), (sys.argv[2] + "/_rushes/analysis/aa/x.jpg", "image")):
     db.execute("INSERT INTO files (path, name, ext, kind, bytes) VALUES (?, ?, ?, ?, 5)", (p, p.rsplit("/", 1)[1], p.rsplit(".", 1)[1], k))
-db.execute("INSERT INTO moments (fp, path, kind, shot, start_s, end_s, what, hay) VALUES ('ffffffffffffffffffffffff', ?, 'shot', 0, 0, 1, 'a kite', 'a kite')", (sys.argv[3] + "/Old/kite on a drive.mov",))
 db.commit()
 PY
-(cd "$HERE/app" && python3 -c 'import sys, runner; i = runner.viewer_lists(sys.argv[1], sys.argv[2], sys.argv[3], say=lambda x: None); assert i["files"] == 14 and i["moments"] == 18, i' \
-  "$W/rushes.sqlite" "$A" "$R/again") && ok "a drive, a sound, a project file, Rushes' own folders: not in the Viewer's lists" || no "what stays out"
+(cd "$HERE/app" && python3 -c 'import sys, runner; i = runner.viewer_lists(sys.argv[1], sys.argv[2], sys.argv[3], say=lambda x: None); assert i["files"] == 16 and i["moments"] == 20, i' \
+  "$W/rushes.sqlite" "$A" "$R/again") && ok "a sound, a project file, Rushes' own folders: not in the Viewer's lists" || no "what stays out"
 # where the pictures and the previews are, from where the page is; a pull kept in the browser; the request an editor's Rushes reads
-node - "$A/_rushes/viewer" "$R/Viewer.html" "$HERE/app/db/viewer.js" "$A" <<'JS' || no "stills, previews, pulls, the request"
-const fs = require('fs'), zlib = require('zlib'), [dir, page, js, A] = process.argv.slice(2), V = require(js), assert = require('assert');
+node - "$A/_rushes/viewer" "$R/Viewer.html" "$HERE/app/db/viewer.js" "$A" "$D" <<'JS' || no "stills, previews, pulls, the request"
+const fs = require('fs'), zlib = require('zlib'), [dir, page, js, A, D] = process.argv.slice(2), V = require(js), assert = require('assert');
 const un = (n, how) => zlib.gunzipSync(Buffer.from(fs.readFileSync(dir + '/' + n + '.js', 'utf8').match(/'([A-Za-z0-9+\/=]*)'\);/)[1], 'base64')).toString(how);
-V.load({ root: A, related: [], sections: {} }, un('files'), un('moments'), un('words', 'latin1'));
+const lists = (near) => V.load({ root: A, related: [], sections: {}, places: [{ root: D, key: 'UUID-1', name: 'Films', near: near }] }, un('files'), un('moments'), un('words', 'latin1'));
+// 0.18.4: a file in another place Search has. Its preview is on the archive, under the place's key; a picture opens
+// itself when its place is on the archive's own server (near), and is otherwise shown by its still
+lists('../Films');
+assert.strictEqual(V.play(D + '/Old/kite on a drive.mov'), '_rushes/previews/UUID-1/Old/kite%20on%20a%20drive.mp4', 'a video on a drive plays from its preview on the archive');
+assert.strictEqual(V.play(D + '/Photos/ferry girl.jpg'), '../Films/Photos/ferry%20girl.jpg', 'a photo beside the archive opens itself');
+lists(null);
+assert.strictEqual(V.play(D + '/Photos/ferry girl.jpg'), '_rushes/analysis/00/000000000000000000000d01/0000.jpg', 'a photo out of reach is shown by its still');
+assert.strictEqual(V.search({ q: 'ferry', kind: 'image', byname: '1' }).moments.rows[0].path, D + '/Photos/ferry girl.jpg');
 assert.strictEqual(V.still('00000000000000000000aabb', 3), '_rushes/analysis/00/00000000000000000000aabb/0003.jpg');
 const K = A + '/VIDEOS/Parks/2025/Kite Day/';
 assert.strictEqual(V.play(K + 'Kite Promo.mp4'), 'PROXIES/VIDEOS/Parks/2025/Kite%20Day/Kite%20Promo.mp4', 'a video plays from its proxy');
