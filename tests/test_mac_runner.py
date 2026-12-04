@@ -171,6 +171,16 @@ class MacJobs(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.web, "cache-deleted.tsv")))
         said = open(os.path.join(self.web, "activity.tsv")).read()
         self.assertIn("\tAna\tRemoved 2 cache files into Recently Removed", said)
+        self.assertIn("1 not there now", said)             # /etc/passwd on the list: outside every drive, said, not hidden
+        self.assertTrue(os.path.exists(os.path.join(self.web, "manifest.tsv")), "something moved: the archive is read again")
+
+    def test_a_removal_with_no_list_says_so_and_never_removed_0(self):
+        """0.18.1: the page's list was never written (its sign-in was asked too late), and Activity said "Removed 0 cache files"."""
+        self.put("Edit/a.mov", b"v")
+        self.r.job("cacheclean", {"WHO": "Ana"})
+        said = open(os.path.join(self.web, "activity.tsv")).read()
+        self.assertIn("\tAna\tNothing removed: the list of cache files was not made", said)
+        self.assertNotIn("Removed 0", said)
 
     def test_delete_all_deletes_what_a_person_removed_in_tidy_up(self):
         """Tidy up's Move to Recently Removed writes removed-moves.tsv; Delete All deletes those, and keeps a file with no record."""

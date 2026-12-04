@@ -74,7 +74,8 @@ if ($running && is_readable("$WEB/job.log")) {
     $tail = @file_get_contents("$WEB/job.log", false, null, max(0, filesize("$WEB/job.log") - 8000));
     // only what this job said: after its header (a ===… line), never an older job's 100%
     if (($h = strrpos($tail, str_repeat('=', 62))) !== false) $tail = substr($tail, $h);
-    if (preg_match_all('/progress: (\d+) of (\d+) \((\d+)%\)/', $tail, $m))
+    // (while the archive is read again after a job, the job's own count is over: only the listing is said)
+    if (!is_file("$WEB/job-reading.txt") && preg_match_all('/progress: (\d+) of (\d+) \((\d+)%\)/', $tail, $m))
         $progress = ['done' => (int)end($m[1]), 'total' => (int)end($m[2]), 'pct' => (int)end($m[3])];
     elseif (preg_match_all('/listing: (.+?) · ([\d,]+) files so far/', $tail, $m))
         $progress = ['pct' => null, 'said' => end($m[1]) . ' · ' . end($m[2]) . ' files so far'];
@@ -97,6 +98,9 @@ $JOB_WORDS = [
 ];
 $jobWords = fn(string $j) => $JOB_WORDS[$j] ?? ucfirst(str_replace('-', ' ', $j));
 $running_said = $running === null ? null : $jobWords($running);
+// the job itself is over and the archive is being read again (runner.py refresh()): said as that, not as "Moving…"
+$rereading = $running !== null && is_file("$WEB/job-reading.txt");
+if ($rereading) $running_said = 'Reading the archive again, after ' . lcfirst($running_said);
 
 $mac = [];
 foreach (@file("$WEB/ingest-status.tsv") ?: [] as $l) {
@@ -629,7 +633,7 @@ echo json_encode([
                 'looked' => (int)explode("\t", (string)@file_get_contents("$WEB/rescue-looked.txt"))[0],
                 'junk' => $tot['junk'], 'hold' => $hold];
     })(),
-    'running'  => $running, 'running_said' => $running_said, 'progress' => $progress,
+    'running'  => $running, 'running_said' => $running_said, 'rereading' => $rereading, 'progress' => $progress,
     // Stop in the top bar: offered for jobs that stop between files; 'stopping' once it was pressed
     'can_stop' => $running !== null && isset(STOPPABLE[$running]),
     'stopping' => $running !== null && trim((string)@file_get_contents("$WEB/job-stop.txt")) === $running,

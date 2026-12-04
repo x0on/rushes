@@ -1307,7 +1307,7 @@ class Runner:
             if self.stop_asked():
                 self.log("  stopped, as asked (Stop)")
             self.now_job = None
-            for n in ("job-stop.txt", "job-pid.txt"):
+            for n in ("job-stop.txt", "job-pid.txt", "job-reading.txt"):
                 try: os.remove(self.p(n))
                 except OSError: pass
             self.log(f"--- finished {time.strftime('%H:%M:%S')} ---")
@@ -1521,10 +1521,13 @@ class Runner:
         elif action == "rescue-apply":
             self.rescue_apply(who)
         elif action in ("cacheclean", "cache-undo"):
+            self.cache_note = ""
             n = (self.cache_clean if action == "cacheclean" else self.cache_undo)()
-            self.activity("changed", f"Removed {n:,} cache files into Recently Removed (nothing deleted; editing software rebuilds them)"
+            note = self.cache_note
+            self.activity("changed", (note if note.startswith("Nothing removed") else
+                          f"Removed {n:,} cache files into Recently Removed (nothing deleted; editing software rebuilds them)" + (f"; {note}" if note else ""))
                           if action == "cacheclean" else f"Recovered {n:,} cache files from Recently Removed", who)
-            self.refresh()
+            if n: self.refresh()                         # nothing moved: nothing to read again
         elif action == "holding":
             self.holding()
         elif action == "df":
@@ -1583,6 +1586,7 @@ class Runner:
     def refresh(self):
         """After anything that moves files: the file list again, the holding folder, free space."""
         self.log("\nre-reading the archive after the job...")
+        self.write("job-reading.txt", "1\n")             # said as what it is (state.php), not as the job that is over
         self.build_index()
         self.holding()
         u = shutil.disk_usage(self.arch())
@@ -2044,11 +2048,13 @@ class Runner:
         a = self.arch()
         # the archive, and each drive kept where it is and plugged in: each its own holding folder
         tops = sorted([a] + [d["path"] for d in self.drives() if d["connected"]], key=len, reverse=True)
-        moved, left = 0, 0
+        moved, left, gone = 0, 0, 0
+        self.cache_note = ""
         try:
             paths = open(self.p("cache-files.txt"), encoding="utf-8", errors="surrogateescape").read().splitlines()
         except OSError:
-            self.log("  no list: press Remove in Manage → Cache"); return 0
+            self.log("  no list: press Remove in Manage → Cache")
+            self.cache_note = "Nothing removed: the list of cache files was not made. Press Remove again"; return 0
         holds = {t: self.hold(t) for t in tops}
         self.log(f"moving cache files into {HOLD}/_media-cache")
         with open(self.p("cache-moves.tsv"), "a", encoding="utf-8", errors="surrogateescape") as mv:
@@ -2059,7 +2065,7 @@ class Runner:
                 top = next((t for t in tops if f.startswith(t + "/")), None)
                 if (top is None or "/@Recycle/" in f or f.startswith(holds[top] + "/") or f.startswith(top + f"/{OLD_HOLD}/")
                         or ".." in f.split("/") or not os.path.isfile(f) or os.path.islink(f)):
-                    continue
+                    gone += f.strip() != ""; continue
                 rule = self.cache_rule(f)
                 if rule not in ("sweep", "delete"):
                     left += 1; continue
@@ -2070,7 +2076,11 @@ class Runner:
                 try: ts.rename_new(f, d)
                 except FileExistsError: continue    # something took that name meanwhile: left where it is
                 mv.write(f"{f}\t{d}\n"); moved += 1
-        self.log(f"moved {moved} cache files" + (f"; {left} on the list are not caches by the rules now, and were left" if left else ""))
+        # what was not moved is said, in the log and in Activity: never a bare "Removed 0"
+        why = "; ".join(t for t in (f"{gone:,} not there now (their drive is not connected, or they are gone already)" if gone else "",
+                                    f"{left:,} are not caches by the rules now, and were left" if left else "") if t)
+        self.cache_note = why
+        self.log(f"moved {moved} cache files" + (f"; {why}" if why else ""))
         if moved:
             for t in tops:
                 self.removed_at("" if t == a else "-" + next((drive_key(d) for d in self.drives() if d["path"] == t), ""), time.time())

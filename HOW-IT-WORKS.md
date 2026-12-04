@@ -1783,6 +1783,10 @@ with **Remove** and **Recover**; what is never touched is folded under
   by a person (Recently Removed, above). (Before 0.12.4, a switch, These are
   my own drives, deleted caches at once; it is gone: one way everywhere.)
 - **Recover** returns every cache file still in Recently Removed.
+- One at a time (0.18.1): while a removal or a recovery runs or waits, both buttons are greyed and say how far it is,
+  and `run.php` refuses a second one (409). The list (`junk.php?write=1`) asks for the sign-in before it prints
+  anything, and the page reads its answer ("wrote N paths") before asking for the job. Activity says what was not
+  moved and why; while the archive is read again afterwards (`job-reading.txt`), the top bar says that.
 - On a Mac, each file is checked against `rules.json` again just before it
   is moved (`cache_rule()` in `runner.py`): the list is only where to look,
   and anything under Never touched is never touched.
