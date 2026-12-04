@@ -3,6 +3,16 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.2 — December 2026
+
+- **Photos found by what they show were counted and listed as videos, and Images found none.** A search for "kids smiling" said Videos 2,071 and Images 0: 435 of those were photos, and the first of them was on page 6. Now:
+  - **Images** searches what photos show, not only their names, and shows only photos.
+  - **Videos** shows only videos, and counts only videos.
+  - **Everything** has both, with the photos among the videos from the first page, not after the last video. The line above the results says how many of each ("1,636 videos · 435 photos").
+- A photo found this way says "photo" on its tile, and a click picks it instead of trying to play it.
+- The Viewer does the same.
+- **A cache removal that meets a drive it may not write to no longer stops there.** In 0.18.1 the first such file ended the whole job part-way: files already moved stayed moved, but nothing was said in Activity and the page kept its old numbers. Now that drive is passed over and named in Activity ("1,288 left on Films: it would not be written to (Permission denied)"), the rest is moved, and the archive is read again, also when the list named files that were already gone.
+
 ## 0.18.1 — December 2026
 
 - **Manage → Cache → Remove moved nothing, and said "Removed 0 cache files".** The page writes the list of cache files first, and that step asked whether you were signed in too late to get an answer: it took everyone for a stranger, wrote no list, and still answered "fine". The removal then found no list. Fixed; the page now also checks that the list was really written before it asks for anything.
