@@ -13,12 +13,13 @@
 (function (root) {
 'use strict';
 const VPAGE = 120;
-// files.js, a line each:   path camera reel | kind bytes year event dept width height fps codec duration proxy_at recorded timecode asis label vkey vrank versions id
+// files.js, a line each:   path camera reel | kind bytes year event dept width height fps codec duration proxy_at recorded timecode asis label vkey vrank versions id who
+//                          (who: the named people in it, \x1e between; lists made before 0.18.3 have no such column)
 // moments.js, a line each: fp path kind shot start_s end_s what on_screen themes tags shot_size people light part_of_day mood language comp hay
 // words.js, a line each:   the same moment's hay (everything searchable, small letters), a byte a letter; a letter that
 //                          does not fit one is \x01 there, and only then is hay in moments.js too (read as it is)
 const FC = ['path', 'camera', 'reel', 'kind', 'bytes', 'year', 'event', 'dept', 'width', 'height', 'fps', 'codec', 'duration', 'proxy_at',
-            'recorded', 'timecode', 'asis', 'label', 'vkey', 'vrank', 'versions', 'id'];
+            'recorded', 'timecode', 'asis', 'label', 'vkey', 'vrank', 'versions', 'id', 'who'];
 const MC = ['fp', 'path', 'kind', 'shot', 'start_s', 'end_s', 'what', 'on_screen', 'themes', 'tags', 'shot_size', 'people', 'light',
             'part_of_day', 'mood', 'language', 'comp', 'hay'];
 const NUM = { bytes: 1, width: 1, height: 1, fps: 1, duration: 1, proxy_at: 1, vrank: 1, versions: 1, shot: 1, start_s: 1, end_s: 1 };
@@ -41,9 +42,18 @@ const cmp = function (a, b) { return a < b ? -1 : a > b ? 1 : 0; };
 const cmpAll = function (a, b) { for (let i = 0; i < a.length; i++) { const c = cmp(a[i], b[i]); if (c) return c; } return 0; };
 const lowA = function (s) { return s.replace(/[A-Z]+/g, function (m) { return m.toLowerCase(); }); };   // as SQLite's NOCASE and LIKE: A to Z only
 const base = function (p) { return p.slice(p.lastIndexOf('/') + 1); };
+// the people named in Manage → People and how many files each is in, by name (people.php people_names())
+let WHO = null;
+const people = function () {
+  if (WHO) return WHO;
+  const n = new Map();
+  FL.forEach(function (l) { const c = l.split('\t')[22]; if (c) c.split('\x1e').forEach(function (x) { n.set(x, (n.get(x) || 0) + 1); }); });
+  return WHO = Array.from(n).map(function (x) { return { name: x[0], n: x[1] }; }).sort(function (a, b) { return cmp(lowA(a.name), lowA(b.name)); });
+};
+const inIt = function (r) { return r.who ? String(r.who).split('\x1e') : []; };
 
 function load(info, files, moments, words) {
-  INFO = info; last = { q: null };
+  INFO = info; last = { q: null }; WHO = null;
   FL = files ? files.split('\n') : []; if (FL[FL.length - 1] === '') FL.pop();
   MT = moments || ''; if (MT && MT[MT.length - 1] !== '\n') MT += '\n';
   FH = new Array(FL.length); BY = new Map();
@@ -134,9 +144,15 @@ function search(g) {
     FL.forEach(function (l) { const v = l.split('\t')[5]; if (v) y[v] = (y[v] || 0) + 1; });
     for (let i = 0; i < MN; i++) { const c = mcols(i, 15); if (c[2] === 'shot' && c[14]) c[14].toLowerCase().split(/\s*,\s*/).forEach(function (w) { if (w) m.set(w, (m.get(w) || 0) + 1); }); }
     return { years: Object.keys(y).sort().reverse().map(function (k) { return { year: k, n: y[k] }; }),
-             moods: Array.from(m).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12).map(function (x) { return x[0]; }) };
+             moods: Array.from(m).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12).map(function (x) { return x[0]; }), who: people() };
   }
-  const q = String(g.q || '').trim(), kind = g.kind || '', limit = Math.min(Math.max(parseInt(g.limit || 200) || 0, 1), 1000);
+  // a name typed among the words is that person (search.php): the whole name, in any case; the rest is searched as ever
+  const asked = String(g.q || '').trim(), whoq = []; let q = asked;
+  if (q !== '') people().forEach(function (pn) {
+    const re = new RegExp('(?<![\\p{L}\\d])' + pn.name.replace(/[.*+?^${}()|[\]\\\/]/g, '\\$&') + '(?![\\p{L}\\d])', 'iu');
+    if (re.test(q)) { whoq.push(pn.name); q = q.replace(re, ' ').replace(/\s+/g, ' ').trim(); }
+  });
+  const kind = g.kind || '', limit = Math.min(Math.max(parseInt(g.limit || 200) || 0, 1), 1000);
   const offset = Math.max(parseInt(g.offset || 0) || 0, 0), voffset = Math.max(parseInt(g.voffset || 0) || 0, 0);
   const words = split(q).map(function (w) { return w.toLowerCase(); }), rootHay = INFO.root.toLowerCase();
   // ponytail: a word is looked for in the archive's own address and in the path inside it, not across where the two join
@@ -147,6 +163,11 @@ function search(g) {
   if (kind !== '' && kind !== 'all') fil.push(function (r) { return r.kind === kind; });
   if (g.where) { const w = '/' + lowA(String(g.where)) + '/'; fil.push(function (r) { return lowA(INFO.root + '/' + r.path).indexOf(w) >= 0; }); }
   if (g.dept) fil.push(function (r) { return r.dept === g.dept; });
+  // who=<names>, whonot=<names>: with each of these named people in it, and with none of those
+  const names = function (k) { return String(g[k] || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; }); };
+  const withs = names('who').concat(whoq), without = names('whonot');
+  if (withs.length || without.length) fil.push(function (r) { const w = inIt(r);
+    return withs.every(function (n) { return w.indexOf(n) >= 0; }) && !without.some(function (n) { return w.indexOf(n) >= 0; }); });
   const big = function (r) { return Math.max(r.width, r.height); }, small = function (r) { return Math.min(r.width, r.height); };
   const has = function (r) { return r.width !== null && r.height !== null; };
   [['orient', { h: function (r) { return has(r) && r.width > r.height * 1.1; }, v: function (r) { return has(r) && r.height > r.width * 1.1; },
@@ -223,7 +244,7 @@ function search(g) {
       mine.forEach(function (i) { const m = mcols(i, 4); if (m[2] === 'shot' && (st === null || +m[3] < st[1])) st = [m[0], +m[3]]; });
       rows.push({ path: INFO.root + '/' + r.path, name: name, ext: dot > 0 ? name.slice(dot + 1).toLowerCase() : '', kind: r.kind, bytes: r.bytes, year: r.year, event: r.event, dept: r.dept,
         width: r.width, height: r.height, fps: r.fps, codec: r.codec, duration: r.duration, proxy_at: r.proxy_at, recorded: r.recorded, timecode: r.timecode,
-        reel: r.reel, camera: r.camera, asis: r.asis, copies: null, still: st ? st[0] + ':' + st[1] : null, vkey: r.vkey, vrank: r.vrank, versions: r.versions || 0, what: r.label || null, what_why: null });
+        reel: r.reel, camera: r.camera, asis: r.asis, copies: null, still: st ? st[0] + ':' + st[1] : null, vkey: r.vkey, vrank: r.vrank, versions: r.versions || 0, what: r.label || null, what_why: null, who: r.who ? inIt(r).join(',') : null });
     });
   }
 
@@ -279,7 +300,7 @@ function search(g) {
     }
     moments.rows = vrows.slice(voffset, voffset + VPAGE);
   }
-  return { moments: moments, q: q, total: counts.all, bytes: bytes, counts: counts, rows: rows, dir: dir, dirs: dirs, offset: offset, limit: limit,
+  return { moments: moments, q: asked, whoq: whoq, total: counts.all, bytes: bytes, counts: counts, rows: rows, dir: dir, dirs: dirs, offset: offset, limit: limit,
            ms: Date.now() - t0, indexed: FL.length, imported: INFO.catalogue || 0 };
 }
 

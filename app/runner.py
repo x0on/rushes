@@ -184,9 +184,13 @@ def viewer_lists(cat, root, out, say=print):
         save(name, buf); n[name] = i
         if name == "moments": save("words", wbuf)
     os.makedirs(out, exist_ok=True)
+    # who is in each file (Manage → People), their names with \x1e between: the Viewer's People filter (0.18.3).
+    # Names only: no faces, no groups. A catalogue from before People has no such table.
+    who = ("(SELECT group_concat(name, char(30)) FROM person_files pf WHERE pf.path = f.path)"
+           if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'person_files'").fetchone() else "NULL")
     write("files", db.execute("""SELECT f.path, m.camera, m.reel, f.kind, f.bytes, f.year, f.event, f.dept, m.width, m.height, m.fps, m.codec,
             m.duration, m.proxy_at, m.recorded, m.timecode, m.asis, l.label, l.vkey, l.vrank,
-            (SELECT COUNT(*) FROM labels x WHERE x.vkey = l.vkey), f.id
+            (SELECT COUNT(*) FROM labels x WHERE x.vkey = l.vkey), f.id, """ + who + """
         FROM files f LEFT JOIN media m ON m.file_id = f.id LEFT JOIN labels l ON l.path = f.path
         WHERE f.kind IN ('video', 'image') AND f.path LIKE ? ESCAPE '\\' AND COALESCE(l.label, '') != 'cache' ORDER BY f.path""", (like,)))
     write("moments", db.execute("""SELECT fp, path, kind, shot, start_s, end_s, what, on_screen, themes, tags, shot_size, people, light,

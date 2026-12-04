@@ -82,6 +82,11 @@ video(P + "parade close.mxf", ("shot", 0, 75, "The band's drummer, close", "band
 # photos are described too (0.17.0), a shot each: found by what they show, as photos (0.18.2)
 video("VIDEOS/Parks/2024/Picnic/picnic table.jpg", ("shot", 0, 0, "Families smile at a picnic table in the park", "picnic · park · table · smiling", "family · outdoors", "medium", "few", "daylight", "warm"))
 video(F + "poster 100%.png", ("shot", 0, 0, "A poster for the street party, a crowd smiling", "poster · party · smiling", "city · evening", "medium", "crowd", "artificial", "joyful"))
+# people named in Manage → People, and the files each is in (people.php person_files): the Viewer has them too (0.18.3)
+db.execute("CREATE TABLE IF NOT EXISTS person_files (name TEXT, path TEXT, PRIMARY KEY (name, path)) WITHOUT ROWID")
+for name, rel in [("Ana Ruiz", K + "A001C003_250101.mov"), ("Ana Ruiz", K + "Kite Promo.mp4"), ("Ana Ruiz", "VIDEOS/Parks/2024/Picnic/picnic table.jpg"),
+                  ("leo", K + "Kite Promo.mp4"), ("Jean-Luc O'Neil (PIO)", "VIDEOS/Parks/2024/Picnic/DJI_0002.MP4")]:
+    db.execute("INSERT INTO person_files VALUES (?, ?)", (name, A + "/" + rel))
 db.commit()
 PY
 curl -s "$U/db/find.php?viewer=1" > "$R/Viewer.html"
@@ -108,6 +113,16 @@ q=kite&byname=1&limit=120&sort=long
 q=kite&byname=1&limit=120&sort=name
 q=kite&kind=video&limit=120
 q=picnic&byname=1&limit=120
+q=&who=Ana+Ruiz
+q=&who=Ana+Ruiz,leo
+q=&whonot=Ana+Ruiz&kind=video
+q=ana+ruiz+park&byname=1
+q=Ana+Ruiz
+q=kite+LEO&byname=1
+q=picnic&who=Ana+Ruiz&kind=image&byname=1
+q=jean-luc+o%27neil+(pio)
+q=leon
+facets=1
 q=picnic&kind=image&byname=1&limit=120
 q=picnic&kind=video&byname=1&limit=120
 q=park&byname=1&limit=120
@@ -164,8 +179,13 @@ python3 -c 'import sqlite3, sys; [print("shots=" + r[0]) for r in sqlite3.connec
 python3 -c 'import sys, urllib.parse as u; a = sys.argv[1]; [print("q=&sort=name&dir=" + u.quote(a + d) + x) for d, x in (("/VIDEOS/Parks/2025/Kite Day", ""), ("/VIDEOS/Parks", ""), ("/VIDEOS", "&kind=video"), ("", ""), ("/VIDEOS/Parks/2025/Kite Day/", "&kind=image"))]' "$A" >> "$R/ask.txt"
 node "$HERE/tests/viewer_agree.js" "$A/_rushes/viewer" "$U" "$R/Viewer.html" "$HERE/app/db/viewer.js" < "$R/ask.txt" > "$R/agree.txt" 2>&1 \
   && ok "the Viewer answers as Rushes does: $(tail -1 "$R/agree.txt")" || { grep -A8 "^FAIL" "$R/agree.txt" | head -60; tail -12 "$R/agree.txt"; no "the Viewer and Rushes differ: $(tail -1 "$R/agree.txt")"; }
-grep -c "^PASS" "$R/agree.txt" | grep -q "^68$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
+grep -c "^PASS" "$R/agree.txt" | grep -q "^78$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
 grep "^PASS q=&sort=name&dir=.*Kite%20Day " "$R/agree.txt" | grep -qv "; 0 files" && ok "Open folder: a folder's files and folders, the same from the Viewer as from Rushes" || no "open folder: $(grep 'dir=' "$R/agree.txt" | head -3)"
+# 0.18.3: People in the Viewer: the filter, a name typed among the words, and who is in a file
+grep "^PASS q=&who=Ana+Ruiz " "$R/agree.txt" | grep -q "; 3 files" && grep "^PASS q=&who=Ana+Ruiz,leo " "$R/agree.txt" | grep -q "; 1 files" \
+  && ok "the Viewer's People filter: the files a named person is in; two names, the files with both" || no "who: $(grep '^PASS q=&who' "$R/agree.txt")"
+grep "^PASS q=Ana+Ruiz " "$R/agree.txt" | grep -q "; 3 files" && grep "^PASS q=leon " "$R/agree.txt" | grep -q "; 0 files" \
+  && ok "a name typed in the Viewer is that person; a longer word that begins with a name is not" || no "typed: $(grep '^PASS q=Ana+Ruiz \|^PASS q=leon ' "$R/agree.txt")"
 grep "^PASS q=kite&byname=1&limit=120 " "$R/agree.txt" | grep -q "3 videos" && ok "found by what they show, each video once" || no "kite: $(grep '^PASS q=kite&byname=1&limit=120 ' "$R/agree.txt")"
 # a drive kept where it is, a sound, a project file: in Rushes' Search, never in the Viewer (not reachable from it, or not footage)
 python3 - "$W/rushes.sqlite" "$A" "$D" <<'PY'
