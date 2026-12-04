@@ -26,7 +26,7 @@ it touching the archive until Try again — the same breaker as runner.sh.
 Proxies are made here too (proxies(), as proxy.sh does on a NAS, with the
 same records), on the Mac's media engine, in software when it cannot.
 """
-import hashlib, json, os, platform, re, shutil, sqlite3, subprocess, tempfile, threading, time, urllib.parse, urllib.request
+import errno, hashlib, json, os, platform, re, shutil, sqlite3, subprocess, tempfile, threading, time, urllib.parse, urllib.request
 import transfer_state as ts          # the careful file operations (beside this file, in the app and in _rushes)
 
 HERE = os.path.dirname(os.path.abspath(__file__))       # dedupe.sh and verify.sh are beside this file
@@ -1527,7 +1527,9 @@ class Runner:
             self.activity("changed", (note if note.startswith("Nothing removed") else
                           f"Removed {n:,} cache files into Recently Removed (nothing deleted; editing software rebuilds them)" + (f"; {note}" if note else ""))
                           if action == "cacheclean" else f"Recovered {n:,} cache files from Recently Removed", who)
-            if n: self.refresh()                         # nothing moved: nothing to read again
+            # read again when something moved, or when the list named files already gone (the catalogue is behind:
+            # the page would count them as cache for ever); otherwise nothing changed
+            if n or getattr(self, "cache_stale", False): self.refresh()
         elif action == "holding":
             self.holding()
         elif action == "df":
@@ -2048,8 +2050,8 @@ class Runner:
         a = self.arch()
         # the archive, and each drive kept where it is and plugged in: each its own holding folder
         tops = sorted([a] + [d["path"] for d in self.drives() if d["connected"]], key=len, reverse=True)
-        moved, left, gone = 0, 0, 0
-        self.cache_note = ""
+        moved, left, gone, odd, shut = 0, 0, 0, 0, {}     # shut: a drive that refused -> [how many files, why]
+        self.cache_note = ""; self.cache_stale = False
         try:
             paths = open(self.p("cache-files.txt"), encoding="utf-8", errors="surrogateescape").read().splitlines()
         except OSError:
@@ -2072,14 +2074,27 @@ class Runner:
                 d = holds[top] + "/_media-cache/" + f[len(top) + 1:]
                 if os.path.exists(d):
                     continue
-                os.makedirs(os.path.dirname(d), exist_ok=True)
-                try: ts.rename_new(f, d)
+                # A drive that will not be written to (a share opened read-only, a server that refuses) is said and
+                # passed over, never the end of the whole job: 0.18.1 stopped at the first such file, part-way,
+                # with nothing in Activity and the archive not read again.
+                if top in shut:
+                    shut[top][0] += 1; continue
+                try:
+                    os.makedirs(os.path.dirname(d), exist_ok=True)
+                    ts.rename_new(f, d)
                 except FileExistsError: continue    # something took that name meanwhile: left where it is
-                mv.write(f"{f}\t{d}\n"); moved += 1
+                except OSError as e:
+                    if e.errno in (errno.EACCES, errno.EPERM, errno.EROFS): shut[top] = [1, e.strerror]
+                    else: odd += 1; self.log(f"  not moved: {f} ({e.strerror or e})")
+                    continue
+                mv.write(f"{f}\t{d}\n"); mv.flush(); moved += 1
         # what was not moved is said, in the log and in Activity: never a bare "Removed 0"
-        why = "; ".join(t for t in (f"{gone:,} not there now (their drive is not connected, or they are gone already)" if gone else "",
-                                    f"{left:,} are not caches by the rules now, and were left" if left else "") if t)
+        why = "; ".join(t for t in [f"{gone:,} not there now (their drive is not connected, or they are gone already)" if gone else "",
+                                    f"{left:,} are not caches by the rules now, and were left" if left else "",
+                                    f"{odd:,} could not be moved (the log says which)" if odd else ""]
+                        + [f"{n:,} left on {os.path.basename(t)}: it would not be written to ({w})" for t, (n, w) in shut.items()] if t)
         self.cache_note = why
+        self.cache_stale = bool(gone)                     # the list named files that are gone: the catalogue is behind
         self.log(f"moved {moved} cache files" + (f"; {why}" if why else ""))
         if moved:
             for t in tops:

@@ -228,7 +228,7 @@ function search(g) {
   }
 
   const moments = { count: 0, moments: 0, rows: [], offset: voffset, page: VPAGE };
-  if (only !== 'files' && (q !== '' || cond.length) && (kind === '' || kind === 'all' || kind === 'video')) {
+  if (only !== 'files' && (q !== '' || cond.length) && ['', 'all', 'video', 'image'].indexOf(kind) >= 0) {
     // analysis.php analysis_videos(): every word somewhere in the video, and a shot the filters ask for
     const vids = [];
     FPAT.forEach(function (at) {
@@ -251,15 +251,23 @@ function search(g) {
       const i = BY.get(m.path.slice(INFO.root.length + 1)); if (i === undefined) return;
       const r = frow(i); if (!fileIs(r)) return;
       m.name = base(m.path);
+      m.fkind = r.kind;
       ['year', 'bytes', 'duration', 'width', 'height', 'recorded', 'proxy_at', 'asis'].forEach(function (k) { m[k] = r[k]; });
       m.vkey = r.vkey; m.vrank = r.vrank || 0; m.versions = r.versions || 0;
       vrows.push(m);
     });
     moments.count = vrows.length;
+    moments.kinds = {}; vrows.forEach(function (m) { moments.kinds[m.fkind] = (moments.kinds[m.fkind] || 0) + 1; });
     moments.moments = vrows.reduce(function (n, m) { return n + m.found.length; }, 0);
     const key = { new: function (m) { return [-(parseInt(m.year) || 0), m.recorded || '']; }, old: function (m) { return [parseInt(m.year) || (m.year === null ? 9999 : 0), m.recorded || '']; },
                   big: function (m) { return [-(m.bytes || 0)]; }, long: function (m) { return [-(m.duration || 0)]; }, name: function (m) { return [lowA(m.name)]; } }[sort];
     if (key) vrows = vrows.map(function (m) { return [key(m), m]; }).sort(function (a, b) { return cmpAll(a[0], b[0]); }).map(function (x) { return x[1]; });
+    // photos among the videos, not after them (search.php: each kind in its own order, dealt out evenly)
+    else if (Object.keys(moments.kinds).length > 1) {
+      const at = {};
+      vrows = vrows.map(function (m) { at[m.fkind] = (at[m.fkind] || 0) + 1; return [(at[m.fkind] - 0.5) / moments.kinds[m.fkind], m]; })
+        .sort(function (a, b) { return a[0] - b[0]; }).map(function (x) { return x[1]; });
+    }
     if (voffset === 0) {
       // words to narrow it with: the tags and themes these videos have most, not the words already typed
       const typed = new Set(split(q.toLowerCase())), n = new Map();

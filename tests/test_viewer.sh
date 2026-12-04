@@ -79,6 +79,9 @@ P = "VIDEOS/ARCHIVE/2019/Old Parade/"
 video(P + "parade wide.mxf", ("shot", 0, 60, "A parade with children and a band", "parade · band · kids", "city · family", "wide", "many", "daylight", "festive"),
                              ("shot", 60, 120, "Police officers on horses", "police · horses · parade", "city · work", "full", "few", "daylight", "festive"))
 video(P + "parade close.mxf", ("shot", 0, 75, "The band's drummer, close", "band · drummer · parade", "city · music", "extreme-close-up", "one", "daylight", "festive"))
+# photos are described too (0.17.0), a shot each: found by what they show, as photos (0.18.2)
+video("VIDEOS/Parks/2024/Picnic/picnic table.jpg", ("shot", 0, 0, "Families smile at a picnic table in the park", "picnic · park · table · smiling", "family · outdoors", "medium", "few", "daylight", "warm"))
+video(F + "poster 100%.png", ("shot", 0, 0, "A poster for the street party, a crowd smiling", "poster · party · smiling", "city · evening", "medium", "crowd", "artificial", "joyful"))
 db.commit()
 PY
 curl -s "$U/db/find.php?viewer=1" > "$R/Viewer.html"
@@ -87,8 +90,14 @@ grep -q '<html lang="en" class="vw">' "$R/Viewer.html" && grep -q "RUSHES_LIST =
 grep -q "Who is using Rushes here" "$R/Viewer.html" && no "the Viewer never asks who is using Rushes"
 grep -q '"editors":\[{"name":"Alex","email":"alex@example.org"}\]' "$R/Viewer.html" && ok "the editors a request can go to are the ones set in Rushes (a name without an address is not one)" || no "editors"
 curl -s "$U/db/find.php" | grep -q "RUSHES_LIST\|class=\"vw\"" && no "Search in Rushes itself is as it was"
-(cd "$HERE/app" && python3 -c 'import sys, runner; i = runner.viewer_lists(sys.argv[1], sys.argv[2], sys.argv[3], say=lambda x: None); assert i["files"] == 14 and i["moments"] == 16, i' \
+(cd "$HERE/app" && python3 -c 'import sys, runner; i = runner.viewer_lists(sys.argv[1], sys.argv[2], sys.argv[3], say=lambda x: None); assert i["files"] == 14 and i["moments"] == 18, i' \
   "$W/rushes.sqlite" "$A" "$A/_rushes/viewer") && ok "the lists: the archive's videos and pictures and what was described; no cache, no drive, no shot that failed" || no "lists"
+# 0.18.2: a photo found by what it shows is a photo: in Images, counted as one, never under Videos, and not after every video
+kinds() { curl -s "$U/db/search.php?$1" | python3 -c 'import json,sys; m = json.load(sys.stdin)["moments"]; print(json.dumps(m.get("kinds") or {}, sort_keys=True), " ".join(r["fkind"] for r in m["rows"]))'; }
+[ "$(kinds 'q=picnic&byname=1')" = '{"image": 1, "video": 2} video image video' ] && ok "Everything: videos and photos found by what they show, the photo among them and not last" || no "everything: $(kinds 'q=picnic&byname=1')"
+[ "$(kinds 'q=picnic&kind=image&byname=1')" = '{"image": 1} image' ] && ok "Images: only photos, found by what they show" || no "images: $(kinds 'q=picnic&kind=image&byname=1')"
+[ "$(kinds 'q=picnic&kind=video&byname=1')" = '{"video": 2} video video' ] && ok "Videos: only videos" || no "videos: $(kinds 'q=picnic&kind=video&byname=1')"
+[ "$(curl -s "$U/db/search.php?q=smiling&kind=image&byname=1" | python3 -c 'import json,sys; d = json.load(sys.stdin); print(d["moments"]["count"], d["total"])')" = "2 0" ] && ok "a photo found by what it shows is on one page only (not again among the names)" || no "smiling photos"
 cat > "$R/ask.txt" <<'Q'
 q=kite&byname=1&limit=120
 q=kite+park&byname=1&limit=120
@@ -98,6 +107,13 @@ q=kite&byname=1&limit=120&sort=big
 q=kite&byname=1&limit=120&sort=long
 q=kite&byname=1&limit=120&sort=name
 q=kite&kind=video&limit=120
+q=picnic&byname=1&limit=120
+q=picnic&kind=image&byname=1&limit=120
+q=picnic&kind=video&byname=1&limit=120
+q=park&byname=1&limit=120
+q=smiling&byname=1&limit=120
+q=party&byname=1&sort=name
+q=&kind=image&people=few
 q=Kite&kind=image&byname=1
 q=kid&byname=1
 q=elder&byname=1
@@ -148,7 +164,7 @@ python3 -c 'import sqlite3, sys; [print("shots=" + r[0]) for r in sqlite3.connec
 python3 -c 'import sys, urllib.parse as u; a = sys.argv[1]; [print("q=&sort=name&dir=" + u.quote(a + d) + x) for d, x in (("/VIDEOS/Parks/2025/Kite Day", ""), ("/VIDEOS/Parks", ""), ("/VIDEOS", "&kind=video"), ("", ""), ("/VIDEOS/Parks/2025/Kite Day/", "&kind=image"))]' "$A" >> "$R/ask.txt"
 node "$HERE/tests/viewer_agree.js" "$A/_rushes/viewer" "$U" "$R/Viewer.html" "$HERE/app/db/viewer.js" < "$R/ask.txt" > "$R/agree.txt" 2>&1 \
   && ok "the Viewer answers as Rushes does: $(tail -1 "$R/agree.txt")" || { grep -A8 "^FAIL" "$R/agree.txt" | head -60; tail -12 "$R/agree.txt"; no "the Viewer and Rushes differ: $(tail -1 "$R/agree.txt")"; }
-grep -c "^PASS" "$R/agree.txt" | grep -q "^61$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
+grep -c "^PASS" "$R/agree.txt" | grep -q "^68$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
 grep "^PASS q=&sort=name&dir=.*Kite%20Day " "$R/agree.txt" | grep -qv "; 0 files" && ok "Open folder: a folder's files and folders, the same from the Viewer as from Rushes" || no "open folder: $(grep 'dir=' "$R/agree.txt" | head -3)"
 grep "^PASS q=kite&byname=1&limit=120 " "$R/agree.txt" | grep -q "3 videos" && ok "found by what they show, each video once" || no "kite: $(grep '^PASS q=kite&byname=1&limit=120 ' "$R/agree.txt")"
 # a drive kept where it is, a sound, a project file: in Rushes' Search, never in the Viewer (not reachable from it, or not footage)
@@ -161,7 +177,7 @@ for p, k in ((sys.argv[3] + "/Old/kite on a drive.mov", "video"), (sys.argv[2] +
 db.execute("INSERT INTO moments (fp, path, kind, shot, start_s, end_s, what, hay) VALUES ('ffffffffffffffffffffffff', ?, 'shot', 0, 0, 1, 'a kite', 'a kite')", (sys.argv[3] + "/Old/kite on a drive.mov",))
 db.commit()
 PY
-(cd "$HERE/app" && python3 -c 'import sys, runner; i = runner.viewer_lists(sys.argv[1], sys.argv[2], sys.argv[3], say=lambda x: None); assert i["files"] == 14 and i["moments"] == 16, i' \
+(cd "$HERE/app" && python3 -c 'import sys, runner; i = runner.viewer_lists(sys.argv[1], sys.argv[2], sys.argv[3], say=lambda x: None); assert i["files"] == 14 and i["moments"] == 18, i' \
   "$W/rushes.sqlite" "$A" "$R/again") && ok "a drive, a sound, a project file, Rushes' own folders: not in the Viewer's lists" || no "what stays out"
 # where the pictures and the previews are, from where the page is; a pull kept in the browser; the request an editor's Rushes reads
 node - "$A/_rushes/viewer" "$R/Viewer.html" "$HERE/app/db/viewer.js" "$A" <<'JS' || no "stills, previews, pulls, the request"

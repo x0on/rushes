@@ -291,6 +291,10 @@ order chosen; `search.php?only=videos&voffset=N`); the pages after them are what
 folder alone (`only=files&byname=1`), and say so. A result is on one page only. Search never keeps part
 of what it found to itself: the order is only an order.
 
+**Photos are found by what they show too** (0.18.2), as photos: the Images tab asks the descriptions as Videos does and
+shows only photos; Videos only videos; Everything both, each kind in its own best-match order and dealt out evenly
+through the pages (`search.php`, `moments.kinds`; `viewer.js` the same), so photos are not after every video.
+
 **A click plays a video in its tile**, from the moment found; one at a time. ⌘ or Shift only picks.
 Double-click opens it large. **Properties** (the description, the shots, the versions, the file) is a
 panel beside that is shut until asked for: right-click → Properties, or the **i** on a tile.

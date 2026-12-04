@@ -724,13 +724,15 @@ async function run(more) {
   if (!more) videos = d.moments || { count: 0, moments: 0, rows: [] };
   // Videos found by what they show count too: "0 files" above a page of them read as a bug
   const vc = videos.count || 0;                  // every video found by what it shows, however many are on the page
+  const vk = videos.kinds || {}, np = vk.image || 0, nv = vc - np;      // of them, the photos and the videos (0.18.2: photos were counted as videos)
   $('stat').textContent =
-    (vc ? vc.toLocaleString() + ' video' + (vc === 1 ? '' : 's') + ' · ' + (videos.moments || 0).toLocaleString() + ' moment' + (videos.moments === 1 ? '' : 's') + ' in the footage · ' : '') +
+    (vc ? (nv ? nv.toLocaleString() + ' video' + (nv === 1 ? '' : 's') + ' · ' : '') + (np ? np.toLocaleString() + ' photo' + (np === 1 ? '' : 's') + ' · ' : '') +
+          (nv ? (videos.moments - np).toLocaleString() + ' moment' + (videos.moments - np === 1 ? '' : 's') + ' in the footage · ' : 'found by what they show · ') : '') +
     (total ? total.toLocaleString() + ' file' + (total === 1 ? '' : 's') + (d.bytes ? ' · ' + tb(d.bytes) : '')
            : vc ? 'no file names match' : '0 files') + (DIR ? ' in this folder' + (DIRS.length ? ' · ' + DIRS.length + (DIRS.length === 1 ? ' folder' : ' folders') : '') : '');
   // how many of each kind, for the tabs: every video found by what it shows is a video found
   SCOPE = {};
-  if (kind === 'all') { Array.from($('kind').options).forEach(function (o) { SCOPE[o.value] = (d.counts || {})[o.value] || 0; }); SCOPE.all = total + vc; SCOPE.video = (SCOPE.video || 0) + vc; }
+  if (kind === 'all') { Array.from($('kind').options).forEach(function (o) { SCOPE[o.value] = (d.counts || {})[o.value] || 0; }); SCOPE.all = total + vc; SCOPE.video = (SCOPE.video || 0) + nv; SCOPE.image = (SCOPE.image || 0) + np; }
   else SCOPE[kind] = total + vc;
   drawScope();
   if (!more) clearSel();
@@ -854,7 +856,7 @@ function videoTile(m, i) {
   return '<div class="frame' + (inPull(m.path) ? ' pulled' : '') + '" tabindex="0" data-k="m' + i + '" data-p="' + esc(m.path) + '" data-t="' + (+m.start_s || 0) + '">' +
     (speech ? '<div class="ph">' + ICON.quote + '<small>' + esc(m.what) + '</small></div>'
             : '<img loading="lazy" alt="' + esc(m.what) + '" src="' + still(m.fp, m.shot) + '">') +
-    '<span class="chip">' + (speech ? ICON.quote : ICON.video) + (m.duration ? clock(m.duration) : 'at ' + tcode(m.start_s)) +
+    '<span class="chip">' + (m.fkind === 'image' ? ICON.image + 'photo' : (speech ? ICON.quote : ICON.video) + (m.duration ? clock(m.duration) : 'at ' + tcode(m.start_s))) +
       (m.width && aspect(m.width, m.height) !== '16:9' ? ' <span class="r">' + aspect(m.width, m.height) + '</span>' : '') + '</span>' +
     versTag(m.alike || m.versions) + acts(m.path) + '<span class="pk">✓</span></div>';
 }
@@ -879,7 +881,7 @@ function videoRows(list) {
       return '<div class="row pick' + (inPull(m.path) ? ' pulled' : '') + '" tabindex="0" data-k="m' + i + '" data-p="' + esc(m.path) + '" data-t="' + (+m.start_s || 0) + '">' +
         '<span class="thumb pic"><img loading="lazy" alt="" src="' + still(m.fp, m.shot) + '"></span>' +
         '<span class="nm">' + esc(m.name || m.path.split('/').pop()) + '<span class="pk">✓ in the pull</span>' +
-        '<small>' + esc(m.what) + '</small><small>at ' + tcode(m.start_s) + (m.duration ? ' of ' + clock(m.duration) : '') +
+        '<small>' + esc(m.what) + '</small><small>' + (m.fkind === 'image' ? 'photo' : 'at ' + tcode(m.start_s) + (m.duration ? ' of ' + clock(m.duration) : '')) +
         (m.found && m.found.length > 1 ? ' · ' + m.found.length + ' moments' : '') +
         (m.versions > 1 ? ' · <span class="vn">' + ICON.versions + ' ' + m.versions + '</span>' : '') + '</small></span>' +
         '<span class="sz">' + (m.bytes ? tb(m.bytes) : '') + '</span></div>';
@@ -1062,7 +1064,8 @@ function itemOf(el) {
   const r = KNOWN[el.dataset.p] || {}, st = (r.still || '').split(':');
   return { path: el.dataset.p, fp: st.length === 2 ? st[0] : '', t: 0, found: [], vkey: r.vkey, versions: r.versions };
 }
-const playable = function (el) { return el.dataset.t !== undefined || (KNOWN[el.dataset.p] || {}).kind === 'video'; };
+// (a photo found by what it shows is a found tile too, and does not play)
+const playable = function (el) { return el.dataset.t !== undefined ? (videos.rows[+el.dataset.k.slice(1)] || {}).fkind !== 'image' : (KNOWN[el.dataset.p] || {}).kind === 'video'; };
 function clearSel() { SEL.clear(); lastEl = null; drawSel(); }
 function drawSel() {
   items().forEach(function (x) { x.classList.toggle('on', SEL.has(x.dataset.k)); });

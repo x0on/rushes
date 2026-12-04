@@ -223,7 +223,7 @@ if ($only !== 'videos') {
 defined('VPAGE') || define('VPAGE', 120);
 $voffset = max((int)($_GET['voffset'] ?? 0), 0);
 $moments = ['count' => 0, 'moments' => 0, 'rows' => [], 'offset' => $voffset, 'page' => VPAGE];
-if ($only !== 'files' && ($q !== '' || $cond !== '') && ($kind === '' || $kind === 'all' || $kind === 'video')) {
+if ($only !== 'files' && ($q !== '' || $cond !== '') && in_array($kind, ['', 'all', 'video', 'image'], true)) {   // photos are found by what they show too (0.18.2: the Images tab looked at names only)
     try {
         $found = analysis_videos($q, PHP_INT_MAX, $cond, $cargs)['rows'];
         // the file each video is (its length, shape, size and dates: the tile says them, and they sort), and the
@@ -234,7 +234,7 @@ if ($only !== 'files' && ($q !== '' || $cond !== '') && ($kind === '' || $kind =
         if ($condAt >= 0) { array_splice($fw, $condAt, 1); array_splice($fa, $condArg, count($cargs)); }
         $fw = array_slice($fw, $words); $fa = array_slice($fa, $wargs); $file = [];
         foreach (array_chunk(array_values(array_unique(array_column($found, 'path'))), 500) as $some) {
-            $st = $db->prepare('SELECT files.path, files.year, files.bytes, media.duration, media.width, media.height, media.recorded, media.proxy_at, media.asis
+            $st = $db->prepare('SELECT files.path, files.kind AS fkind, files.year, files.bytes, media.duration, media.width, media.height, media.recorded, media.proxy_at, media.asis
                 FROM files LEFT JOIN media ON media.file_id = files.id WHERE files.path IN (' . implode(',', array_fill(0, count($some), '?')) . ')'
                 . ($fw ? ' AND ' . implode(' AND ', $fw) : ''));
             $bind($st, array_merge($some, $fa));
@@ -244,10 +244,22 @@ if ($only !== 'files' && ($q !== '' || $cond !== '') && ($kind === '' || $kind =
         $vrows = [];
         foreach ($found as $m) if (isset($file[$m['path']])) $vrows[] = $m + ['name' => basename($m['path'])] + $file[$m['path']];
         $moments['count'] = count($vrows);
+        // how many of each kind were found: the tabs count videos as videos and photos as photos
+        $moments['kinds'] = array_count_values(array_column($vrows, 'fkind')) ?: new stdClass;
         $moments['moments'] = array_sum(array_map(fn($m) => count($m['found']), $vrows));
         $by = ['new' => fn($m) => [-(int)($m['year'] ?? 0), $m['recorded'] ?? ''], 'old' => fn($m) => [(int)($m['year'] ?? 9999), $m['recorded'] ?? ''],
                'big' => fn($m) => -(int)($m['bytes'] ?? 0), 'long' => fn($m) => -(float)($m['duration'] ?? 0), 'name' => fn($m) => strtolower($m['name'])][$sort] ?? null;
         if ($by) usort($vrows, fn($a, $b) => $by($a) <=> $by($b));
+        // Best match first, and photos among the videos, not after them: a video has many moments and a photo one,
+        // so by moments alone 435 photos began on page 6 of 18. Each kind keeps its own order; the kinds are dealt
+        // out evenly through the pages (viewer.js does the same).
+        // ponytail: dealt by share, not scored against each other; a common score if the mix ever reads wrong.
+        elseif (count($moments['kinds'] instanceof stdClass ? [] : $moments['kinds']) > 1) {
+            $at = []; $of = $moments['kinds'];
+            foreach ($vrows as &$m) { $m['_o'] = (($at[$m['fkind']] = ($at[$m['fkind']] ?? 0) + 1) - 0.5) / $of[$m['fkind']]; } unset($m);
+            usort($vrows, fn($a, $b) => $a['_o'] <=> $b['_o']);
+            foreach ($vrows as &$m) unset($m['_o']); unset($m);
+        }
         // Words to narrow it with: the tags and themes these videos have most, not the words already typed.
         // Only offered; a click adds the word to the search, and taking it out of the box widens it again.
         if ($voffset === 0) {
