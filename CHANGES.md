@@ -3,6 +3,12 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.3 — December 2026
+
+- **People in the Viewer.** The Viewer (the page on the archive, for people with no Rushes) now has what Search has: the **Who is in it** and **Who is not in it** filters, a name typed among the words ("ana ruiz park"), and "Who is in it" in a file's panel, where a click on a name shows all their footage.
+- It reads names only: no faces and no groups are written to the archive, and naming stays in Manage → People, signed in. Children are never named, there as here.
+- The Viewer is written again once a day and after an update of Rushes, so someone named today is in the Viewer tomorrow.
+
 ## 0.18.2 — December 2026
 
 - **Photos found by what they show were counted and listed as videos, and Images found none.** A search for "kids smiling" said Videos 2,071 and Images 0: 435 of those were photos, and the first of them was on page 6. Now:

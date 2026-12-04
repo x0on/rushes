@@ -418,6 +418,9 @@ Search for the people who have no Rushes: the rest of a team, on any computer th
 page on the archive itself, `Rushes Viewer.html` at its top, opened by a double click. Nothing is installed, nothing
 runs, nothing is asked, and it works when the Mac with Rushes is off.
 
+- **People, by name only** (0.18.3): `files.js` carries who is in each file (`person_files`, the names with `\x1e`
+  between), so the Viewer has Search's With and Without filters, a name typed among the words, and "Who is in it".
+  No faces and no groups leave the catalogue. Named today, in the Viewer when it is next written (daily).
 - **It is Search itself.** `db/find.php?viewer=1` is the same page in another dress (as `?premiere=1` is), saved
   whole: its looks and its script inside it. What only Rushes can do is left out (Ingest, Manage, making a proxy,
   copying a path). A change to Search is a change to the Viewer the next time it is written.
