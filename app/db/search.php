@@ -44,7 +44,9 @@ if (!empty($_GET['facets'])) {
     arsort($moods);
     // the people named in Manage → People, for the With and Without filters (none until someone is named)
     require_once __DIR__ . '/people.php';
-    echo json_encode(['years' => $years, 'moods' => array_slice(array_keys($moods), 0, 12), 'who' => people_names()]); exit;
+    // the places named in Manage → Places (where a drone or a phone says it was), for the Place filter
+    require_once __DIR__ . '/places.php';
+    echo json_encode(['years' => $years, 'moods' => array_slice(array_keys($moods), 0, 12), 'who' => people_names(), 'places' => places_names()]); exit;
 }
 $q      = trim($_GET['q'] ?? '');
 // A name typed among the words is that person (0.16.1): "ana ruiz park" is the park footage Ana Ruiz is in.
@@ -55,6 +57,13 @@ if ($q !== '') foreach (people_names() as $pn) {
     $cut = preg_replace('/(?<![\p{L}\d])' . preg_quote($pn['name'], '/') . '(?![\p{L}\d])/iu', ' ', $q, 1, $hit);
     if ($hit) { $whoq[] = $pn['name']; $q = trim(preg_replace('/\s+/', ' ', (string)$cut)); }
 } else people_init();                           // the rows below say who is in each file
+// A place's name among the words is that place (0.18.6), the same way: "central park sunset".
+require_once __DIR__ . '/places.php';
+$placeq = [];
+if ($q !== '') foreach (places_names() as $pn) {
+    $cut = preg_replace('/(?<![\p{L}\d])' . preg_quote($pn['name'], '/') . '(?![\p{L}\d])/iu', ' ', $q, 1, $hit);
+    if ($hit) { $placeq[] = $pn['name']; $q = trim(preg_replace('/\s+/', ' ', (string)$cut)); }
+} else places_init();
 $kind   = $_GET['kind'] ?? '';
 $dept   = $_GET['dept'] ?? '';
 $limit  = min(max((int)($_GET['limit'] ?? 200), 1), 1000);
@@ -123,6 +132,8 @@ if (($v = (string)($_GET['v'] ?? '')) !== '') { $where[] = 'EXISTS (SELECT 1 FRO
 // Without means Rushes did not find them in it: a face turned away, or between two stills, is not seen.
 $names = function (string $k): array { return array_values(array_filter(array_map('trim', explode(',', (string)($_GET[$k] ?? ''))), 'strlen')); };
 people_where(array_values(array_unique(array_merge($names('who'), $whoq))), $names('whonot'), $where, $args);
+// place=<names>: footage shot at each of these places (Manage → Places)
+places_where(array_values(array_unique(array_merge($names('place'), $placeq))), $where, $args);
 // dir=<folder>: what is directly in that folder, as Finder shows it (Open folder in Search): its files here,
 // its folders listed beside them (below). By the range of paths under it, which the index on path answers.
 $dir = rtrim((string)($_GET['dir'] ?? ''), '/');
@@ -186,6 +197,7 @@ if ($only !== 'videos') {
                                (SELECT group_concat(place || '|' || present || '|' || checked, ';') FROM copies WHERE file_id = files.id) AS copies,
                                (SELECT fp || ':' || shot FROM moments WHERE moments.path = files.path AND kind = 'shot' ORDER BY shot LIMIT 1) AS still,
                                (SELECT group_concat(name) FROM person_files pf WHERE pf.path = files.path) AS who,
+                               (SELECT group_concat(name) FROM place_files lf WHERE lf.path = files.path) AS place,
                                lb.vkey, lb.vrank, (SELECT COUNT(*) FROM labels x WHERE x.vkey = lb.vkey) AS versions, lb.label AS what, lb.why AS what_why
                         FROM files LEFT JOIN media ON media.file_id = files.id LEFT JOIN labels lb ON lb.path = files.path$fsql ORDER BY $order LIMIT ? OFFSET ?");
     $bind($st, $fargs);
@@ -303,7 +315,7 @@ if ($dir !== '' && $only === '') {
 
 echo json_encode([
     'moments'  => $moments,
-    'q'        => $asked, 'whoq' => $whoq,
+    'q'        => $asked, 'whoq' => $whoq, 'placeq' => $placeq,
     'total'    => $counts['all'],
     'bytes'    => $bytes,
     'counts'   => $counts,

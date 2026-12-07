@@ -43,6 +43,8 @@ if ($web) try { $result['media'] = media_import(); } catch (Throwable $e) { $res
 // Folders being prepared: start the next proxies, or queue the next describing.
 if ($video) try { $result['prepare'] = prepare_advance(); } catch (Throwable $e) { $result['prepare'] = ['error' => $e->getMessage()]; }
 // Once a day: the database checked, and a good one copied (HOW-IT-WORKS.md → Rushes' own backups).
+// Where footage was shot, as the runner has read it from the files since last time (places.php).
+if ($web) try { require_once __DIR__ . '/places.php'; $result['places'] = places_import(); } catch (Throwable $e) { $result['places'] = ['error' => $e->getMessage()]; }
 if ($web) runner_paths();                       // where the archive is, for the runner (config.php)
 if ($web) try { $result['db_copy'] = db_daily_copy(); } catch (Throwable $e) { $result['db_copy'] = ['error' => $e->getMessage()]; }
 if (isset($result['error'])) http_response_code(503);

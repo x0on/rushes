@@ -20,28 +20,33 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
 <title>Manage &middot; Rushes</title>
 <?php require __DIR__ . '/../head.php'; ?>
 <style>
-  .br-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
-  @media (max-width: 900px) { .br-two { grid-template-columns: 1fr } }
-  .br-bar { display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 12.5px }
-  .br-bar label { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; white-space: nowrap }
-  .br-bar select { width: auto; max-width: 60%; font-size: 12.5px }
+  .br-three { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr minmax(220px, 1fr); gap: 14px }
+  @media (max-width: 1000px) { .br-three { grid-template-columns: 1fr } }
+  .br-three > .panel { min-height: 320px }
   .br-row { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px }
-  .br-row[draggable=true] { cursor: grab }
   .br-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-  .br-row .nm button { all: unset; cursor: pointer; font-weight: 600 }
-  .br-row .nm button:hover, .br-row .nm button:focus-visible { text-decoration: underline }
   .br-row small { color: var(--muted); white-space: nowrap }
-  .br-prop { font-size: 12px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line); background: none; color: inherit; cursor: pointer; white-space: nowrap; max-width: 46%; overflow: hidden; text-overflow: ellipsis }
-  .br-prop:hover, .br-prop:focus-visible { border-color: var(--accent) }
-  .br-dept { padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px }
-  .br-dept.over { outline: 2px solid var(--accent); outline-offset: -2px }
-  .br-dept > b { font-weight: 600 }
-  .br-dept > small { color: var(--muted); margin-left: 6px }
-  .br-put { display: grid; grid-template-columns: 62px 1fr auto; gap: 6px; align-items: center; margin: 8px 0 0 }
-  .br-put input { width: 100%; box-sizing: border-box; font: inherit; font-size: 12.5px; padding: 4px 6px }
-  .br-put .path { grid-column: 1 / -1; font-size: 11.5px; color: var(--muted); overflow-wrap: anywhere }
-  .br-put .path .warn { color: var(--warn, #d9a441) }
-  .br-put button { all: unset; cursor: pointer; padding: 0 6px; color: var(--muted) }
+  .br-row input { width: 58px; font: inherit; font-size: 12.5px; padding: 3px 6px }
+  .br-row input.bad { border-color: var(--warn, #d9a441) }
+  .br-row button.x { all: unset; cursor: pointer; padding: 0 6px; color: var(--muted) }
+  .br-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; padding: 14px }
+  .br-tile { display: block; width: 100%; box-sizing: border-box; position: relative; text-align: left; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; min-height: 74px }
+  .br-tile:hover, .br-tile:focus-visible { border-color: var(--accent) }
+  .br-tile.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent) }
+  .br-tile.on::after { content: "✓"; position: absolute; top: 8px; right: 10px; color: var(--accent); font-weight: 700 }
+  .br-tile[disabled] { opacity: .5; cursor: default }
+  .br-tile b { display: block; font-weight: 600; overflow-wrap: anywhere; padding-right: 16px }
+  .br-tile small { display: block; color: var(--muted); margin-top: 4px }
+  .br-open { all: unset; cursor: pointer; font-size: 11.5px; color: var(--muted); margin-top: 6px; display: inline-block }
+  .br-open:hover, .br-open:focus-visible { text-decoration: underline; color: inherit }
+  .br-hint { padding: 28px 16px; text-align: center; color: var(--muted); font-size: 13px }
+  .br-plus { display: block; margin: 0 auto 10px; width: 44px; height: 44px; border-radius: 10px; border: 1px solid var(--line); background: none; color: inherit; font-size: 24px; cursor: pointer }
+  .br-plus:hover, .br-plus:focus-visible { border-color: var(--accent) }
+  .br-dept { display: block; width: 100%; box-sizing: border-box; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 9px 14px; cursor: pointer }
+  .br-dept:hover, .br-dept:focus-visible { background: color-mix(in srgb, var(--accent) 10%, transparent) }
+  .br-dept small { color: var(--muted); margin-left: 6px }
+  .br-chosen { padding: 22px 16px; text-align: center }
+  .br-chosen b { display: block; font-size: 16px; margin-bottom: 8px }
   .transfer-summary { margin: 16px 0; padding: 20px; border: 1px solid var(--line);
     border-radius: var(--radius); background: var(--surface) }
   .transfer-summary .job-top { display:flex; align-items:baseline; justify-content:space-between; gap:16px; flex-wrap:wrap }
@@ -297,21 +302,24 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
              (db/tidy.php ?bring=). In place of From → To, which has nothing to offer for such a drive. -->
         <div id="brIn" hidden>
           <div class="panel" style="margin-top:8px">
-            <header><b>Bring folders into the archive</b><?= $tip('For a drive that is filling up. Put each folder where it belongs: drag it onto a department, or tick folders and choose one. Rushes proposes a department and a year; you decide. Nothing is copied until you press Copy. Each file is written, read back and compared; a file already there is never replaced. The drive is not touched: when a folder is in the archive whole, Remove takes it off the drive, into its Recently Removed.') ?><span class="n" id="brFree"></span></header>
+            <header><b>Bring folders into the archive</b><?= $tip('For a drive that is filling up. Click the folders to copy, choose the department they go to, press Copy. For another department, do it again. Each file is written, read back and compared; a file already there is never replaced. The drive is not touched: when a folder is in the archive whole, Remove takes it off the drive, into its Recently Removed.') ?><span class="n" id="brFree"></span></header>
             <div style="padding:14px">
-              <div class="br-two">
+              <div class="br-three">
+                <div class="panel">
+                  <header><b>What to copy</b><span class="n" id="brPickSum"></span></header>
+                  <div class="scroll" id="brPick"></div>
+                </div>
                 <div class="panel">
                   <header><b id="brCrumb">On the drive</b><span class="n" id="brLeftSum"></span></header>
-                  <div class="br-bar"><label><input type="checkbox" id="brAll"> all</label>
-                    <select id="brTo" aria-label="Put the ticked folders in"><option value="">Put the ticked in…</option></select></div>
                   <div class="scroll" id="brLeft"></div>
                 </div>
                 <div class="panel">
-                  <header><b>Where they go</b><span class="n" id="brRightSum"></span></header>
+                  <header><b>Where it goes</b></header>
                   <div class="scroll" id="brRight"></div>
                 </div>
               </div>
-              <div class="btns" style="margin-top:12px"><button class="btn" id="brGo" type="button" disabled>Copy</button><span class="note" id="brSaid"></span></div>
+              <div id="brJobs" style="margin-top:12px"></div>
+              <div class="btns" style="margin-top:12px"><button class="btn" id="brGo" type="button" disabled>Copy</button><button class="btn quiet" id="brMore" type="button" hidden>+ Another department</button><span class="note" id="brSaid"></span></div>
             </div>
           </div>
           <div class="panel" style="margin-top:14px" id="brWasBox" hidden>
@@ -541,6 +549,23 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
       </section>
 
       <!-- ══ people (people.php: who is in the footage) ══ -->
+      <!-- ══ places (0.18.6, places.php): where footage was shot, from what a drone or a phone wrote in its file ══ -->
+      <section id="pane-places" hidden>
+        <div class="panel" style="margin-top:8px">
+          <header><b>Places</b> <span class="note">· footage that says where it was shot (original drone flights, phone clips), gathered by spot. A place is in Search once you name it</span></header>
+          <div style="padding:14px">
+            <p class="note" id="plStat" style="margin:0"></p>
+            <p class="note" id="plSaid" role="status" style="margin:8px 0 0;min-height:1.3em"></p>
+            <datalist id="plNames"></datalist>
+          </div>
+          <div id="plNamed"></div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <header><b>Spots with no name yet</b><span class="n" id="plSum"></span></header>
+          <div id="plSpots"></div>
+        </div>
+      </section>
+
       <section id="pane-people" hidden>
         <div class="panel" style="margin-top:8px">
           <header><b>People</b> <span class="note">· faces that look alike, grouped on the helper Mac; nothing is sent anywhere. Nobody is in Search until you name them</span></header>
@@ -793,7 +818,7 @@ const ON_MAC = <?= on_mac() ? 'true' : 'false' ?>, WHERE = ON_MAC ? 'on this Mac
 const CHIP = ON_MAC ? "the Mac's media engine" : 'the video chip';      // what makes the proxies
 const TITLES = { overview: 'Overview', transfers: 'Copying', cache: 'Cache',
                  duplicates: 'Duplicates', describe: 'Describe', drive: 'Drive',
-                 activity: 'Activity', projects: "Editors' projects", people: 'People' };
+                 activity: 'Activity', projects: "Editors' projects", people: 'People', places: 'Places' };
 
 function show(which) {
   pane = which;
@@ -803,7 +828,7 @@ function show(which) {
     else b.removeAttribute('aria-current');
   });
   if (which === 'drive' && !drv) which = pane = 'overview';     // a reload on #drive: which drive is not kept
-  ['transfers', 'duplicates', 'cache', 'describe', 'projects', 'people', 'activity', 'drive'].forEach(function (p) {
+  ['transfers', 'duplicates', 'cache', 'describe', 'projects', 'people', 'places', 'activity', 'drive'].forEach(function (p) {
     $('pane-' + p).hidden = (p !== which);
   });
   // Overview shows the tiles and the cards; a section shows its own thing.
@@ -821,6 +846,7 @@ function show(which) {
   if (which === 'duplicates') { loadDup(); loadRemoved(); }
   if (which === 'transfers') loadCopy();
   if (which === 'people') loadPeople(0);
+  if (which === 'places') loadPlaces();
   if (which === 'drive') { loadDrive(); loadRemoved(); }
   // the drive's bar on top of what was opened for it; its address says so, so a reload or a link comes back to it
   if (!['drive', 'duplicates', 'cache', 'transfers'].includes(which)) dctx = null;
@@ -859,6 +885,50 @@ function route(h) {
   cpWas = { from: arch ? '@archive' : x.path, to: null }; show('transfers'); loadCopy();
 }
 window.addEventListener('hashchange', function () { route(location.hash); });
+// ── Places (places.php): where footage was shot, by the location a drone or a phone wrote in its file ───────
+// A spot is the files shot within 300 m of each other. Rushes gathers them and shows what a person knows a spot
+// by (a still, the folders its files are in, the map); the person names it. Two spots of one name are one place.
+async function loadPlaces() {
+  let d;
+  try { d = await (await fetch('places.php?t=' + Date.now())).json(); } catch (e) { return; }
+  if (d.error) { $('plSaid').textContent = d.error; return; }
+  const num = function (x) { return (+x || 0).toLocaleString(); };
+  $('plStat').textContent = !d.read && !d.todo ? 'No footage from a drone or a phone is in Search yet.'
+    : num(d.with) + ' file' + (d.with === 1 ? ' says' : 's say') + ' where ' + (d.with === 1 ? 'it was' : 'they were') + ' shot, of ' + num(d.read) + ' read so far' +
+      (d.todo ? ' · ' + num(d.todo) + ' still to read (a few hundred a minute, while the Rushes app is open)' : ' · all read') + '.';
+  $('plNames').innerHTML = d.named.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('');
+  $('plNamed').innerHTML = d.named.map(function (x) {
+    return '<div class="br-row"><span class="nm"><b>' + esc(x.name) + '</b> <small>' + num(x.n) + ' file' + (x.n === 1 ? '' : 's') + (x.spots > 1 ? ' · ' + x.spots + ' spots' : '') + '</small></span>' +
+      '<a class="btn quiet" href="find.php?q=' + encodeURIComponent(x.name) + '">Find in Search</a>' +
+      '<button class="btn quiet" type="button" data-forget="' + esc(x.name) + '">Take the name off</button></div>'; }).join('');
+  $('plSum').textContent = d.spots.length ? d.spots.length + (d.spots.length === 300 ? '+' : '') + ' spot' + (d.spots.length === 1 ? '' : 's') : '';
+  $('plSpots').innerHTML = d.spots.length ? d.spots.map(function (x, i) {
+    return '<div class="br-row" style="align-items:flex-start">' +
+      (x.still ? '<img loading="lazy" alt="" style="width:112px;height:63px;object-fit:cover;border-radius:6px;flex:none" src="thumb.php?fp=' + x.still.split(':')[0] + '&shot=' + x.still.split(':')[1] + '">'
+               : '<span style="width:112px;height:63px;flex:none;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;font-size:11px;color:var(--muted)">not described yet</span>') +
+      '<span class="nm" style="white-space:normal"><b>' + num(x.n) + ' file' + (x.n === 1 ? '' : 's') + '</b> <small>in ' + x.folders.map(esc).join(' · ') + '</small><br>' +
+      '<small><a href="https://www.openstreetmap.org/?mlat=' + x.lat + '&mlon=' + x.lon + '#map=17/' + x.lat + '/' + x.lon + '" target="_blank" rel="noopener">See it on a map</a> · ' + x.lat + ', ' + x.lon +
+      ' · <a href="find.php?q=' + encodeURIComponent(x.file.slice(x.file.lastIndexOf('/') + 1)) + '" title="' + esc(x.file) + '">one of them, in Search</a></small></span>' +
+      '<input list="plNames" maxlength="80" placeholder="Name this place" data-i="' + i + '" aria-label="Name this place" style="width:220px">' +
+      '<button class="btn" type="button" data-name="' + i + '">Name it</button></div>'; }).join('')
+    : '<div class="empty">' + (d.with ? 'Every spot has a name.' : 'Nothing to name yet.') + '</div>';
+  const post = async function (body, b) {
+    b.disabled = true;
+    try {
+      const r = await (await fetch('places.php', { method: 'POST', body: new URLSearchParams(body) })).json();
+      if (r.error) throw new Error(r.error);
+      await loadPlaces(); $('plSaid').textContent = r.said;
+    } catch (e) { b.disabled = false; $('plSaid').textContent = 'Did not happen: ' + e.message; }
+  };
+  $('plSpots').querySelectorAll('[data-name]').forEach(function (b) {
+    const inp = $('plSpots').querySelector('input[data-i="' + b.dataset.name + '"]'), x = d.spots[+b.dataset.name];
+    const go = function () { const v = inp.value.trim(); if (!v) { inp.focus(); $('plSaid').textContent = 'Type its name first.'; return; } post({ name: v, lat: x.lat, lon: x.lon }, b); };
+    b.onclick = go; inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  });
+  $('plNamed').querySelectorAll('[data-forget]').forEach(function (b) {
+    b.onclick = function () { if (sure(b, 'Its footage leaves the Place filter and becomes a spot to name again. Nothing else changes.', 'place-off:' + b.dataset.forget)) post({ forget: b.dataset.forget }, b); };
+  });
+}
 // ── People (people.php) ─────────────────────────────────────────────────────
 // A group of faces that look alike, and the person's say over it. Every action answers in words (#ppSaid), and
 // changes only its own card (0.17.1): the list is never asked for again under someone who is working down it.
@@ -1519,12 +1589,18 @@ async function sendQueue(paths, list, btn, was) {
 // ones the helper reports.
 let cpData = null, cpAt = 0, cpWas = { from: null, to: null }, cpLooking = '', cpOptsFor = '';
 const ARCH = '@archive';
-// ── Bring in: a kept drive's folders into the archive, each where a person puts it (db/tidy.php ?bring=) ──────
-// Left: one level of the drive, as the catalogue has it. Right: the departments, and under each what was put there,
-// with its year and its name in the archive (both can be changed). Rushes proposes (the chip on a folder: its
-// department by its name or the folder it is in, its year by its name or its earliest file); a person places.
-let brDir = '', brData = null; const brPut = new Map();      // src -> { src, base, dept, year, name, b, n, guess }
+// ── Bring in: a kept drive's folders into the archive (db/tidy.php ?bring=) ───────────────────────────────────
+// Three boxes, one thing each (0.18.7): the middle is one level of the drive, as the catalogue has it; a click on a
+// folder puts it in "What to copy" (left); "Where it goes" (right) is one department for all of them. Several
+// folders, one department. "+ Another department" sets that pair aside in a list under the boxes (each line: its
+// folders → its department, so the two never mix) and empties the boxes for the next; Copy asks for all of them.
+// Each folder keeps its own year (Rushes'
+// proposal: the year in its name, or its earliest file), which can be changed on the left.
+let brDir = '', brData = null, brDept = '', brChoosing = false; const brPut = new Map();   // src -> { src, name, year, b, dept (proposed) }
+let brJobs = [];                                    // sets made ready with "+ Another department": [{ dept, items }], each kept apart
+const brIn = function (p) { return brJobs.find(function (j) { return j.items.some(function (x) { return x.src === p; }); }); };
 const brNum = function (x) { return (+x || 0).toLocaleString(); };
+const brYear = function (y) { return /^(199\d|20[0-3]\d)$/.test(y); };
 async function loadBring(dir, quiet) {
   let d;
   try { d = await (await fetch('tidy.php?bring=' + encodeURIComponent(dir) + '&t=' + Date.now())).json(); } catch (e) { return; }
@@ -1532,92 +1608,86 @@ async function loadBring(dir, quiet) {
   if (quiet && brData && d.dir === brData.dir) { brData.was = d.was; brData.free = d.free; drawBringWas(); return; }   // only what changes by itself: typing is not interrupted
   brDir = d.dir; brData = d; drawBring();
 }
-function brPlace(paths, dept) {
-  paths.forEach(function (p) {
-    const f = (brData.folders || []).find(function (x) { return x.path === p; }); if (!f || f.asked) return;
-    brPut.set(p, { src: p, base: f.name, dept: dept || f.dept, year: f.year || '', name: f.name, b: f.b, n: f.n, guess: !dept && !f.sure });
-  });
-  drawBring();
-}
 function drawBring() {
   const d = brData, top = d.dir === d.root;
   $('brCrumb').innerHTML = (top ? '' : '<button class="btn quiet" type="button" id="brUp" title="Up one folder" style="padding:2px 8px;margin-right:6px">&larr;</button>') +
     esc(d.drive + (top ? '' : d.dir.slice(d.root.length)));
   if (!top) $('brUp').onclick = function () { loadBring(d.up); };
-  const left = d.folders.filter(function (f) { return !brPut.has(f.path); });
-  $('brLeftSum').textContent = left.length + ' folder' + (left.length === 1 ? '' : 's') + (d.loose ? ' · ' + brNum(d.loose) + ' loose file' + (d.loose === 1 ? '' : 's') : '');
-  $('brTo').innerHTML = '<option value="">Put the ticked in…</option>' + d.depts.map(function (x) { return '<option>' + esc(x) + '</option>'; }).join('');
-  $('brAll').checked = false;
-  $('brLeft').innerHTML = !d.shelf ? '<div class="empty">Choose where departments live first: Manage → Setup → Archive structure.</div>'
-    : left.length ? left.map(function (f) {
-      const prop = f.asked ? '<small>asked for</small>'
-        : f.isdept ? '<small title="This folder is a department\'s own: what is in it are the jobs">a department: open it</small>'
-        : f.dept ? '<button class="br-prop" type="button" data-prop="' + esc(f.path) + '" title="Put it there (you can change it on the right)">&rarr; ' + esc(f.dept) + (f.year ? ' · ' + esc(f.year) : '') + (f.sure ? '' : ' ?') + '</button>' : '';
-      return '<div class="br-row"' + (f.asked ? '' : ' draggable="true"') + ' data-path="' + esc(f.path) + '">' +
-        '<input type="checkbox" data-tick="' + esc(f.path) + '" aria-label="' + esc(f.name) + '"' + (f.asked ? ' disabled' : '') + '>' +
-        '<span class="nm"><button type="button" data-open="' + esc(f.path) + '" title="Open ' + esc(f.name) + '">' + esc(f.name) + '</button></span>' +
-        '<small>' + (f.v ? brNum(f.v) + ' video' + (f.v === 1 ? '' : 's') + ' · ' : '') + tb(f.b) + '</small>' + prop + '</div>'; }).join('')
-    : '<div class="empty">' + (d.folders.length ? 'Every folder here has its place, on the right.' : 'No folders here' + (d.loose ? ': only files. Go up, and place this folder itself.' : '.')) + '</div>';
+  $('brLeftSum').textContent = d.folders.length + ' folder' + (d.folders.length === 1 ? '' : 's') + (d.loose ? ' · ' + brNum(d.loose) + ' loose file' + (d.loose === 1 ? '' : 's') : '');
+  // the middle: the drive's folders. A click chooses one (again: takes it out); "open" looks inside it.
+  $('brLeft').innerHTML = !d.shelf ? '<div class="br-hint">Choose where departments live first: Manage → Setup → Archive structure.</div>'
+    : d.folders.length ? '<div class="br-tiles">' + d.folders.map(function (f) {
+      const j = brIn(f.path);
+      return '<div><button type="button" class="br-tile' + (brPut.has(f.path) ? ' on' : '') + '" data-pick="' + esc(f.path) + '"' + (f.asked || j ? ' disabled' : '') + ' aria-pressed="' + brPut.has(f.path) + '">' +
+        '<b>' + esc(f.name) + '</b><small>' + (f.asked ? 'asked for' : j ? '&rarr; ' + esc(j.dept) : (f.v ? brNum(f.v) + ' video' + (f.v === 1 ? '' : 's') + ' · ' : '') + tb(f.b)) + '</small></button>' +
+        '<button type="button" class="br-open" data-open="' + esc(f.path) + '">open &rsaquo;</button></div>'; }).join('') + '</div>'
+    : '<div class="br-hint">No folders here' + (d.loose ? ': only files. Go back, and click this folder itself.' : '.') + '</div>';
   $('brLeft').querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { loadBring(b.dataset.open); }; });
-  $('brLeft').querySelectorAll('[data-prop]').forEach(function (b) { b.onclick = function () { brPlace([b.dataset.prop], ''); }; });
-  const ticked = function () { return Array.from($('brLeft').querySelectorAll('[data-tick]:checked')).map(function (x) { return x.dataset.tick; }); };
-  $('brLeft').querySelectorAll('.br-row[draggable]').forEach(function (r) {
-    r.ondragstart = function (e) { const t = ticked(); e.dataTransfer.setData('text/plain', JSON.stringify(t.indexOf(r.dataset.path) >= 0 ? t : [r.dataset.path])); e.dataTransfer.effectAllowed = 'copy'; };
-  });
-  $('brAll').onchange = function () { $('brLeft').querySelectorAll('[data-tick]:not(:disabled)').forEach(function (x) { x.checked = $('brAll').checked; }); };
-  $('brTo').onchange = function () { const t = ticked(), to = $('brTo').value; $('brTo').value = '';
-    if (!to) return; if (!t.length) { $('brSaid').textContent = 'Tick the folders first.'; return; } brPlace(t, to); };
-  // the right: every department a place to drop on; what was put in it under it
-  const by = {}; brPut.forEach(function (x) { (by[x.dept] = by[x.dept] || []).push(x); });
-  $('brRight').innerHTML = d.depts.map(function (dep) {
-    const mine = by[dep] || [];
-    return '<div class="br-dept" data-dept="' + esc(dep) + '"><b>' + esc(dep) + '</b>' + (mine.length ? '<small>' + mine.length + '</small>' : '') +
-      mine.map(function (x) {
-        const bad = !/^(199\d|20[0-3]\d)$/.test(x.year);
-        return '<div class="br-put" data-src="' + esc(x.src) + '">' +
-          '<input data-y inputmode="numeric" maxlength="4" value="' + esc(x.year) + '" placeholder="year" aria-label="Year for ' + esc(x.base) + '">' +
-          '<input data-n maxlength="80" value="' + esc(x.name) + '" aria-label="Its name in the archive">' +
-          '<button type="button" data-x title="Take it out: back to the left">×</button>' +
-          '<span class="path">' + esc(x.base) + ' · ' + tb(x.b) + ' &rarr; ' + esc(dep) + ' / <span data-yy>' + (bad ? '<span class="warn">year?</span>' : esc(x.year)) + '</span> / <span data-nn>' + esc(x.name) + '</span>' +
-          (x.guess ? ' · <span class="warn">a guess: check it</span>' : '') + '</span></div>'; }).join('') + '</div>'; }).join('');
-  $('brRight').querySelectorAll('.br-dept').forEach(function (el) {
-    el.ondragover = function (e) { e.preventDefault(); el.classList.add('over'); };
-    el.ondragleave = function () { el.classList.remove('over'); };
-    el.ondrop = function (e) { e.preventDefault(); el.classList.remove('over');
-      let ps = []; try { ps = JSON.parse(e.dataTransfer.getData('text/plain')); } catch (x) {}
-      if (Array.isArray(ps) && ps.length) brPlace(ps, el.dataset.dept); };
-  });
-  $('brRight').querySelectorAll('.br-put').forEach(function (el) {
+  $('brLeft').querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () {
+    const f = d.folders.find(function (x) { return x.path === b.dataset.pick; });
+    if (brPut.has(f.path)) brPut.delete(f.path); else brPut.set(f.path, { src: f.path, name: f.name, year: f.year || '', b: f.b, dept: f.dept || '' });
+    drawBring(); }; });
+  // the left: what was chosen, each with its year
+  const all = Array.from(brPut.values());
+  $('brPick').innerHTML = all.length ? all.map(function (x) {
+    return '<div class="br-row" data-src="' + esc(x.src) + '"><span class="nm" title="' + esc(x.src) + '"><b>' + esc(x.name) + '</b> <small>' + tb(x.b) + '</small></span>' +
+      '<input data-y inputmode="numeric" maxlength="4" value="' + esc(x.year) + '" placeholder="year" title="The year it is filed under" aria-label="Year for ' + esc(x.name) + '"' + (brYear(x.year) ? '' : ' class="bad"') + '>' +
+      '<button type="button" class="x" data-x title="Take it out">×</button></div>'; }).join('')
+    : '<div class="br-hint">Click a folder in the middle<br>to put it here.</div>';
+  $('brPick').querySelectorAll('.br-row').forEach(function (el) {
     const x = brPut.get(el.dataset.src);
-    el.querySelector('[data-y]').oninput = function () { x.year = this.value.trim(); x.guess = false;
-      el.querySelector('[data-yy]').innerHTML = /^(199\d|20[0-3]\d)$/.test(x.year) ? esc(x.year) : '<span class="warn">year?</span>'; brFoot(); };
-    el.querySelector('[data-n]').oninput = function () { x.name = this.value; el.querySelector('[data-nn]').textContent = x.name.trim(); brFoot(); };
+    el.querySelector('[data-y]').oninput = function () { x.year = this.value.trim(); this.classList.toggle('bad', !brYear(x.year)); brFoot(); };
     el.querySelector('[data-x]').onclick = function () { brPut.delete(x.src); drawBring(); };
   });
+  // the right: one department. Empty until chosen; the one Rushes would propose for these folders is first in the list.
+  const guess = {}; all.forEach(function (x) { if (x.dept) guess[x.dept] = (guess[x.dept] || 0) + 1; });
+  const best = Object.keys(guess).sort(function (a, b) { return guess[b] - guess[a]; })[0] || '';
+  if (brDept && d.depts.indexOf(brDept) < 0) brDept = '';
+  $('brRight').innerHTML = brChoosing || (!brDept && all.length)
+    ? (best ? [best] : []).concat(d.depts.filter(function (x) { return x !== best; })).map(function (x) {
+        return '<button type="button" class="br-dept" data-dept="' + esc(x) + '">' + esc(x) + (x === best ? '<small>suggested</small>' : '') + '</button>'; }).join('')
+    : brDept ? '<div class="br-chosen"><b>' + esc(brDept) + '</b><button class="btn quiet" type="button" id="brChange">Change</button></div>'
+    : '<div class="br-hint"><button type="button" class="br-plus" id="brChange" aria-label="Choose a department">+</button>Choose the department<br>they go to.</div>';
+  $('brRight').querySelectorAll('[data-dept]').forEach(function (b) { b.onclick = function () { brDept = b.dataset.dept; brChoosing = false; drawBring(); }; });
+  if ($('brChange')) $('brChange').onclick = function () { brChoosing = true; drawBring(); };
+  // under the boxes: the sets already made ready, each its folders and its department
+  $('brJobs').innerHTML = (brJobs.length ? '<div class="note" style="padding:0 14px 4px">Ready to copy:</div>' : '') + brJobs.map(function (j, i) {
+    return '<div class="br-row"><span class="nm" title="' + esc(j.items.map(function (x) { return x.name; }).join(', ')) + '"><b>' + esc(j.items.map(function (x) { return x.name; }).join(', ')) + '</b></span>' +
+      '<small>' + j.items.length + ' folder' + (j.items.length === 1 ? '' : 's') + ' · ' + tb(j.items.reduce(function (a, x) { return a + x.b; }, 0)) + ' &rarr; <b>' + esc(j.dept) + '</b></small>' +
+      '<button type="button" class="x" data-drop="' + i + '" title="Take this one out">×</button></div>'; }).join('');
+  $('brJobs').querySelectorAll('[data-drop]').forEach(function (b) { b.onclick = function () { brJobs.splice(+b.dataset.drop, 1); drawBring(); }; });
   brFoot(); drawBringWas();
 }
-// the button: how many and how much, against the room the archive has; never pressed with a year or a name missing
+$('brMore').onclick = function () { brJobs.push({ dept: brDept, items: Array.from(brPut.values()) }); brPut.clear(); brDept = ''; drawBring(); };
+// the button: how many, how much and where, against the room the archive has; never pressed with a year or the department missing
 function brFoot() {
   const all = Array.from(brPut.values()), b = all.reduce(function (a, x) { return a + x.b; }, 0);
-  const bad = all.filter(function (x) { return !/^(199\d|20[0-3]\d)$/.test(x.year) || !x.name.trim(); }).length;
-  $('brRightSum').textContent = all.length ? all.length + ' placed · ' + tb(b) : 'drag a folder onto a department';
+  const bad = all.filter(function (x) { return !brYear(x.year); }).length;
+  $('brPickSum').textContent = all.length ? all.length + ' folder' + (all.length === 1 ? '' : 's') + ' · ' + tb(b) : '';
   $('brFree').textContent = brData.free ? tb(brData.free) + ' free on the archive' : '';
-  $('brGo').disabled = !all.length || !!bad;
-  if (!brAsking) $('brGo').textContent = all.length ? 'Copy ' + all.length + ' folder' + (all.length === 1 ? '' : 's') + ' · ' + tb(b) : 'Copy';
-  if (all.length) $('brSaid').innerHTML = bad ? bad + ' still need' + (bad === 1 ? 's' : '') + ' a year or a name.'
-    : brData.free && b > brData.free ? '<span style="color:var(--bad, #e2675b)">More than the archive has free (' + tb(brData.free) + '). It may need less: what is already there is not copied again.</span>'
-    : 'Nothing is copied until you press Copy.';
+  const ready = all.length && !bad && brDept, set = brJobs.reduce(function (a, j) { return a.concat(j.items); }, []);
+  const n = set.length + all.length, tot = b + set.reduce(function (a, x) { return a + x.b; }, 0);
+  $('brMore').hidden = !ready;
+  $('brGo').disabled = !n || (all.length && !ready);
+  if (!brAsking) $('brGo').textContent = n ? 'Copy ' + n + ' folder' + (n === 1 ? '' : 's') + ' · ' + tb(tot) + (brDept && !set.length ? ' into ' + brDept : '') : 'Copy';
+  if (all.length) $('brSaid').innerHTML = !brDept ? 'Now choose the department, on the right.'
+    : bad ? bad + ' still need' + (bad === 1 ? 's' : '') + ' a year (on the left).'
+    : brData.free && tot > brData.free ? '<span style="color:var(--bad, #e2675b)">More than the archive has free (' + tb(brData.free) + '). It may need less: what is already there is not copied again.</span>'
+    : 'Each goes to ' + esc(brDept) + ' / its year / its name. Nothing is copied until you press Copy.';
+  else if (set.length) $('brSaid').textContent = 'Choose folders for the next department, or press Copy.';
+  else if (!brAsking && !/✓|Did not/.test($('brSaid').textContent)) $('brSaid').textContent = '';
 }
 let brAsking = false;
 $('brGo').onclick = async function () {
-  const b = this, all = Array.from(brPut.values());
+  const b = this, all = brJobs.reduce(function (a, j) { return a.concat(j.items.map(function (x) { return Object.assign({}, x, { to: j.dept }); })); }, [])
+    .concat(Array.from(brPut.values()).map(function (x) { return Object.assign({}, x, { to: brDept }); }));
   if (!sure(b, 'Each folder is copied into its place, checked file by file. Nothing on the drive changes.', 'bring-go')) return;
   brAsking = true; b.disabled = true; b.textContent = 'asking…';
   try {
     const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams({ bring: '1',
-      picks: JSON.stringify(all.map(function (x) { return { src: x.src, dept: x.dept, year: x.year, name: x.name.trim() }; })) }) })).json();
+      picks: JSON.stringify(all.map(function (x) { return { src: x.src, dept: x.to, year: x.year, name: x.name }; })) }) })).json();
     if (r.error) throw new Error(r.error);
-    brPut.clear(); brAsking = false;
+    brPut.clear(); brJobs = []; brDept = ''; brAsking = false;
     $('brSaid').textContent = 'Asked ✓ ' + r.queued + ' folder' + (r.queued === 1 ? '' : 's') + ', one at a time. The list below and Overview say how far each is.';
     await loadBring(brDir); $('brSaid').textContent = 'Asked ✓ ' + r.queued + ' folder' + (r.queued === 1 ? '' : 's') + ', one at a time. The list below and Overview say how far each is.';
   } catch (e) { brAsking = false; brFoot(); $('brSaid').textContent = 'Did not happen: ' + e.message; }

@@ -19,10 +19,10 @@ const qs = fs.readFileSync(0, 'utf8').split('\n').filter(Boolean);
     const diff = [];
     const eq = (what, x, y) => { if (JSON.stringify(x) !== JSON.stringify(y)) diff.push(what + ': ' + JSON.stringify(x).slice(0, 300) + ' != ' + JSON.stringify(y).slice(0, 300)); };
     if (a.shots) { eq('shots n', a.shots.length, b.shots.length); a.shots.forEach((r, i) => { const p = pickRow(r, b.shots[i] || {}); Object.keys(p).forEach(k => eq('shot ' + i + ' ' + k, p[k][0], p[k][1])); }); }
-    else if (a.years) { eq('years', a.years.map(y => y.year), b.years.map(y => y.year)); eq('moods', a.moods, b.moods); eq('who', (a.who || []).map(w => [w.name, +w.n]), (b.who || []).map(w => [w.name, +w.n])); }
+    else if (a.years) { eq('years', a.years.map(y => y.year), b.years.map(y => y.year)); eq('moods', a.moods, b.moods); eq('who', (a.who || []).map(w => [w.name, +w.n]), (b.who || []).map(w => [w.name, +w.n])); eq('places', (a.places || []).map(w => [w.name, +w.n]), (b.places || []).map(w => [w.name, +w.n])); }
     else if (a.error || b.error) eq('error', a.error, b.error);
     else {
-      ['total', 'bytes', 'offset', 'limit'].forEach(k => eq(k, a[k], b[k])); eq('whoq', a.whoq || [], b.whoq || []); eq('counts', Object.entries(a.counts).sort(), Object.entries(b.counts).sort());
+      ['total', 'bytes', 'offset', 'limit'].forEach(k => eq(k, a[k], b[k])); eq('whoq', a.whoq || [], b.whoq || []); eq('placeq', a.placeq || [], b.placeq || []); eq('counts', Object.entries(a.counts).sort(), Object.entries(b.counts).sort());
       eq('rows n', a.rows.length, b.rows.length);
       eq('dir', a.dir, b.dir); eq('dirs', JSON.stringify(a.dirs), JSON.stringify(b.dirs));
       a.rows.forEach((r, i) => { const p = pickRow(r, b.rows[i] || {}); Object.keys(p).forEach(k => eq('row ' + i + ' ' + k, p[k][0], p[k][1])); });

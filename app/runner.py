@@ -190,6 +190,9 @@ def viewer_lists(cat, root, out, say=print, places=()):
     # Names only: no faces, no groups. A catalogue from before People has no such table.
     who = ("(SELECT group_concat(name, char(30)) FROM person_files pf WHERE pf.path = f.path)"
            if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'person_files'").fetchone() else "NULL")
+    # and where it was shot, by the names given in Manage → Places (0.18.6): the same way
+    who += ", " + ("(SELECT group_concat(name, char(30)) FROM place_files lf WHERE lf.path = f.path)"
+                   if db.execute("SELECT 1 FROM sqlite_master WHERE name = 'place_files'").fetchone() else "NULL")
     write("files", db.execute("""SELECT f.path, m.camera, m.reel, f.kind, f.bytes, f.year, f.event, f.dept, m.width, m.height, m.fps, m.codec,
             m.duration, m.proxy_at, m.recorded, m.timecode, m.asis, l.label, l.vkey, l.vrank,
             (SELECT COUNT(*) FROM labels x WHERE x.vkey = l.vkey), f.id, """ + who + """
@@ -203,6 +206,17 @@ def viewer_lists(cat, root, out, say=print, places=()):
     os.replace(os.path.join(out, "info.js.part"), os.path.join(out, "info.js"))
     db.close()
     return info
+
+
+def gps_of(report):
+    """-> (latitude, longitude) as a camera wrote them in a file, from ffmpeg's report of it, or (None, None).
+    "location: +25.8454-080.3786+93.2" (a drone; ISO 6709: degrees, then degrees, then how high) and
+    "com.apple.quicktime.location.ISO6709: +25.8465-080.3812+001.576/" (a phone). 0, 0 is a clock never set."""
+    m = re.search(r"(?:\blocation(?:-\w+)?|com\.apple\.quicktime\.location\.ISO6709)\s*:\s*([+-]\d{1,2}(?:\.\d+)?)([+-]\d{1,3}(?:\.\d+)?)", report)
+    if not m:
+        return None, None
+    lat, lon = float(m.group(1)), float(m.group(2))
+    return (lat, lon) if abs(lat) <= 90 and abs(lon) <= 180 and (lat or lon) else (None, None)
 
 
 def archive_ok(a, web):
@@ -732,6 +746,8 @@ class Runner:
         self.dbcopy()
         try: self.viewer()
         except Exception as e: self.say(f"the Viewer was not made: {e}")
+        try: self.places_pass()
+        except Exception as e: self.say(f"where footage was shot was not read: {e}")
         self.exposed()
         if not self.stalled:                             # a whole minute without a stall: the count starts again
             try: os.remove(self.p("video-stalls.txt"))
@@ -781,6 +797,34 @@ class Runner:
         if ok:
             self.write("viewer-made", stamp)
             self.say(f"the Viewer written to the archive (Rushes Viewer.html): {info['files']:,} videos and pictures, {info['moments']:,} described moments")
+
+    def places_pass(self, budget=40):
+        """Where footage was shot (0.18.6, db/places.php): the location a drone or a phone wrote in its file, read
+        from the file's own header, a few minutes' worth a minute, and added to gps.tsv (path, latitude, longitude;
+        both empty: it has none). Rushes says which files to read (?todo=1: the ones a drone or a phone made, not
+        read yet), from where the last look stopped (after=), so a drive that is away never holds up the rest:
+        a file that is not there now is passed by and asked for again the next time round."""
+        ff = self.ffmpeg()
+        if not ff or not self.may_v():
+            return
+        after = getattr(self, "gps_after", "")
+        todo = [l for l in self.get("/db/places.php?todo=1&after=" + urllib.parse.quote(after), 30).split("\n") if l.startswith("/")]
+        if not todo:
+            self.gps_after = ""; return                  # the end of the list: from the top again, next minute
+        t0 = time.time(); n = hit = 0
+        with open(self.p("gps.tsv"), "a", encoding="utf-8", errors="surrogateescape") as out:
+            for src in todo:
+                if time.time() - t0 > budget: break
+                self.gps_after = src
+                if not os.path.isfile(src): continue
+                try:
+                    rep = subprocess.run([ff, "-hide_banner", "-nostdin", "-i", src], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True, errors="replace", timeout=30).stderr
+                except (subprocess.TimeoutExpired, OSError):
+                    continue                             # a file that does not answer: tried again the next time round
+                lat, lon = gps_of(rep)
+                out.write(f"{src}\t{'' if lat is None else lat}\t{'' if lon is None else lon}\n"); out.flush()
+                n += 1; hit += lat is not None
+        if n: self.log(f"where footage was shot: {n} files read, {hit} say where")
 
     def viewer_places(self, a):
         """The places outside the archive that Search has, as the Viewer needs them: where each is, the key its

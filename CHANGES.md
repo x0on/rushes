@@ -3,6 +3,25 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.7 — December 2026
+
+- **Bringing folders in from a drive, made simple.** The page had tick boxes, a list to choose from, dragging and proposals all at once. Now it is three boxes:
+  - **Middle: the drive's folders.** Click one and it goes into **What to copy**, on the left (click again, or ×, takes it out). "open" looks inside a folder.
+  - **Right: Where it goes.** Press **+** and choose one department. The one Rushes would propose is first in the list, marked "suggested".
+  - **Copy** says how many folders, how much, and where. Each folder keeps its year (Rushes proposes it; change it on the left).
+  - **+ Another department** sets those folders and their department aside, in a line under the boxes ("Ready to copy: … → department"), and empties the boxes for the next. Each line keeps its own folders and its own department, so they never mix. Copy asks for all of them.
+- What it does is as before: the careful copy, nothing on the drive changes, Remove from the drive and Put back after. Gone: dragging, the tick boxes, and giving a folder another name in the archive.
+
+## 0.18.6 — December 2026
+
+- **Places: where the footage was shot.** A drone and a phone write the spot they filmed from in each file. Rushes now reads it, and footage shot within about 300 metres is one spot.
+  - **Manage → Places** lists the spots, the busiest first: a still, how many files, the folders they are in, and a link to see it on a map. **Name it** ("Central Park"), as you name a face. Two spots given the same name are one place.
+  - **Search** has a **Place** filter, and a place's name typed among the words finds its footage ("central park drone"). A file's panel says **Where it was shot**; a click shows all the footage from there.
+  - Footage shot there later gets the name by itself. **Take the name off** undoes it.
+  - The **Viewer** has the same filter and names (written again once a day). In the **Premiere panel**, type the place's name.
+- It reads a few hundred files a minute in the background, on the Mac, with the same tool that makes the previews; Places says how far it is. Nothing is sent anywhere: the map link opens OpenStreetMap only when you click it.
+- Limits: only original drone flights and phone clips say where they were shot. Finished exports, the Osmo Pocket and the cameras do not, and photos are not read yet. A drive that is away is read when it is back.
+
 ## 0.18.5 — December 2026
 
 - **Bring folders of a drive into the archive, each where you put it.** For a drive that is filling up, with jobs for several departments on it. On the drive's page, **Copy** now opens this (before, with drives kept where they are, it offered nothing: From and To were both the archive):

@@ -2,6 +2,7 @@
 verify.sh), on a pretend drive, with a Mac's stat (BSD: -f, no -c) and the
 awk macOS has (original-awk, when installed). Run: python3 -m unittest test_mac_runner
 Nothing outside a temporary folder is touched."""
+import urllib.parse
 import json, os, shutil, stat, sys, tempfile, unittest, unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -188,6 +189,26 @@ class MacJobs(unittest.TestCase):
         self.assertIn("\tAna\tRemoved 1 cache files into Recently Removed", said)
         self.assertIn("1 left on " + os.path.basename(self.a) + ": it would not be written to (Permission denied)", said)
         self.assertTrue(os.path.isfile(cop) and not os.path.exists(cfa))
+
+    def test_where_footage_was_shot_is_read_from_the_file_and_a_file_away_is_passed_by(self):
+        """0.18.6: the location a drone or a phone wrote in its file, read a few at a time into gps.tsv; a file with
+        none is written down too (not read twice); one that is not there now is passed by, and asked for again later."""
+        a = self.put("Parks/DJI_0001.MP4", b"a"); b = self.put("Parks/IMG_0002.MOV", b"b"); c = self.put("Parks/IMG_0003.MOV", b"c")
+        gone = os.path.join(self.a, "Parks", "DJI_0000.MP4")
+        ff = os.path.join(self.t, "ffmpeg")
+        open(ff, "w").write("#!/bin/sh\nfor x; do f=$x; done\ncase \"$f\" in\n*DJI_0001*) echo '    location        : +25.845403-80.378566+93.200' >&2 ;;\n"
+                            "*IMG_0002*) echo '  com.apple.quicktime.location.ISO6709: +25.8465-080.3812+001.576/' >&2 ;;\n*) echo '  creation_time : 2024-01-01' >&2 ;;\nesac\nexit 1\n")
+        os.chmod(ff, 0o755); asked = []
+        def get(path, timeout):
+            asked.append(path); return "\n".join([gone, a, b, c]) if path.endswith("after=") else ""
+        with unittest.mock.patch.object(self.r, "ffmpeg", return_value=ff), unittest.mock.patch.object(self.r, "get", side_effect=get):
+            self.r.places_pass()
+            rows = [l.split("\t") for l in open(os.path.join(self.web, "gps.tsv")).read().splitlines()]
+            self.assertEqual(rows, [[a, "25.845403", "-80.378566"], [b, "25.8465", "-80.3812"], [c, "", ""]])
+            self.assertEqual(self.r.gps_after, c)
+            self.r.places_pass()                               # nothing after the last: from the top again the next minute
+            self.assertIn(urllib.parse.quote(c), asked[-1]); self.assertEqual(self.r.gps_after, "")
+        self.assertEqual(len(open(os.path.join(self.web, "gps.tsv")).read().splitlines()), 3)
 
     def test_a_removal_with_no_list_says_so_and_never_removed_0(self):
         """0.18.1: the page's list was never written (its sign-in was asked too late), and Activity said "Removed 0 cache files"."""
