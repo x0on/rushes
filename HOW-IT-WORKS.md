@@ -559,6 +559,25 @@ VPN (INSTALL.md).
 With nothing chosen, the page says what it is for. Cards and new shoots come
 in through Ingest, not here.
 
+#### Folders of a drive kept where it is: Bring in (0.18.5)
+
+A drive in Rushes that stays where it is (a USB drive of jobs) has no From → To: on its page, **Copy** is **Bring
+folders into the archive**. Left, one level of the drive from the catalogue (`db/tidy.php ?bring=<folder>`), each
+folder with a proposal: the department of its own name or of the nearest folder above it (`dept_guess()`), the year
+in its name or the earliest its files carry. Right, the departments; a folder is put in one by its proposal, by a
+drag, or by ticking and choosing. Its year and its name there can be changed. **Copy** (`POST bring=1 picks=…`)
+checks each again (a folder of a drive in Rushes, a department of the plan, a year, a name fit for a folder) and
+asks the helper with the line a card's Ingest uses: `ingest <folder> <archive>/<department>/<year>/<name>`
+(`ingest.py --source --into`: the careful copy, layout kept, a file already there and the same passed by, a
+different one left untouched). `bring.tsv` keeps what was asked and by whom; `ingest-history.tsv` says what became
+of it. A place the helper has filled before is refused (its record of what is done is by where a copy went).
+
+**Remove from the drive** is offered when the helper says copied (`POST bring_out=<folder>` writes `bring-out.tsv`;
+the runner's `bring-out` job, `runner.py bring_out()`): a file goes into the drive's Recently Removed
+(`_brought-in`) only when its copy is in the archive with the same size and time; the rest stay and are counted.
+`bring-moves.tsv` records each, and **Put back** (`bring-back`) returns them. `tests/test_bring.sh`, and
+`test_mac_runner.py` for the runner.
+
 #### Folders from an old server
 
 For bringing over a whole server, folder by folder:
