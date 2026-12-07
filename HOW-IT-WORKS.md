@@ -590,7 +590,7 @@ browser's localStorage so a reload does not start again).
 
 **Remove from the drive** is offered when the helper says copied (`POST bring_out=<folder>` adds a line to
 `bring-out.tsv`: several can be asked one after another, the runner takes the list whole (`bring-out.doing`) and
-reads only the drives again after it, not the archive; the row says "leaving…" meanwhile; 0.18.11;
+reads only the drives again after it, not the archive; the row says "removing from <the drive>…" meanwhile; 0.18.11;
 the runner's `bring-out` job, `runner.py bring_out()`): a file goes into the drive's Recently Removed
 (`_brought-in`) only when its copy is in the archive with the same size and time; the rest stay and are counted.
 `bring-moves.tsv` records each, and **Put back** (`bring-back`) returns them. `tests/test_bring.sh`, and
@@ -1809,6 +1809,8 @@ suggests keeping things a week, in case something was needed; the line says
 "suggested to keep 4 more days", then "ready to delete". Delete All is there
 all the time. It asks first, in a box of its own, which says when the week is not
 over yet. Once confirmed (`empty()` in `runner.py`, the `empty` job):
+what was brought into the archive and then taken off its drive (`bring-moves.tsv`) goes when its copy is in the
+archive still, of the same size (found through `bring.tsv`; 0.18.12, before it was kept as unknown);
 
 - **a duplicate is deleted only if every byte of it is still the same as the
   copy that stays.** Waiting a week proves nothing about that copy: if it

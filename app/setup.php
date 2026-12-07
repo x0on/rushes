@@ -741,7 +741,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
               b.onclick = async function () {
                 // Pairing another Mac takes work away from the one paired now: asked twice.
                 if (paired && !(await window.askFirst({ title: 'Pair another helper?', body: 'The Mac paired now gets no more work from Rushes.', go: 'Pair a helper' }))) return;
-                b.disabled = true; b.textContent = 'Asking …';
+                b.disabled = true; b.textContent = 'Starting…';
                 try {
                   var r = await (await fetch('/db/pair.php', {method: 'POST', body: new URLSearchParams({action: 'start'})})).json();
                   if (r.error) throw new Error(r.error);
@@ -986,7 +986,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
           b.onclick = async function () {
             var nm = nameIn.value.trim();
             if (!nm) { said.textContent = 'Type the computer\'s name first: its folder in Projects carries it.'; nameIn.focus(); return; }
-            b.disabled = true; b.textContent = 'Asking …';
+            b.disabled = true; b.textContent = 'Starting…';
             try {
               var r = await (await fetch('/db/pair.php', {method: 'POST', body: new URLSearchParams({action: 'start', role: 'watcher', name: nm})})).json();
               if (r.error) throw new Error(r.error);
@@ -1151,7 +1151,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
           var d = await (await fetch('/db/state.php?t=' + Date.now())).json(), tq = d.queued || [];
           $('toolState').innerHTML =
             (d.running ? '<p><span class="spin"></span>Running: <b>' + esc(TOOL[d.running] || d.running_said || d.running) + '</b>' + (d.progress && d.progress.said ? ' · ' + esc(d.progress.said) : d.progress && d.progress.pct != null ? ' · ' + d.progress.pct + '%' : '') + '</p>' : '') +
-            (tq.length ? '<p>Asked: <b>' + tq.map(function (x) { return esc(TOOL[x] || x); }).join(', ') + '</b> — it starts at the next turn, within a minute</p>' : '') +
+            (tq.length ? '<p>Next: <b>' + tq.map(function (x) { return esc(TOOL[x] || x); }).join(', ') + '</b> — it starts at the next turn, within a minute</p>' : '') +
             (!d.running && !tq.length ? '<p>Nothing running ✓</p>' : '') +
             (d.gpu_test ? '<div style="margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:8px"><b>Video chip test</b> · ' +
               (d.running === 'gpu-test' ? 'running now' : 'finished ' + new Date(d.gpu_test.at * 1000).toLocaleString()) +
@@ -1164,7 +1164,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
         b.onclick = async function () {
           var t = b.dataset.t, was = b.textContent.replace(/^Sure\? /, '');
           if (b.dataset.ask && !sure(b, b.dataset.ask, 'act:' + t)) return;     // asked on the button itself
-          b.disabled = true; b.textContent = t === 'import' ? 'Rebuilding search…' : 'Asking…';
+          b.disabled = true; b.textContent = t === 'import' ? 'Rebuilding search…' : 'Starting…';
           try {
             if (t === 'import') {       // the same rebuild the runner does; the old search keeps working until the new one is complete
               var r = await (await fetch('/db/import.php?part=web&force=1', {method: 'POST', signal: AbortSignal.timeout(900000)})).json();
@@ -1172,7 +1172,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
                             : r.state === 'updating' ? 'Already rebuilding — give it a minute' : 'Search is up to date ✓';
             } else {
               var j = await (await fetch('/run.php', {method: 'POST', body: new URLSearchParams({action: t})})).json();
-              b.textContent = j.error ? 'Did not happen: ' + j.error : 'Asked ✓';
+              b.textContent = j.error ? 'Did not happen: ' + j.error : 'Started ✓';
             }
           } catch (e) { b.textContent = 'Could not reach the archive'; }
           state();

@@ -105,7 +105,7 @@ foreach ($jobs as $i => $one) {
 
 // Said in Activity: who asked for what (the jobs that change something, not the looks)
 // (Remove, Recover and Delete All are said by the runner when done, with how many: runner.py)
-$said = ['organize-undo' => 'Undid the old date-based layout', 'verify' => 'Asked for every copy to be checked',
+$said = ['organize-undo' => 'Undid the old date-based layout', 'verify' => 'Set every copy to be checked',
          'proxy-build' => 'Started making previews', 'proxy-stop' => 'Stopped making previews'][$action] ?? '';
 if ($said !== '') activity_add('changed', $said . ($drive !== '' ? ' · on ' . basename($drive) : ''));
 echo json_encode(['queued' => $action, 'runs_within' => '60 seconds']);

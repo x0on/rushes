@@ -61,7 +61,7 @@ case "$(ask "$(pick "$D/PARKS/../Gala" "Parks & Recreation" 2024 "G")")" in *'is
 Q=$(ask "$(pick "$K" "Parks & Recreation" 2024 "Kite: Fest")")
 INTO="$A/Parks & Recreation/2024/Kite Fest"
 case "$Q" in *'"queued":1'*) [ "$(cat "$W/ingest-queue.tsv")" = "$(printf 'ingest\t%s\t%s' "$K" "$INTO")" ] && ok "placed: the helper is asked for that folder into that place (a name is made fit for a folder)" || no "queue: $(cat "$W/ingest-queue.tsv")" ;; *) no "ask: $Q" ;; esac
-case "$(ask "$(pick "$K" "Police Department" 2024 "Again")")" in *'asked for already'*) ok "a folder waiting its turn is not asked for twice" ;; *) no "twice" ;; esac
+case "$(ask "$(pick "$K" "Police Department" 2024 "Again")")" in *'on the list already'*) ok "a folder waiting its turn is not asked for twice" ;; *) no "twice" ;; esac
 case "$(curl -s -d pass=rushes --data-urlencode "bring_out=$K" "$U/db/tidy.php")" in *'not been copied into the archive whole yet'*) [ ! -e "$W/bring-out.tsv" ] && ok "it may not leave the drive before it is copied" || no "list written" ;; *) no "bring_out early" ;; esac
 T=$(curl -s -d pass=rushes "$U/db/tidy.php?bring=$(python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1] + "/PARKS"))' "$D")")
 echo "$T" | python3 -c '

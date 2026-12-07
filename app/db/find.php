@@ -1555,12 +1555,12 @@ function wire(box, st, where) {
   if (st.dl) { st.dl = false; howToDownload(box, r); }                // asked for from the right-click menu
   box.querySelectorAll('[data-do="proxy"]').forEach(function (b) {
     b.onclick = async function () {
-      b.disabled = true; b.textContent = 'Asking…';
+      b.disabled = true; b.textContent = 'Starting…';
       let j;
       try { j = await (await fetch('proxy-one.php', { method: 'POST', body: new URLSearchParams({ p: r.path }) })).json(); }
       catch (e) { j = { error: 'Rushes did not answer (' + e.message + ')' }; }
-      if (j.error) { say('Not asked: ' + j.error); b.disabled = false; b.textContent = 'Make its proxy now'; return; }
-      st.making = true; say('Asked: its proxy is being made on this Mac.'); render(where);
+      if (j.error) { say('Did not start: ' + j.error); b.disabled = false; b.textContent = 'Make its proxy now'; return; }
+      st.making = true; say('Its proxy is being made on this Mac.'); render(where);
       const until = Date.now() + 20 * 60 * 1000;
       const look = async function () {
         if (!st.making) return;
@@ -1927,7 +1927,7 @@ if (RUSHES.premiere) (function () {
     const slug = slugNow = PULL.slug, name = PULL.name, to = $('ppTo').value; store('ppTo', to);
     busy = true; ready(); $('ppStop').hidden = false;
     try {
-      said('Asking Rushes to copy ' + name + '…', 0, true);
+      said('Starting to copy ' + name + '…', 0, true);
       await pullPost({ action: 'copy', p: slug, to: to });
       let c; const t0 = Date.now();
       for (;;) {
@@ -1958,7 +1958,7 @@ if (RUSHES.premiere) (function () {
     finally { busy = false; ready(); $('ppStop').hidden = true; }
   }
   $('ppGo').onclick = go;
-  $('ppStop').onclick = function () { said('Asking Rushes to stop…'); pullPost({ action: 'copy-stop', p: slugNow }).catch(function (e) { said(e.message); }); };
+  $('ppStop').onclick = function () { said('Stopping…'); pullPost({ action: 'copy-stop', p: slugNow }).catch(function (e) { said(e.message); }); };
 
   const clips = clipsList(said);
   // Another page of Rushes would leave the panel with no way back: a pull's link fills that pull here, the rest say where they open.

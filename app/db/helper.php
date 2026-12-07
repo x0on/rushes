@@ -220,9 +220,9 @@ if ($act === 'pause' || $act === 'resume') {
 }
 $c['by'] = $act; $c['at'] = time();
 if (!helper_control_save($c)) bail(500, 'Could not save — is the web folder writable?');
-$said = ['pause' => 'Paused copying', 'resume' => 'Let copying carry on', 'describe-pause' => 'Paused describing footage', 'ai-install' => 'Asked the helper to install the AI for describing',
-         'fp-measure' => 'Asked for the fingerprint test (it measures only)',
-         'ways-measure' => 'Asked for the describing test (it measures only)',
+$said = ['pause' => 'Paused copying', 'resume' => 'Let copying carry on', 'describe-pause' => 'Paused describing footage', 'ai-install' => 'Set the helper to install the AI for describing',
+         'fp-measure' => 'Started the fingerprint test (it measures only)',
+         'ways-measure' => 'Started the describing test (it measures only)',
          'describe-night' => 'Describing only at night', 'describe-anytime' => 'Describing at any time',
          'describe-resume' => 'Let describing footage carry on', 'check-pause' => 'Paused checking copies', 'check-resume' => 'Let checking copies carry on',
          'reconnect-off' => 'Turned off reconnecting network drives by itself', 'reconnect-on' => 'Turned on reconnecting network drives by itself',

@@ -740,7 +740,7 @@ foreach (watchers() as $k => $w) {
           var found = new Set();
           if (kind === 'premiere') xml.replace(TEXT, function (m, t) { var d = dec(t); if (isPath(d)) found.add(d); return m; });
           else xml.replace(URLS, function (m, a, u) { var p = toPath(dec(u)); if (p) found.add(p); return m; });
-          said.textContent = 'Asking Rushes where the ' + found.size.toLocaleString() + ' files this project names are now…';
+          said.textContent = 'Looking up where the ' + found.size.toLocaleString() + ' files this project names are now…';
           var r = await (await fetch('/db/relink.php', {method: 'POST', body: new URLSearchParams({paths: JSON.stringify(Array.from(found))})})).json();
           if (r.error) throw new Error(r.error);
           if (!r.moved) {
@@ -1158,14 +1158,14 @@ function drawDup() {
   $('dHead').innerHTML = head; $('dSub').textContent = sub; $('dBtns').innerHTML = btns;
   if ($('dFind')) $('dFind').onclick = function () {
     if (!sure(this, 'Find duplicates: reads files of the same size to see which are the same. Moves nothing.', 'dup:find')) return;
-    const b = this; b.disabled = true; b.textContent = 'asked…';
-    job('find').then(function () { $('dSaid').textContent = 'Asked ✓ Finding starts within a minute.'; dupWasRunning = true; })
+    const b = this; b.disabled = true; b.textContent = 'starting…';
+    job('find').then(function () { $('dSaid').textContent = '✓ Finding starts within a minute.'; dupWasRunning = true; })
       .catch(function (e) { b.disabled = false; b.textContent = 'Find duplicates'; $('dSaid').textContent = 'Did not happen: ' + e.message; });
   };
   if ($('dRecover')) $('dRecover').onclick = function () {
     if (!sure(this, 'Every duplicate copy in Recently Removed goes back where it was.', 'dup:recover')) return;
-    const b = this; b.disabled = true; b.textContent = 'asked…';
-    job('undo').then(function () { $('dSaid').textContent = 'Asked ✓ They go back within a minute.'; dupWasRunning = true; })
+    const b = this; b.disabled = true; b.textContent = 'starting…';
+    job('undo').then(function () { $('dSaid').textContent = '✓ They go back within a minute.'; dupWasRunning = true; })
       .catch(function (e) { b.disabled = false; $('dSaid').textContent = 'Did not happen: ' + e.message; });
   };
   // the three kinds: what, how much, and what to do
@@ -1197,13 +1197,13 @@ function drawDup() {
   $('dBoxes').querySelectorAll('[data-rm]').forEach(function (b) {
     b.onclick = async function () {
       if (!sure(b, b.dataset.what + ' go to Recently Removed, on the same drive. Nothing is deleted; Recover puts them back.', 'dup:rm:' + b.dataset.rm + ':' + (b.dataset.f || ''))) return;
-      b.disabled = true; b.textContent = 'asked…';
+      b.disabled = true; b.textContent = 'starting…';
       try {
         const x = await (await fetch('dupgroups.php', { method: 'POST', body: new URLSearchParams({ action: 'pick', kind: b.dataset.rm,
           folder: b.dataset.f || '', drive: $('dupDrive').value || '' }) })).json();
         if (x.error) throw new Error(x.error);
         await job('apply', { pick: '1' });
-        $('dSaid').textContent = 'Asked ✓ Removing ' + b.dataset.what + ' starts within a minute; Activity says when it is done.'; dupWasRunning = true;
+        $('dSaid').textContent = '✓ Removing ' + b.dataset.what + ' starts within a minute; Activity says when it is done.'; dupWasRunning = true;
       } catch (e) { b.disabled = false; b.textContent = 'Remove'; $('dSaid').textContent = 'Did not happen: ' + e.message; }
     };
   });
@@ -1273,8 +1273,8 @@ async function loadRemoved() {
         body: b.dataset.size + ', for good: it frees the room and cannot be recovered.' +
           (b.dataset.ready === '1' ? '' : ' Rushes suggests waiting ' + b.dataset.left + ' more ' + (b.dataset.left === '1' ? 'day' : 'days') + '.'),
         go: 'Delete ' + b.dataset.size }))) return;
-      b.disabled = true; b.textContent = 'asked…';
-      job('empty', { drive: b.dataset.empty }).then(function () { b.textContent = 'Asked ✓ deleting within a minute'; setTimeout(loadRemoved, 5000); })
+      b.disabled = true; b.textContent = 'deleting…';
+      job('empty', { drive: b.dataset.empty }).then(function () { b.textContent = '✓ deleting within a minute'; setTimeout(loadRemoved, 5000); })
         .catch(function (e) { b.disabled = false; b.textContent = 'Delete All'; oops(e.message); });
     };
   });
@@ -1315,7 +1315,7 @@ async function act(name, btn) {
   }
   if (name === 'cachejunk') { show('cache'); return; }
   if (name === 'scripts') {
-    btn.disabled = true; btn.textContent = 'Asking…';
+    btn.disabled = true; btn.textContent = 'Starting…';
     try {
       const r = await (await fetch('helper.php', { method: 'POST', body: new URLSearchParams({ action: 'scripts' }) })).json();
       btn.textContent = r.error ? 'Did not happen: ' + r.error : 'Queued ✓ installed within a minute';
@@ -1325,7 +1325,7 @@ async function act(name, btn) {
   if (name.charAt(0) === '#'){ show(name.slice(1)); return; }      // a card's button that opens a section
   if (name === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making proxies?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop proxies' }))) return;
   const was = btn.textContent;
-  btn.disabled = true; btn.textContent = 'asked…';
+  btn.disabled = true; btn.textContent = 'starting…';
   try {
     const ask = { action: name };
     if (['plan', 'apply', 'undo', 'verify'].includes(name) && $('dupDrive').value) ask.drive = $('dupDrive').value;
@@ -1372,7 +1372,7 @@ function cacheBtns(d) {
   if (run || wait) cacheAsked = '';                                   // the runner has it: the page follows the runner from here
   const on = run || wait || cacheAsked, p = d.progress || {};
   const far = d.rereading ? 'reading the archive again…' : p.total ? (p.done || 0).toLocaleString() + ' of ' + p.total.toLocaleString() : 'starting…';
-  const words = function (job, idle, doing) { return on !== job ? idle : run === job ? doing + ' · ' + far : 'asked: starts within a minute…'; };
+  const words = function (job, idle, doing) { return on !== job ? idle : run === job ? doing + ' · ' + far : 'starts within a minute…'; };
   $('cMove').textContent = words('cacheclean', 'Remove', 'Removing'); $('cBack').textContent = words('cache-undo', 'Recover', 'Recovering');
   $('cMove').disabled = !!on || !cacheN; $('cBack').disabled = !!on;
 }
@@ -1393,7 +1393,7 @@ $('cMove').onclick = async function () {
     if (!r.ok || !/wrote [\d,]+ paths/.test(t)) throw new Error(r.status === 403 ? 'sign in to Manage again' : 'the list of cache files could not be made (' + (t.trim().split('\n').pop() || r.status) + ')');
     await job('cacheclean');
     cacheAsked = 'cacheclean'; setTimeout(function () { if (cacheAsked) { cacheAsked = ''; cacheBtns(null); } }, 120000);
-    $('cSaid').textContent = 'Asked ✓ Removing starts within a minute. The button shows how far it is.';
+    $('cSaid').textContent = '✓ Removing starts within a minute. The button shows how far it is.';
   } catch (e) { $('cSaid').textContent = 'Did not happen: ' + e.message; }
   cacheBtns(null);
 };
@@ -1401,11 +1401,11 @@ $('cMove').onclick = async function () {
 $('cBack').onclick = async function () {
   const b = this;
   if (!sure(b, 'Every cache file in Recently Removed goes back where it was.', 'cache-back')) return;
-  b.disabled = true; b.textContent = 'asked…'; $('cMove').disabled = true;
+  b.disabled = true; b.textContent = 'starting…'; $('cMove').disabled = true;
   try {
     await job('cache-undo');
     cacheAsked = 'cache-undo'; setTimeout(function () { if (cacheAsked) { cacheAsked = ''; cacheBtns(null); } }, 120000);
-    $('cSaid').textContent = 'Asked ✓ They go back within a minute. The button shows how far it is.';
+    $('cSaid').textContent = '✓ They go back within a minute. The button shows how far it is.';
   } catch (e) { $('cSaid').textContent = 'Did not happen: ' + e.message; }
   cacheBtns(null);
 };
@@ -1636,7 +1636,7 @@ function drawBring() {
     : d.folders.length ? '<div class="br-tiles">' + d.folders.map(function (f) {
       const j = brIn(f.path);
       return '<div><button type="button" class="br-tile' + (brPut.has(f.path) ? ' on' : '') + '" data-pick="' + esc(f.path) + '"' + (f.asked || j ? ' disabled' : '') + ' aria-pressed="' + brPut.has(f.path) + '">' +
-        '<b>' + esc(f.name) + '</b><small>' + (f.asked ? 'asked for' : j ? '&rarr; ' + esc(j.dept) : (f.v ? brNum(f.v) + ' video' + (f.v === 1 ? '' : 's') + ' · ' : '') + tb(f.b)) + '</small></button>' +
+        '<b>' + esc(f.name) + '</b><small>' + (f.asked ? 'on the list' : j ? '&rarr; ' + esc(j.dept) : (f.v ? brNum(f.v) + ' video' + (f.v === 1 ? '' : 's') + ' · ' : '') + tb(f.b)) + '</small></button>' +
         '<button type="button" class="br-open" data-open="' + esc(f.path) + '">open &rsaquo;</button></div>'; }).join('') + '</div>'
     : '<div class="br-hint">No folders here' + (d.loose ? ': only files. Go back, and click this folder itself.' : '.') + '</div>';
   $('brLeft').querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { loadBring(b.dataset.open); }; });
@@ -1699,14 +1699,14 @@ $('brGo').onclick = async function () {
   const b = this, all = brJobs.reduce(function (a, j) { return a.concat(j.items.map(function (x) { return Object.assign({}, x, { to: j.dept }); })); }, [])
     .concat(Array.from(brPut.values()).map(function (x) { return Object.assign({}, x, { to: brDept }); }));
   if (!sure(b, 'Each folder is copied into its place, checked file by file. Nothing on the drive changes.', 'bring-go')) return;
-  brAsking = true; b.disabled = true; b.textContent = 'asking…';
+  brAsking = true; b.disabled = true; b.textContent = 'starting…';
   try {
     const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams({ bring: '1',
       picks: JSON.stringify(all.map(function (x) { return { src: x.src, dept: x.to, year: x.year, name: x.name }; })) }) })).json();
     if (r.error) throw new Error(r.error);
     brPut.clear(); brJobs = []; brDept = ''; brAsking = false;
-    $('brSaid').textContent = 'Asked ✓ ' + r.queued + ' folder' + (r.queued === 1 ? '' : 's') + ', one at a time. The list below and Overview say how far each is.';
-    await loadBring(brDir); $('brSaid').textContent = 'Asked ✓ ' + r.queued + ' folder' + (r.queued === 1 ? '' : 's') + ', one at a time. The list below and Overview say how far each is.';
+    $('brSaid').textContent = '✓ ' + r.queued + ' folder' + (r.queued === 1 ? '' : 's') + ', one at a time. The list below and Overview say how far each is.';
+    await loadBring(brDir); $('brSaid').textContent = '✓ ' + r.queued + ' folder' + (r.queued === 1 ? '' : 's') + ', one at a time. The list below and Overview say how far each is.';
   } catch (e) { brAsking = false; brFoot(); $('brSaid').textContent = 'Did not happen: ' + e.message; }
 };
 // what was asked from this drive, and what became of each: waiting, copying, copied (then it may leave the drive)
@@ -1759,7 +1759,7 @@ function drawBringWas() {
   $('brWasBox').hidden = !wait.length; $('brDoneBox').hidden = !done.length;
   $('brWasSum').textContent = 'Waiting · ' + wait.length;
   $('brDoneSum').textContent = 'Copied · ' + done.length;
-  $('brDoneHint').textContent = done.some(function (x) { return x.there; }) ? 'open to remove them from ' + d.drive : 'all off the drive';
+  $('brDoneHint').textContent = done.some(function (x) { return x.there; }) ? 'open to remove them from ' + d.drive : 'all removed from ' + d.drive;
   const jobOn = ['bring-out', 'bring-back'].includes(lastRunning) || ['bring-out', 'bring-back'].includes(busy);
   const nm = function (x) { return x.src.slice(x.src.lastIndexOf('/') + 1); }, old = new Date().getFullYear() - 3;
   $('brWas').innerHTML = wait.map(function (x) {
@@ -1776,8 +1776,8 @@ function drawBringWas() {
   $('brDone').innerHTML = done.map(function (x) {
     return '<div class="br-row"><span class="who">' + esc(nm(x)) + '</span><span class="to">' + esc(x.rel.split('/').slice(1).join(' / ')) + '</span>' +
       '<small>' + brNum(x.files) + ' file' + (x.files === 1 ? '' : 's') + (x.note ? ' · <span style="color:var(--warn, #d9a441)">' + esc(x.note) + ' (they stay on the drive)</span>' : '') + '</small>' +
-      (x.there && x.leaving ? '<small><span class="spin" style="margin-right:6px"></span>leaving ' + esc(d.drive) + '…</small>'
-        : x.there ? '<button class="btn quiet" type="button" data-out="' + esc(x.src) + '">Remove from ' + esc(d.drive) + '</button>' : '<small>off the drive ✓</small>') + '</div>'; }).join('');
+      (x.there && x.leaving ? '<small><span class="spin" style="margin-right:6px"></span>removing from ' + esc(d.drive) + '…</small>'
+        : x.there ? '<button class="btn quiet" type="button" data-out="' + esc(x.src) + '">Remove from ' + esc(d.drive) + '</button>' : '<small>removed from ' + esc(d.drive) + ' ✓</small>') + '</div>'; }).join('');
   $('brBackRow').hidden = !done.some(function (x) { return !x.there; });
   $('brBack').disabled = jobOn;
   // a year changed (Enter, or leaving the box): saved, and the row kept as it is: the box is the path, so nothing else has to be drawn again
@@ -1808,7 +1808,7 @@ function drawBringWas() {
   $('brDone').querySelectorAll('[data-out]').forEach(function (b) {
     b.onclick = async function () {
       if (!sure(b, 'Its files go into Recently Removed on ' + d.drive + ' (each one is checked against its copy in the archive first). Put back undoes it; Delete All there frees the room.', 'bring-out:' + b.dataset.out)) return;
-      b.disabled = true; b.textContent = 'asking…';
+      b.disabled = true; b.textContent = 'removing…';
       try {
         const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams({ bring_out: b.dataset.out }) })).json();
         if (r.error) throw new Error(r.error);
@@ -1823,7 +1823,7 @@ $('brBack').onclick = async function () {
   const b = this;
   if (!sure(b, 'Every file taken off the drive after it was brought in, and still in its Recently Removed, goes back where it was.', 'bring-back')) return;
   b.disabled = true;
-  try { await job('bring-back'); $('brBackSaid').textContent = 'Asked ✓ They go back within a minute.'; }
+  try { await job('bring-back'); $('brBackSaid').textContent = '✓ They go back within a minute.'; }
   catch (e) { b.disabled = false; $('brBackSaid').textContent = 'Did not happen: ' + e.message; }
 };
 async function loadCopy() {
@@ -1929,12 +1929,12 @@ function jobPanel(j, r) {
   const word = arch ? 'backup' : 'copy';
   const kinds = { 'backed-up': arch ? 'backed up' : 'copied', 'backup-interrupted': 'stopped part-way', 'backup-waiting': 'waited: a drive not plugged in', 'backup-refused': 'refused' };
   return '<div class="panel bk" style="margin-top:12px"><header><b>' + (arch ? 'Backup of the archive' : esc(j.from_name)) + ' onto ' + esc(to) + ' / ' + esc(j.folder) + '</b>' +
-    '<span class="n">' + (j.nightly ? 'every night' : arch ? 'only when asked' : 'once') + '</span></header><div style="padding:14px">' +
+    '<span class="n">' + (j.nightly ? 'every night' : arch ? 'only when you start it' : 'once') + '</span></header><div style="padding:14px">' +
     '<p style="margin:0 0 6px" class="' + (bs && bs.late ? 'bad' : '') + '">Last good ' + word + ': <b>' + esc(whenWords(bs && bs.at)) + '</b>' +
       (bs && bs.at ? ' · ' + bs.files.toLocaleString() + ' copied (' + tb(bs.bytes) + ')' + (bs.note ? ', ' + esc(bs.note) : '') : '') +
       (bs && bs.late ? ' — late: check the drives are plugged in and the helper running' : bs && bs.at ? ' ✓'
         : j.nightly ? ' — the first runs tonight, from 10 pm' : j.due ? '' : ' — press ' + (arch ? 'Back up now' : 'Copy again now')) + '</p>' +
-    (j.due ? '<p class="note" style="margin:0 0 6px"><span class="spin" style="margin-right:6px"></span>' + (j.due.indexOf('now-') === 0 ? 'Asked: ' : 'Tonight\'s: ') +
+    (j.due ? '<p class="note" style="margin:0 0 6px"><span class="spin" style="margin-right:6px"></span>' + (j.due.indexOf('now-') === 0 ? 'Next: ' : 'Tonight\'s: ') +
       'the helper runs it once the copies before it are done' + (r.helper_fresh ? '' : ' — the helper is not running right now') + '.</p>' : '') +
     (runs.length ? '<details class="fold runs" style="margin:6px 0 10px"><summary>The last runs</summary>' + runs.map(function (x) {
       return '<div class="row"><span class="nm">' + esc(x.when) + ' · ' + esc(kinds[x.kind] || x.kind) +
@@ -1945,7 +1945,7 @@ function jobPanel(j, r) {
 async function cpAsk(action, extra, btn, what, was) {
   was = String(was).replace(/^Sure\? /, '');
   if (!sure(btn, what, 'cp:' + action + ':' + (extra.id || ''))) return;
-  btn.disabled = true; btn.textContent = 'asked…';
+  btn.disabled = true; btn.textContent = 'starting…';
   try {
     const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams(Object.assign({ action: action }, extra)) })).json();
     if (x.error) throw new Error(x.error);
@@ -2098,12 +2098,12 @@ function drawHealth() {
   if ($('dvRetry')) $('dvRetry').onclick = async function () {
     const b = this; b.disabled = true; let done = 0;
     for (const x of drvPrep.filter(function (y) { return y.proxies.step === 'done' && prepRowShort(y); })) {
-      b.textContent = 'Asking… ' + x.folder.split('/').pop();
+      b.textContent = 'Starting… ' + x.folder.split('/').pop();
       try { const r = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'retry', path: x.folder }) })).json(); if (!r.error) done++; } catch (e) {}
     }
     b.textContent = 'Trying again ✓ ' + done + (done === 1 ? ' folder' : ' folders') + ': only what is missing';
   };
-  if ($('dvStop')) $('dvStop').onclick = function () { const b = this; b.disabled = true; b.textContent = 'Asking…';
+  if ($('dvStop')) $('dvStop').onclick = function () { const b = this; b.disabled = true; b.textContent = 'Starting…';
     fetch('/db/stop.php', { method: 'POST', body: new URLSearchParams({}) }).then(function (x) { return x.json(); })
       .then(function (x) { b.textContent = x.error ? 'Did not stop: ' + x.error : 'Stopping after the file it is on…'; }); };
 }
@@ -2367,8 +2367,8 @@ function drawDrives(d) {
     e.stopPropagation(); b.disabled = true; b.textContent = 'Connecting…';
     try {
       const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'connect', drive: b.dataset.conn }) })).json();
-      connSaid[b.dataset.conn] = x.error ? 'Not asked: ' + x.error : x.said;
-    } catch (err) { connSaid[b.dataset.conn] = 'Not asked: ' + err.message; }
+      connSaid[b.dataset.conn] = x.error ? 'Did not start: ' + x.error : x.said;
+    } catch (err) { connSaid[b.dataset.conn] = 'Did not start: ' + err.message; }
     setTimeout(function () { delete connSaid[b.dataset.conn]; }, 90000);
     if (window.lastState) drawDrives(window.lastState);
   }; });
@@ -2400,7 +2400,7 @@ function drawDrives(d) {
   $('drivesNow').querySelectorAll('[data-how]').forEach(function (b) {
     b.onclick = async function () {
       if (!sure(b, 'Its files become searchable by name, where they are. Nothing on it is moved or changed.', 'how:' + b.dataset.src)) return;
-      b.disabled = true; b.textContent = 'asking…';
+      b.disabled = true; b.textContent = 'starting…';
       try {
         const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'source', drive: b.dataset.src, how: b.dataset.how }) })).json();
         if (x.error) throw new Error(x.error);
@@ -2568,14 +2568,14 @@ function drawHelper(d) {
   el.querySelectorAll('[data-h]').forEach(function (b) {
     b.onclick = async function () {
       const what = b.dataset.h;
-      b.disabled = true; if (!b.classList.contains('sw')) b.textContent = 'Asking…';
+      b.disabled = true; if (!b.classList.contains('sw')) b.textContent = 'Starting…';
       const body = new URLSearchParams({ action: what }); if (what === 'skip') body.set('path', cur);
       try {
         const r = await (await fetch('helper.php', { method: 'POST', body: body })).json();
         said = { until: Date.now() + 8000, text: r.error ? 'Did not happen: ' + r.error
           : { pause: 'Paused ✓ What is running stops at its next safe point; nothing new starts until Resume.',
               resume: 'Resumed ✓ It carries on within a few seconds.',
-              nudge: 'Asked ✓ It stops waiting and looks again now.',
+              nudge: '✓ It stops waiting and looks again now.',
               skip: 'Skipped ✓ That folder is out of this transfer. Tick it again in Transfers to bring it back.',
               'describe-pause': 'Describing paused ✓ It stops at its next safe point; files already described are kept. Copying carries on.',
               'describe-resume': 'Describing resumed ✓ It carries on with the next file. Copying is not affected.',
@@ -2640,13 +2640,13 @@ async function load() {
   }).join('');
   $('repeatRows').querySelectorAll('[data-rep]').forEach(function (b) {
     b.onclick = async function () {
-      b.disabled = true; b.textContent = 'Asking …';
+      b.disabled = true; b.textContent = 'Starting…';
       try {
         const r = await (await fetch('helper.php', { method: 'POST', body: new URLSearchParams({ action: b.dataset.rep }) })).json();
         b.textContent = r.error ? 'Did not happen: ' + r.error
           : r.stopped === true ? 'Stopped ✓ Nothing runs ' + WHERE + ' until Start'
           : r.stopped === false ? 'Started ✓ The runner checks in within a minute'
-          : 'Asked ✓ The runner looks within a minute';
+          : '✓ The runner looks within a minute';
         if (r.stopped !== undefined) setTimeout(load, 2500);
       } catch (e) { b.textContent = 'The archive did not answer'; }
     };
@@ -2712,7 +2712,7 @@ async function load() {
 }
 
 $('anPause').onclick = async function () {
-  const b = this, act = descPaused ? 'describe-resume' : 'describe-pause'; b.disabled = true; b.textContent = 'Asking…';
+  const b = this, act = descPaused ? 'describe-resume' : 'describe-pause'; b.disabled = true; b.textContent = 'Starting…';
   try {
     const r = await (await fetch('helper.php', { method: 'POST', body: new URLSearchParams({ action: act }) })).json();
     $('anPauseSaid').textContent = r.error ? 'Did not happen: ' + r.error : act === 'describe-pause'
@@ -2731,7 +2731,7 @@ function drawProxyTest(d) {
   $('ptNow').textContent = ps[0] + 'p · ' + (ps[1] === 'sw' ? 'in software' : ps[1] + ' Mbit/s on ' + CHIP) + (ps.join(' ') === '720 4' ? ' (the default)' : '');
   if (document.activeElement !== $('ptSet')) $('ptSet').value = ps[0] + ' ' + ps[1];   // not while you are choosing
   $('ptGo').dataset.busy = running || asked ? '1' : '';
-  $('ptGo').textContent = running ? 'Testing…' : asked ? 'Asked…' : 'Test on a clip…';
+  $('ptGo').textContent = running ? 'Testing…' : asked ? 'Starting…' : 'Test on a clip…';
   if (!pt && !running && !asked) { $('pxTest').innerHTML = ''; return; }
   const mb = {};                               // "720p at 4Mbit/s: 30 MB a minute" -> {"720-4M": 30}
   ((pt && pt.text) || '').replace(/(\d+)p at (\d+)Mbit\/s: (\d+) MB a minute/g, function (_, h, b, m) { mb[h + '-' + b + 'M'] = m; });
@@ -2752,7 +2752,7 @@ function drawProxyTest(d) {
   });
   const html = '<div style="margin-top:12px">' +
     (running ? '<p><span class="spin"></span><b>Making the test clips now</b> — a few minutes; the stills appear here when they are done.</p>'
-      : asked ? '<p><span class="spin"></span><b>Asked</b> — the archive machine starts it within a minute.</p>'
+      : asked ? '<p><span class="spin"></span><b>Starting</b> — the archive machine starts it within a minute.</p>'
       : '<p><b>Last test</b> · ' + esc(new Date(pt.at * 1000).toLocaleString()) + ' · click a still to see it full size</p>') +
     (tiles.length && !running ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">' + tiles.join('') + '</div>' : '') +
     (pt ? '<details id="ptLog" style="margin-top:8px"' + (ptOpen ? ' open' : '') + '><summary class="note">What the archive machine said</summary><pre style="white-space:pre-wrap;margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace">' +
@@ -2786,7 +2786,7 @@ $('ptPick').onchange = async function () {
     if (!rel) { said.textContent = '“' + f.name + '” is not in the archive (or search has not seen it yet). Pick a clip from the VIDEO share.'; return; }
     if (/[^\p{L}\p{N} _.\/&(),+-]/u.test(rel)) { said.textContent = 'Its name or folder has a character the archive machine\'s jobs cannot take (' + rel + '). Pick another clip.'; return; }
     const j = await (await fetch('../run.php', { method: 'POST', body: new URLSearchParams({ action: 'proxy-test', query: rel }) })).json();
-    said.textContent = j.error ? 'Did not happen: ' + j.error : 'Asked ✓ Testing with ' + rel + ' — the stills appear below in a few minutes.';
+    said.textContent = j.error ? 'Did not happen: ' + j.error : '✓ Testing with ' + rel + ' — the stills appear below in a few minutes.';
   } catch (e) { said.textContent = 'Could not reach the archive: ' + e.message; }
   load();
 };
@@ -2836,12 +2836,12 @@ document.querySelectorAll('[data-px]').forEach(function (b) {
   b.onclick = async function () {
     const what = b.dataset.px, folder = what === 'proxy-stop' ? '' : $('prepPath').value.trim().replace(/\/+$/, '');
     if (what === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making proxies?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop proxies' }))) return;
-    const was = what === 'proxy-stop' ? 'Stop proxies' : b.textContent; b.disabled = true; b.textContent = 'Asking…';
+    const was = what === 'proxy-stop' ? 'Stop proxies' : b.textContent; b.disabled = true; b.textContent = 'Starting…';
     try {
       const j = await (await fetch('../run.php', { method: 'POST',
         body: new URLSearchParams({ action: what, query: folder }) })).json();
-      b.textContent = j.error ? 'Did not happen: ' + j.error : 'Asked ✓';
-      if (!j.error) $('pxState').innerHTML = '<span class="spin"></span> Asked — the archive machine starts it within a minute.';
+      b.textContent = j.error ? 'Did not happen: ' + j.error : 'Started ✓';
+      if (!j.error) $('pxState').innerHTML = '<span class="spin"></span> Starting — the archive machine starts it within a minute.';
     } catch (e) { b.textContent = 'Could not reach the archive'; }
     setTimeout(function () { b.textContent = was; b.disabled = false; load(); }, 3000);
   };
@@ -2903,12 +2903,12 @@ function drawDescribeTools(h) {
   $('anTools').querySelectorAll('[data-an]').forEach(function (b) {
     b.onclick = async function () {
       const act = b.dataset.an; b.disabled = true;
-      if (b.classList.contains('sw')) b.classList.toggle('on'); else b.textContent = 'Asking…';     // a switch moves at once
+      if (b.classList.contains('sw')) b.classList.toggle('on'); else b.textContent = 'Starting…';     // a switch moves at once
       try {
         const r = await (await fetch('helper.php', { method: 'POST', body: new URLSearchParams({ action: act }) })).json();
         $('anPauseSaid').textContent = r.error ? 'Did not happen: ' + r.error
-          : act === 'ai-install' ? 'Asked ✓ The helper starts within a minute; each step shows here.'
-          : act === 'fp-measure' || act === 'ways-measure' ? 'Asked ✓ The helper starts the test within a minute (after the file it is on); its progress shows here.'
+          : act === 'ai-install' ? '✓ The helper starts within a minute; each step shows here.'
+          : act === 'fp-measure' || act === 'ways-measure' ? '✓ The helper starts the test within a minute (after the file it is on); its progress shows here.'
           : act === 'describe-night' ? 'Only at night ✓ Describing waits for 10 pm, and stops at 7 am.'
           : act === 'describe-anytime' ? 'Any time ✓ Describing carries on whenever there is something to describe.'
           : act === 'describe-pause' ? 'Paused ✓ It stops after the file it is on; what is done is kept. Copying carries on.'
@@ -3026,7 +3026,7 @@ $('prepPath').onchange = function () { const v = this.value.trim().replace(/\/+$
 $('prepGo').onclick = async function () {
   const path = $('prepPath').value.trim().replace(/\/+$/, ''), b = this;
   if (!path) { $('prepSaid').textContent = 'Type or pick a folder first.'; return; }
-  b.disabled = true; b.textContent = 'Asking…';
+  b.disabled = true; b.textContent = 'Starting…';
   try {
     const r = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'prepare', path: path }) })).json();
     $('prepSaid').textContent = r.error ? 'Did not happen: ' + r.error
@@ -3043,16 +3043,16 @@ async function listAct(action, folder, b, sure) {
   try {
     const r = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: action, path: folder }) })).json();
     $('prepSaid').textContent = r.error ? 'Did not happen: ' + r.error
-      : action === 'nopreview' ? 'Asked ✓ ' + folder + ' is described without previews, from its originals' + (r.error ? '' : ' — any previews being made for it stop within a minute (the finished ones are used), and describing takes it in its turn.')
-      : action === 'withpreview' ? 'Asked ✓ ' + folder + ' gets its previews first again, then describing.'
-      : action === 'again' ? 'Asked ✓ ' + folder + ' is described again in its place on the list: only the files described with an older version: each gets its composition (from the stills already saved, quick), and files described before moments inside long takes are described again whole; the rest are kept.'
+      : action === 'nopreview' ? '✓ ' + folder + ' is described without previews, from its originals' + (r.error ? '' : ' — any previews being made for it stop within a minute (the finished ones are used), and describing takes it in its turn.')
+      : action === 'withpreview' ? '✓ ' + folder + ' gets its previews first again, then describing.'
+      : action === 'again' ? '✓ ' + folder + ' is described again in its place on the list: only the files described with an older version: each gets its composition (from the stills already saved, quick), and files described before moments inside long takes are described again whole; the rest are kept.'
       : action === 'first' ? 'Starting ✓ ' + folder + ' is first. ' + (r.stopped ? 'The proxies of ' + r.stopped + ' stop now (the ones finished are kept) and carry on by themselves once these are made. ' : '') +
           (r.nopreview ? 'It needs no previews: describing' : 'Its previews start within a minute; then describing') + ' steps aside for it between two files, and goes back to where it was after.'
       : {forget: 'Taken off the list ✓ ' + folder + ' — nothing was deleted: its proxies and descriptions stay.',
          up: 'Moved up ✓ ' + folder, down: 'Moved down ✓ ' + folder,
          retry: 'Trying again ✓ ' + folder + ' — in its place in the list, only what is missing: proxies not made, files not described.',
-         start: 'Asked ✓ The archive machine starts the proxies for ' + folder + ' at its next turn, within a minute.',
-         remake: 'Asked ✓ Within a minute the archive machine throws away the proxies of ' + folder + ' and makes them again with the setting in use. The footage is not touched.'}[action];
+         start: '✓ The archive machine starts the proxies for ' + folder + ' at its next turn, within a minute.',
+         remake: '✓ Within a minute the archive machine throws away the proxies of ' + folder + ' and makes them again with the setting in use. The footage is not touched.'}[action];
   } catch (e) { $('prepSaid').textContent = 'Could not reach the archive: ' + e.message; }
   loadAnalysis(); if (action === 'forget') prepFolders();
 }
@@ -3138,7 +3138,7 @@ function drawPrepare(rows, a) {
       // one main button on a row (what it needs now); everything else it can do is in its menu (⋯)
       const main = (place === 1 && !doneRow(r) && (['waiting', 'stopped', 'making'].includes(r.proxies.step) || why.state === 'making')
           ? (why.state === 'making' || r.proxies.step === 'making' ? '<button class="btn" disabled title="Proxies are being made now">Running</button>'
-            : why.state === 'asked' || why.state === 'starting' ? '<button class="btn" disabled title="Asked; the archive machine starts it within a minute">Starting…</button>'
+            : why.state === 'asked' || why.state === 'starting' ? '<button class="btn" disabled title="The archive machine starts it within a minute">Starting…</button>'
             : '<button class="btn" data-l="start">Start now</button>')
         : (['done', 'stopped', 'no-room'].includes(r.proxies.step) && (r.failures || []).length + (r.proxies.step !== 'done' ? 1 : 0) + short(r))
           || (r.describe.step === 'done' && r.plan && r.plan.media && r.describe.files < r.plan.media)
@@ -3249,10 +3249,10 @@ function drawPrepare(rows, a) {
     const b = this; if (!sure(b, 'Only the ' + older.toLocaleString() + ' files described with an older version are described again, folder by folder, in their place on the list. It can take hours.', 'older')) return;
     b.disabled = true; let done = 0;
     for (const r of olderIn) {
-      $('olderSaid').textContent = ' Asking… ' + r.folder.split('/').pop();
+      $('olderSaid').textContent = ' Starting… ' + r.folder.split('/').pop();
       try { const x = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'again', path: r.folder }) })).json(); if (!x.error) done++; } catch (e) {}
     }
-    $('olderSaid').textContent = ' Asked ✓ ' + done + ' of ' + olderIn.length + (olderIn.length === 1 ? ' folder' : ' folders') + '.'; loadAnalysis();
+    $('olderSaid').textContent = ' ✓ ' + done + ' of ' + olderIn.length + (olderIn.length === 1 ? ' folder' : ' folders') + '.'; loadAnalysis();
   };
   $('prepTable').querySelectorAll('[data-l]').forEach(function (b) {
     b.onclick = function () { listAct(b.dataset.l, b.closest('tr').dataset.f, b, ['forget', 'retry', 'start', 'remake', 'first', 'nopreview', 'again'].includes(b.dataset.l)); };

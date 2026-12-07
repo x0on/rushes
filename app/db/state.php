@@ -482,7 +482,7 @@ $repeats = [
         $mtime('disk.txt'), is_readable("$WEB/video-tripped.txt") ? 'stopped — Try again above' : 'ok'],
     // On a Mac, Rushes' pages and code come inside the Rushes app: updated with the app, never from the archive
     ...(on_mac() ? [] : [['Looking for new versions of Rushes itself (in _rushes on VIDEO)', 'only when you press Check now, and once after an install',
-        $mtime('waiting.tsv'), is_file("$WEB/survey-now") ? 'asked — within a minute' : 'ok', ['check-updates', 'Check now']]]),
+        $mtime('waiting.tsv'), is_file("$WEB/survey-now") ? 'starting within a minute' : 'ok', ['check-updates', 'Check now']]]),
     ['Copy of the database', 'once a day, checked first; a week of copies in _rushes/db-copies',
         $mtime('db-copied'), is_readable("$WEB/db-damaged.txt") ? 'stopped — the check failed' : 'ok'],
     // The backup (Manage → Copying), when one is set: every night, or only when asked
@@ -566,7 +566,7 @@ $happening = (function () use ($WEB, $running, $running_said, $progress, $mac, $
                     str_starts_with($running, 'rescue-') ? '/rescue.php' : null, isset(STOPPABLE[$running]));
     foreach (glob("$WEB/queue/*.job") ?: [] as $j)
         if (preg_match('/^ACTION=(.+)$/m', (string)@file_get_contents($j), $m) && !in_array(trim($m[1]), ['proxy-plan', 'proxy-build'], true))
-            $h[] = $one('job', $jobWords(trim($m[1])), $running !== null ? 'asked: starts after ' . strtolower($running_said) : 'asked: starts within a minute');
+            $h[] = $one('job', $jobWords(trim($m[1])), $running !== null ? 'starts after ' . strtolower($running_said) : 'starts within a minute');
     // 2. proxies (previews), made on this machine
     $px = proxy_now(); $only = (string)($px['only'] ?? ''); $nm = $only === '' ? 'the archive' : basename($only);
     if (!empty($px['running'])) {
