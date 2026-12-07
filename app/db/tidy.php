@@ -283,6 +283,12 @@ function bring_state(string $into): ?array {
     }
     return $last;
 }
+// The folders asked to leave their drive and not gone yet (the list waiting, and the one the runner is on)
+function bring_leaving(): array {
+    $out = [];
+    foreach (['bring-out.tsv', 'bring-out.doing'] as $f) foreach (@file(web_dir() . "/$f", FILE_IGNORE_NEW_LINES) ?: [] as $l) $out[] = explode("\t", $l)[0];
+    return $out;
+}
 function bring_into(string $rel): string { return helper_archive() . '/' . $rel; }
 // The department a folder of a drive most likely belongs to: its own name, or the nearest folder above it.
 function bring_dept(string $below): ?array {
@@ -335,13 +341,13 @@ if (isset($_GET['bring'])) {
     $st->bindValue(':n', $n, SQLITE3_INTEGER); $st->bindValue(':lo', $lo); $st->bindValue(':hi', $hi);
     $loose = (int)$st->execute()->fetchArray(SQLITE3_NUM)[0];
     // what was asked before from this drive, newest first, with what the helper said of each
-    $was = [];
+    $was = []; $leaving = bring_leaving();
     foreach (array_reverse(bring_asked()) as $a) {
         if (!str_starts_with($a[2], "$root/")) continue;
         $stt = bring_state(bring_into($a[3]));
         $size->bindValue(':lo', "{$a[2]}/"); $size->bindValue(':hi', "{$a[2]}0"); $b = (int)($size->execute()->fetchArray(SQLITE3_NUM)[0] ?? 0); $size->reset();
         $was[] = ['at' => (int)$a[0], 'who' => $a[1], 'src' => $a[2], 'rel' => $a[3], 'state' => $stt[0] ?? 'waiting', 'files' => $stt[1] ?? 0, 'note' => $stt[2] ?? '',
-                  'there' => is_dir($a[2]), 'b' => $b];
+                  'there' => is_dir($a[2]), 'b' => $b, 'leaving' => in_array($a[2], $leaving, true)];
     }
     out(['dir' => $dir, 'root' => $root, 'drive' => (string)$d['name'], 'connected' => !empty($d['connected']), 'up' => $dir === $root ? null : dirname($dir),
          'folders' => $folders, 'loose' => $loose, 'depts' => array_column(departments(), 'name'), 'shelf' => shelf_chosen(),
@@ -427,7 +433,9 @@ if (isset($_POST['bring_out'])) {
     $st = $hit ? bring_state(bring_into($hit[3])) : null;
     if (!$hit || ($st[0] ?? '') !== 'copied') bail(400, 'That folder has not been copied into the archive whole yet.');
     // the runner checks every file again against its copy before it moves one (runner.py bring_out)
-    if (@file_put_contents(web_dir() . '/bring-out.tsv', "$src\t" . rtrim(archive_dir(), '/') . "/{$hit[3]}\n") === false) bail(500, 'Could not write the list — is the web folder writable?');
+    // added to the list, never in place of it: several folders can be asked one after another (0.18.11)
+    $line = "$src\t" . rtrim(archive_dir(), '/') . "/{$hit[3]}\n";
+    if (!in_array($src, bring_leaving(), true) && @file_put_contents(web_dir() . '/bring-out.tsv', $line, FILE_APPEND | LOCK_EX) === false) bail(500, 'Could not write the list — is the web folder writable?');
     out(['ok' => true]);
 }
 

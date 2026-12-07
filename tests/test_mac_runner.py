@@ -605,6 +605,25 @@ class Drives(MacJobs):
         self.assertEqual(open(a, "rb").read(), b"aaaa"); self.assertEqual(open(b, "rb").read(), b"bbbbbb")
         self.assertIn("\tAna\tPut 2 files back on their drive", open(os.path.join(self.web, "activity.tsv")).read())
 
+    def test_several_folders_asked_one_after_another_all_leave_and_only_the_drive_is_read_again(self):
+        """0.18.11: each ask is added to the list (it replaced it: only the last asked was done); the archive is not
+        walked again after it (minutes, after every folder); a second ask of the job with nothing listed says nothing."""
+        os.makedirs(self.a); os.makedirs(os.path.join(self.vol, "Films 1")); self.minute()
+        pairs = []
+        for name in ("One", "Two"):
+            f = self.drive(f"Jobs/{name}/a.mov", b"aaaa"); into = os.path.join(self.a, "Parks", "2026", name)
+            os.makedirs(into); shutil.copy2(f, os.path.join(into, "a.mov")); pairs.append((os.path.dirname(f), into, f))
+        open(os.path.join(self.web, "bring-out.tsv"), "w").write("".join(f"{s}\t{i}\n" for s, i, _ in pairs))
+        with unittest.mock.patch.object(runner, "walk", side_effect=AssertionError("the archive is walked again")) as w:
+            try: self.r.job("bring-out", {"WHO": "Ana"})
+            except AssertionError: self.fail("the whole archive was read again after a folder left a drive")
+        self.assertFalse(any(os.path.exists(f) for _, _, f in pairs), "both left the drive")
+        self.assertFalse(os.path.exists(os.path.join(self.web, "bring-out.tsv")) or os.path.exists(os.path.join(self.web, "bring-out.doing")))
+        said = open(os.path.join(self.web, "activity.tsv")).read()
+        self.assertIn("Took One, Two of Films 1 off its drive: 2 files", said)
+        self.r.job("bring-out", {"WHO": "Ana"})
+        self.assertEqual(open(os.path.join(self.web, "activity.tsv")).read(), said, "nothing asked: nothing said")
+
     def test_nothing_leaves_a_drive_for_a_folder_outside_it_or_a_copy_outside_the_archive(self):
         os.makedirs(self.a); os.makedirs(os.path.join(self.vol, "Films 1")); self.minute()
         a = self.drive("Jobs/Kite/a.mov", b"aaaa"); src = os.path.dirname(a)

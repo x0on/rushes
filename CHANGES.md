@@ -3,6 +3,14 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.11 — December 2026
+
+- **"Remove from the drive" looked stuck.** Three things were wrong:
+  - After every folder taken off a drive, Rushes read the **whole archive** again, minutes each time, though only the drive had changed. Now it reads the drive again and nothing else.
+  - While that ran, every other Remove button went grey with no word why. Now they stay live: press as many as you like.
+  - Pressing several did only the **last** one: each press replaced the list instead of adding to it. Now each is added, and one run takes them all.
+- A folder you asked to remove says **"leaving the drive…"** in its row until it is off, then "off the drive ✓". Activity names the folders taken in one line.
+
 ## 0.18.10 — December 2026
 
 - **No more "Sure?" on buttons.** About 35 buttons turned into "Sure? …" on the first press, grew a sentence beside them and wanted a second press. The row jumped, and the question made you doubt a press you meant. Now **one press does it**, and the page says what happened. Everything these buttons do can be undone: Recently Removed and Recover, Put back, a name taken off, a list changed back.

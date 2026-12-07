@@ -588,7 +588,9 @@ far it is in a folder (`state.php` copy `done_bytes`, per file landed) but no sp
 measures one: bytes copied between the oldest look of the last 15 minutes and now (`brRate()`, kept in the
 browser's localStorage so a reload does not start again).
 
-**Remove from the drive** is offered when the helper says copied (`POST bring_out=<folder>` writes `bring-out.tsv`;
+**Remove from the drive** is offered when the helper says copied (`POST bring_out=<folder>` adds a line to
+`bring-out.tsv`: several can be asked one after another, the runner takes the list whole (`bring-out.doing`) and
+reads only the drives again after it, not the archive; the row says "leaving…" meanwhile; 0.18.11;
 the runner's `bring-out` job, `runner.py bring_out()`): a file goes into the drive's Recently Removed
 (`_brought-in`) only when its copy is in the archive with the same size and time; the rest stay and are counted.
 `bring-moves.tsv` records each, and **Put back** (`bring-back`) returns them. `tests/test_bring.sh`, and

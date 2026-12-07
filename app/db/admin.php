@@ -1748,6 +1748,7 @@ function drawBringBar() {
       (cur ? 'folder ' + nth + ' of ' + was.length + (c.of ? ' · file ' + brNum(Math.min(c.copied + 1, c.of)) + ' of ' + brNum(c.of) : '') + (rate > 0 ? ' · ' + tb(rate) + ' a second' : '')
            : (was.length - open.length) + ' of ' + was.length + ' folders copied') + '</span></div>';
 }
+function x_leaving(src) { (brData.was || []).forEach(function (x) { if (x.src === src) x.leaving = true; }); }
 // Under the boxes: what waits (its year in its place in the path, to change; × takes it off), and what is copied
 // (folded: open it to take a folder off the drive).
 function drawBringWas() {
@@ -1775,7 +1776,8 @@ function drawBringWas() {
   $('brDone').innerHTML = done.map(function (x) {
     return '<div class="br-row"><span class="who">' + esc(nm(x)) + '</span><span class="to">' + esc(x.rel.split('/').slice(1).join(' / ')) + '</span>' +
       '<small>' + brNum(x.files) + ' file' + (x.files === 1 ? '' : 's') + (x.note ? ' · <span style="color:var(--warn, #d9a441)">' + esc(x.note) + ' (they stay on the drive)</span>' : '') + '</small>' +
-      (x.there ? '<button class="btn quiet" type="button" data-out="' + esc(x.src) + '"' + (jobOn ? ' disabled' : '') + '>Remove from ' + esc(d.drive) + '</button>' : '<small>off the drive ✓</small>') + '</div>'; }).join('');
+      (x.there && x.leaving ? '<small><span class="spin" style="margin-right:6px"></span>leaving ' + esc(d.drive) + '…</small>'
+        : x.there ? '<button class="btn quiet" type="button" data-out="' + esc(x.src) + '">Remove from ' + esc(d.drive) + '</button>' : '<small>off the drive ✓</small>') + '</div>'; }).join('');
   $('brBackRow').hidden = !done.some(function (x) { return !x.there; });
   $('brBack').disabled = jobOn;
   // a year changed (Enter, or leaving the box): saved, and the row kept as it is: the box is the path, so nothing else has to be drawn again
@@ -1810,7 +1812,9 @@ function drawBringWas() {
       try {
         const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams({ bring_out: b.dataset.out }) })).json();
         if (r.error) throw new Error(r.error);
-        await job('bring-out'); b.textContent = 'asked: starts within a minute…';
+        x_leaving(b.dataset.out);
+        try { await job('bring-out'); } catch (e) {}       // one is asked or running already: it takes this folder too
+        drawBringWas();
       } catch (e) { b.disabled = false; b.textContent = 'Remove from ' + d.drive; $('brBackSaid').textContent = 'Did not happen: ' + e.message; $('brBackRow').hidden = false; }
     };
   });
