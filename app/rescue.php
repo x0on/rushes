@@ -123,21 +123,21 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         (st.state === 'listed' ? '✓ ' + (st.n || 0).toLocaleString() + ' files listed ' + esc(when(st.at)) + ': Look for broken files looks there too'
          : st.state === 'listing' ? '<span class="spin"></span> listing… ' + (st.n || 0).toLocaleString() + ' files so far'
          : st.state === 'testing' ? '<span class="spin"></span> connecting…'
-         : st.state === 'asked' ? '<span class="spin"></span> asked: it starts within a minute' + (st.busy ? ', after what is running now (' + esc(st.busy) + ')' : '')
+         : st.state === 'asked' ? '<span class="spin"></span> it starts within a minute' + (st.busy ? ', after what is running now (' + esc(st.busy) + ')' : '')
          : st.state === 'failed' ? 'Could not: ' + esc(st.why || '') + (/denied|password|key/i.test(st.why || '') ? ' — this Mac’s SSH login did not let Rushes in without a password'
              : /no route to host/i.test(st.why || '') ? ' — if Terminal reaches it, macOS is keeping Rushes off the local network: System Settings → Privacy & Security → Local Network → turn on Rushes, then List again'
              : /timed out|refused/i.test(st.why || '') ? ' — the server did not answer: is its cable connected, and does Terminal reach it?' : '')
          : 'not listed yet') + '</small></span>' +
         '<button class="btn quiet" type="button" data-sl="' + esc(x.name) + '">List again</button><button class="lnk" type="button" data-sf="' + esc(x.name) + '">Remove</button></div>';
     }).join('') || '<p class="note">None yet.</p>';
-    $('rSshList').querySelectorAll('[data-sl]').forEach(function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Asked ✓';
+    $('rSshList').querySelectorAll('[data-sl]').forEach(function (b) { b.onclick = function () { b.disabled = true; b.textContent = 'Started ✓';
       post({ action: 'ssh-list', name: b.dataset.sl }).then(load).catch(function (e) { $('rSaid').textContent = e.message; }); }; });
     $('rSshList').querySelectorAll('[data-sf]').forEach(function (b) { b.onclick = function () {
       post({ action: 'ssh-forget', name: b.dataset.sf }).then(load).catch(function (e) { $('rSaid').textContent = e.message; }); }; });
     if (sv.some(function (x) { return x.state && /testing|listing|asked|failed/.test(x.state.state); })) $('rSsh').open = true;
   }
   $('sAdd').onclick = function () {
-    $('sAdd').disabled = true; $('sAdd').textContent = 'Asking…';
+    $('sAdd').disabled = true; $('sAdd').textContent = 'Starting…';
     post({ action: 'ssh-save', name: $('sName').value, host: $('sHost').value, path: $('sPath').value }).then(function () {
       $('sAdd').disabled = false; $('sAdd').textContent = 'Add and list its files'; $('sName').value = $('sHost').value = $('sPath').value = ''; load();
     }).catch(function (e) { $('sAdd').disabled = false; $('sAdd').textContent = 'Add and list its files'; $('rSaid').textContent = 'Not added: ' + e.message; });
@@ -149,7 +149,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
     $('rLook').disabled = !!busy;
     $('rSaid').innerHTML = d.running === 'looking' ? '<span class="spin"></span> Looking at every clip and sidecar in the archive… the top bar says how far.'
       : d.running === 'rescuing' ? '<span class="spin"></span> Rescuing: each good copy is copied in and read back… the top bar says how far.'
-      : d.asked ? '<span class="spin"></span> Asked: it starts within a minute.'
+      : d.asked ? '<span class="spin"></span> It starts within a minute.'
       : d.looked ? 'Last looked ' + esc(when(d.looked)) + ' · ' + d.looked_n.toLocaleString() + ' files' : 'Not looked yet.';
     if (!d.looked) { $('rTop').innerHTML = ''; $('rOut').innerHTML = '<p class="note">Press Look for broken files: Rushes reads the first bytes of every clip and sidecar in the archive. Nothing is changed.</p>'; acts(true); return; }
     // a server that could not be read is said out loud: its copies are missing from the groups below
@@ -159,7 +159,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
     var n = { sure: 0, maybe: 0, none: 0 }; d.rows.forEach(function (r) { if (stateOf(d, r.path) !== 'done') n[kind(r)]++; });
     // the run, above everything: asked (waiting for the runner), how far, or how it ended
     var pk = picked(d), R = d.run || {}, nd = (R.done || []).length, nf = Object.keys(R.failed || {}).length, L = R.last, strip = '';
-    if (pk.length && d.running !== 'rescuing') strip = '<div class="banner"><div class="txt"><b><span class="spin"></span> ' + (d.run.picked.length ? 'Asked ✓ ' : 'Asking… ') + pk.length.toLocaleString() + ' file' + (pk.length === 1 ? '' : 's') + ' to rescue</b>' +
+    if (pk.length && d.running !== 'rescuing') strip = '<div class="banner"><div class="txt"><b><span class="spin"></span> ' + (d.run.picked.length ? '✓ ' : 'Starting… ') + pk.length.toLocaleString() + ' file' + (pk.length === 1 ? '' : 's') + ' to rescue</b>' +
         'Waiting for Rushes to start it: it looks for new work every minute' + (d.other ? ', after what is running now (the top bar says what)' : '') + '. Each file below says when its turn comes.</div></div>';
     else if (pk.length) strip = '<div class="banner"><div class="txt"><b><span class="spin"></span> Rescuing ' + Math.min(nd + nf + 1, pk.length).toLocaleString() + ' of ' + pk.length.toLocaleString() + '</b>' +
         nd.toLocaleString() + ' rescued' + (nf ? ' · <span class="bad">' + nf.toLocaleString() + ' could not</span>' : '') + '. Each good copy is copied in and read back before the broken one is moved aside.' +
@@ -232,7 +232,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
     $('rDone').innerHTML = d.done.length ? '<b>Rescued lately</b>' + d.done.map(function (x) {
       var g = String(x[1]).replace(/^ssh:([^:]+):/, '$1: '), f = g.split('/');
       return '<div title="' + esc(x[0] + '\nfrom ' + g) + '">✓ ' + esc(String(x[0]).split('/').pop()) + ' <span>· from ' + esc(f.length > 1 ? f[f.length - 2] : g) + '</span></div>'; }).join('') : '';
-    if ($('rStop')) $('rStop').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Asking…';
+    if ($('rStop')) $('rStop').onclick = function () { var b = this; b.disabled = true; b.textContent = 'Starting…';
       fetch('/db/stop.php', { method: 'POST', body: new URLSearchParams({}) }).then(function (r) { return r.json(); })
         .then(function (x) { b.textContent = x.error ? 'Did not stop: ' + x.error : 'Stopping after the file it is on…'; load(); }); };
   }
@@ -269,7 +269,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
     var g = (last ? last.rows : []).filter(function (r) { return kind(r) === grp; }), on = g.every(function (r) { return ticked[r.path]; });
     g.forEach(function (r) { if (on) delete ticked[r.path]; else ticked[r.path] = 1; }); draw(last); }; });
   $('rLook').onclick = function () {
-    $('rLook').disabled = true; $('rSaid').innerHTML = '<span class="spin"></span> Asking…';
+    $('rLook').disabled = true; $('rSaid').innerHTML = '<span class="spin"></span> Starting…';
     post({ action: 'scan' }).then(load).catch(function (e) { $('rSaid').textContent = 'Did not happen: ' + e.message; $('rLook').disabled = false; });
   };
   document.querySelectorAll('.rGo').forEach(function (b) { b.onclick = go; });
@@ -291,7 +291,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
     pending = ps; draw(last);
     post({ action: 'rescue', paths: JSON.stringify(ps) }).then(function () {
       ps.forEach(function (p) { delete ticked[p]; }); load().then(function () { pending = null; });
-    }).catch(function (e) { pending = null; draw(last); $('rMsg').innerHTML = '<span class="bad">Not asked: ' + esc(e.message) + '</span>'; });
+    }).catch(function (e) { pending = null; draw(last); $('rMsg').innerHTML = '<span class="bad">Did not start: ' + esc(e.message) + '</span>'; });
   }
   function load() { return fetch('/db/rescue.php?t=' + Date.now()).then(function (r) { return r.json(); }).then(draw)
     .catch(function (e) { $('rOut').innerHTML = '<div class="banner bad"><div class="txt">' + esc(e.message) + '</div></div>'; }); }

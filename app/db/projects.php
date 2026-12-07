@@ -93,6 +93,6 @@ if ($act === 'back') {
     $st->bindValue(1, str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $d) . '/%');
     if (!$plain($d) || !(int)$st->execute()->fetchArray()[0]) { http_response_code(400); echo '{"error":"That folder is not moved aside."}'; exit; }
     @file_put_contents($BACK, "$d\n", FILE_APPEND | LOCK_EX);
-    echo json_encode(['ok' => true, 'said' => "Asked ✓ The runner puts $d back on the Projects share within a minute."]); exit;
+    echo json_encode(['ok' => true, 'said' => "✓ The runner puts $d back on the Projects share within a minute."]); exit;
 }
 http_response_code(400); echo '{"error":"nothing asked"}';

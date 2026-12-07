@@ -267,7 +267,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $b = $s['backup'] ?? [];
             $s['backup'] = ['drive' => $drive, 'folder' => $folder, 'nightly' => $nightly, 'since' => (int)($b['since'] ?? time())]
                          + array_intersect_key($b, ['asked' => 1]);
-            $said = 'Backup set: the archive onto ' . $seen[$drive]['name'] . ' / ' . $folder . ($nightly ? ', every night' : ', when asked');
+            $said = 'Backup set: the archive onto ' . $seen[$drive]['name'] . ' / ' . $folder . ($nightly ? ', every night' : ', when started by hand');
         } else {
             // a drive onto another: one job per pair; "once" runs now, "every night" from tonight
             $id = substr(md5("$from|$drive"), 0, 6); $kept = [];
@@ -281,13 +281,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($id === '' || $id === 'archive') {
             if (($s['backup']['drive'] ?? '') === '') bk_said(400, ['error' => 'Choose where the backup goes first.']);
             $name = basename($s['backup']['drive']);
-            if ($do === 'now') { $s['backup']['asked'] = 'now-' . date('Ymd-His'); $said = "Asked for a backup now, onto $name"; }
+            if ($do === 'now') { $s['backup']['asked'] = 'now-' . date('Ymd-His'); $said = "Started a backup now, onto $name"; }
             else { $s['backup'] = []; $said = 'Backup turned off (nothing on the backup drive changes)'; }
         } else {
             $i = array_search($id, array_column($s['copies'] ?? [], 'id'), true);
             if ($i === false) bk_said(400, ['error' => 'That copy is not on the list any more.']);
             $c = $s['copies'][$i];
-            if ($do === 'now') { $s['copies'][$i]['asked'] = 'now-' . date('Ymd-His') . "~$id"; $said = "Asked to copy {$c['from_name']} onto " . basename($c['drive']) . ' now'; }
+            if ($do === 'now') { $s['copies'][$i]['asked'] = 'now-' . date('Ymd-His') . "~$id"; $said = "Set to copy {$c['from_name']} onto " . basename($c['drive']) . ' now'; }
             else { array_splice($s['copies'], $i, 1); $said = "Copy of {$c['from_name']} onto " . basename($c['drive']) . ' taken off the list (nothing on either drive changes)'; }
         }
     } else bk_said(400, ['error' => 'unknown action']);

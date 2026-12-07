@@ -412,7 +412,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
   };
   document.addEventListener('click', function (ev) { if (nowOpen && !nowOpen.contains(ev.target)) closeNow(); });
   $('hStop').onclick = function () {
-    var b = this; b.disabled = true; b.textContent = 'Asking…';
+    var b = this; b.disabled = true; b.textContent = 'Starting…';
     fetch('/db/stop.php', { method: 'POST', body: new URLSearchParams({}) }).then(function (r) { return r.json(); }).then(function (x) {
       b.textContent = x.error ? 'Did not stop: ' + x.error : 'Stopping after the file it is on…'; if (x.error) setTimeout(function () { b.disabled = false; paint(); }, 4000);
     }).catch(function () { b.textContent = 'Did not stop: no answer'; b.disabled = false; });

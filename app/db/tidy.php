@@ -360,7 +360,7 @@ if (isset($_POST['bring_fix']) || isset($_POST['bring_drop'])) {
     $drop = isset($_POST['bring_drop']); $src = rtrim((string)($drop ? $_POST['bring_drop'] : $_POST['bring_fix']), '/');
     $base = basename($src); $mine = null;
     foreach (bring_asked() as $a) if ($a[2] === $src) $mine = $a;
-    if (!$mine) bail(404, "$base was not asked for.");
+    if (!$mine) bail(404, "$base is not on the list.");
     if (bring_state(bring_into($mine[3]))) bail(400, "$base is copied already, or stopped part-way: it cannot be changed here.");
     $now = [];
     foreach (@file(web_dir() . '/ingest-status.tsv', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $f = explode("\t", $l); if (count($f) >= 2) $now[$f[0]] = $f[1]; }
@@ -402,7 +402,7 @@ if (isset($_POST['bring'])) {
         if (!$d || $src === $d['root'] || str_contains("$src/", '/../') || str_contains(substr($src, strlen($d['root'])), '/_Recently Removed'))
             bail(400, "$base is not a folder of a drive in Rushes.");
         if (empty($d['connected'])) bail(400, "{$d['name']} is not plugged in.");
-        if (in_array($asked[$src] ?? '', ['waiting', 'interrupted'], true)) bail(400, "$base was asked for already, and is waiting its turn.");
+        if (in_array($asked[$src] ?? '', ['waiting', 'interrupted'], true)) bail(400, "$base is on the list already, waiting its turn.");
         $folder = dept_folder((string)($p['dept'] ?? ''));
         if ($folder === null) bail(400, "Pick a " . strtolower(shelf_word()) . " for $base.");
         $year = (string)($p['year'] ?? '');
@@ -424,7 +424,7 @@ if (isset($_POST['bring'])) {
         @file_put_contents(bring_file(), time() . "\t" . preg_replace('/[\t\r\n]+/', ' ', $who) . "\t{$l[0]}\t{$l[1]}\n", FILE_APPEND | LOCK_EX);
         queue_add($l[2]);
     }
-    activity_add('changed', 'Asked for ' . count($lines) . ' folder' . (count($lines) === 1 ? '' : 's') . " of $drive to be copied into the archive, each to its place");
+    activity_add('changed', 'Set ' . count($lines) . ' folder' . (count($lines) === 1 ? '' : 's') . " of $drive to be copied into the archive, each to its place");
     out(['queued' => count($lines)]);
 }
 if (isset($_POST['bring_out'])) {

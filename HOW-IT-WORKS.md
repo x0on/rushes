@@ -590,7 +590,7 @@ browser's localStorage so a reload does not start again).
 
 **Remove from the drive** is offered when the helper says copied (`POST bring_out=<folder>` adds a line to
 `bring-out.tsv`: several can be asked one after another, the runner takes the list whole (`bring-out.doing`) and
-reads only the drives again after it, not the archive; the row says "leaving…" meanwhile; 0.18.11;
+reads only the drives again after it, not the archive; the row says "removing from <the drive>…" meanwhile; 0.18.11;
 the runner's `bring-out` job, `runner.py bring_out()`): a file goes into the drive's Recently Removed
 (`_brought-in`) only when its copy is in the archive with the same size and time; the rest stay and are counted.
 `bring-moves.tsv` records each, and **Put back** (`bring-back`) returns them. `tests/test_bring.sh`, and

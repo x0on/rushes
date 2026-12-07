@@ -70,7 +70,7 @@ function copyShow(c, total) {
   bar.hidden = !going && c.state !== 'done'; bar.firstChild.style.width = (c.total_bytes ? Math.min(100, c.bytes / c.total_bytes * 100) : 0).toFixed(1) + '%';
   go.disabled = going; stop.hidden = !going;
   said.textContent =
-    c.state === 'asked' ? 'Asked: the copy starts within a minute.'
+    c.state === 'asked' ? 'The copy starts within a minute.'
     : c.state === 'copying' ? 'Copying ' + c.n + ' of ' + c.total + ' · ' + tb(c.bytes) + ' of ' + tb(c.total_bytes) + (c.file ? ' · now: ' + c.file : '') + fails
     : c.state === 'done' ? 'Copied ✓ ' + (c.total - (c.failed || []).length) + ' of ' + c.total + ' clips into ' + c.dest + (c.skipped ? ' (' + c.skipped + (c.skipped === 1 ? ' was' : ' were') + ' there already)' : '') + '.' + fails
     : (c.state === 'stopped' ? 'Stopped. ' : 'Did not finish. ') + (c.why || '') + fails;
@@ -87,7 +87,7 @@ function copyWire(total) {
   const to = store.get('copyTo'); if (to && [].some.call($('copyTo').options, function (o) { return o.value === to; })) $('copyTo').value = to;
   if (copyShow(D.copy, total)) copyWatch(total);
   $('copyGo').onclick = async function () {
-    store.set('copyTo', $('copyTo').value); this.disabled = true; $('copySaid').textContent = 'Asking…';
+    store.set('copyTo', $('copyTo').value); this.disabled = true; $('copySaid').textContent = 'Starting…';
     try {
       const r = await (await fetch('/db/pulls.php', { method: 'POST', body: new URLSearchParams({ action: 'copy', p: SLUG, to: $('copyTo').value }) })).json();
       if (r.error) throw new Error(r.error);

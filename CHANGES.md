@@ -3,6 +3,12 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.12 — December 2026
+
+- **Buttons say what is happening, not that they are "asking".** "asking…", "asked…", "Asked ✓" were everywhere, about 70 places, and said nothing: asking whom? Now a button pressed says **starting…** (or the thing itself: **removing…**, **deleting…**, **Stopping…**), and the line after it says what comes next without the word: "✓ They go back within a minute", "starts within a minute", "Starting — the archive machine starts it within a minute".
+- On the Copy page, a folder being taken off a drive says **"removing from <the drive>…"**, then **"removed from <the drive> ✓"** (it said "leaving…" and "off the drive"). A folder already chosen says "on the list".
+- Activity says what was set going: "Set 24 folders of a drive to be copied into the archive", "Started a backup now", "Stopping: …".
+
 ## 0.18.11 — December 2026
 
 - **"Remove from the drive" looked stuck.** Three things were wrong:
