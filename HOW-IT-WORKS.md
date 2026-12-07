@@ -566,7 +566,8 @@ in through Ingest, not here.
 A drive in Rushes that stays where it is (a USB drive of jobs) has no From → To: on its page, **Copy** is **Bring
 folders into the archive**. Three boxes (0.18.7; before, ticks, a drag and proposals at once): in the middle, one
 level of the drive from the catalogue (`db/tidy.php ?bring=<folder>`); a click on a folder puts it in **What to
-copy**, on the left, with the year Rushes proposes (the year in its name or the earliest its files carry), which
+copy**, on the left, with the year Rushes proposes (the year in its name, or the latest its files were worked on: project files first,
+read from the drive; 0.18.8, before it was the earliest, which a camera with no clock set sent years back), which
 can be changed; on the right, **Where it goes**: one department, chosen from the list (first, marked "suggested",
 the one `dept_guess()` gives most of the chosen folders). **+ Another department** sets the pair aside in a line
 under the boxes and empties them, so several departments can be asked for at once, each with its own folders.
@@ -576,6 +577,12 @@ asks the helper with the line a card's Ingest uses: `ingest <folder> <archive>/<
 (`ingest.py --source --into`: the careful copy, layout kept, a file already there and the same passed by, a
 different one left untouched). `bring.tsv` keeps what was asked and by whom; `ingest-history.tsv` says what became
 of it. A place the helper has filled before is refused (its record of what is done is by where a copy went).
+
+While a folder waits its turn, its year can be changed (`POST bring_fix=<src> year=`) or it can be taken off the list
+(`POST bring_drop=<src>`): the queue's line and `bring.tsv` are rewritten under the queue's lock; never the folder
+the helper is on now (`ingest-status.tsv` source), nor one copied or stopped part-way. Over the list, a live bar:
+the sizes the catalogue has for all that was asked, what is copied, and from the helper's own word on the folder
+it is on (`state.php` copy: `done_bytes`, `rate`) the speed and about how long is left.
 
 **Remove from the drive** is offered when the helper says copied (`POST bring_out=<folder>` writes `bring-out.tsv`;
 the runner's `bring-out` job, `runner.py bring_out()`): a file goes into the drive's Recently Removed

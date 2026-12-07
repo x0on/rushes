@@ -3,6 +3,14 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.8 — December 2026
+
+- **The year proposed for a folder was the oldest date in it, and wrong.** One clip from a camera whose clock was never set, a logo or a stock clip sent a 2026 job to 2016. Now it is the **latest** date its files were worked on (project files first): nothing in a job is dated after the job. A year in the folder's name still comes first, and you can still change it.
+- **A folder still waiting can be fixed.** In "Asked for from this drive", each one waiting has its **year** in a box (change it, press Enter) and **Don't copy**, which takes it off the list. Not the one being copied now, and not one already copied.
+- **A live bar over that list:** how much of everything asked is in the archive, the folder and file it is on, the speed, and about how long is left. It moves every few seconds, and says so when copying is paused or the helper is not running.
+- **Opening a folder on the Copy page took seconds, and looked stuck.** For each folder's year, Rushes read the whole catalogue again: 37 folders, 37 readings. Now it reads only that folder's own lines. A folder opened before is shown at once when you go back to it; one opened for the first time says "Opening…".
+- Limit: a folder already copied under a wrong year is not moved by this. The time left counts every file as still to copy, so it is long when much is in the archive already.
+
 ## 0.18.7 — December 2026
 
 - **Bringing folders in from a drive, made simple.** The page had tick boxes, a list to choose from, dragging and proposals all at once. Now it is three boxes:
