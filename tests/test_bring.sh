@@ -73,6 +73,10 @@ printf '2026-12-07 10:00:00\tcopied\t%s\t3\t305\t2\t\n' "$INTO" >> "$W/ingest-hi
 T=$(curl -s -d pass=rushes "$U/db/tidy.php?bring=$(python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1]))' "$D")")
 echo "$T" | python3 -c 'import json, sys; w = json.load(sys.stdin)["was"][0]; assert w["state"] == "copied" and w["files"] == 3, w' && ok "copied: said, with how many files" || no "copied: $T"
 case "$(curl -s -d pass=rushes --data-urlencode "bring_out=$K" "$U/db/tidy.php")" in *'"ok":true'*) [ "$(cat "$W/bring-out.tsv")" = "$(printf '%s\t%s' "$K" "$INTO")" ] && ok "copied whole: it may leave the drive, and the runner is told which folder and where its copy is" || no "bring-out.tsv: $(cat "$W/bring-out.tsv")" ;; *) no "bring_out" ;; esac
+# 0.18.11: asked again, it is not listed twice; the page is told it is leaving (the button gives way to that)
+curl -s -d pass=rushes --data-urlencode "bring_out=$K" "$U/db/tidy.php" > /dev/null
+[ "$(wc -l < "$W/bring-out.tsv")" -eq 1 ] && curl -s -d pass=rushes "$U/db/tidy.php?bring=$(python3 -c 'import sys, urllib.parse as u; print(u.quote(sys.argv[1]))' "$D")" | python3 -c 'import json, sys; w = json.load(sys.stdin)["was"]; assert [x["leaving"] for x in w if x["src"].endswith("Kite Fest 2024")] == [True], w' \
+  && ok "asked to leave: listed once however often it is pressed, and the page says it is leaving" || no "leaving: $(cat "$W/bring-out.tsv")"
 case "$(ask "$(pick "$D/Gala" "Parks & Recreation" 2024 "Kite Fest")")" in *'has copied into'*) ok "a place the helper has filled is not asked for again: another name" ;; *) no "same place" ;; esac
 case "$(ask "$(pick "$D/Gala" "Police Department" 2023 "Gala")")" in *'"queued":1'*) grep -q "$(printf 'ingest\t%s/Gala\t%s/POLICE/2023/Gala' "$D" "$A")" "$W/ingest-queue.tsv" && ok "a department with a folder of its own takes it there" || no "queue 2: $(cat "$W/ingest-queue.tsv")" ;; *) no "gala" ;; esac
 grep -q "folders\? of Films to be copied into the archive" "$W/activity.tsv" && ok "who asked is in the record" || no "activity: $(cat "$W/activity.tsv" 2>&1)"

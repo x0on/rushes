@@ -1588,15 +1588,16 @@ class Runner:
             self.rescue_apply(who)
         elif action == "bring-out":
             n, left, what = self.bring_out()
-            self.activity("changed", (f"Took {what} off its drive: {n:,} files into its Recently Removed (each is in the archive; Delete All there frees the room)"
+            if what is not None: self.activity("changed", (f"Took {what} off its drive: {n:,} files into its Recently Removed (each is in the archive; Delete All there frees the room)"
                                       + (f"; {left:,} left on the drive: not in the archive as they are there" if left else ""))
                           if n else f"Nothing taken off the drive: {left:,} files are not in the archive as they are on it" if left
                           else "Nothing taken off the drive: the folder or its copy was not there", who)
-            if n: self.refresh()
+            # only the drive changed: it is read again, not the whole archive (0.18.11: that took minutes after each folder)
+            if n: self.refresh(only="drives")
         elif action == "bring-back":
             n = self.cache_undo("bring-moves.tsv")
             self.activity("changed", f"Put {n:,} files back on their drive from its Recently Removed", who)
-            if n: self.refresh()
+            if n: self.refresh(only="drives")
         elif action in ("cacheclean", "cache-undo"):
             self.cache_note = ""
             n = (self.cache_clean if action == "cacheclean" else self.cache_undo)()
@@ -1662,11 +1663,12 @@ class Runner:
         if r.returncode:
             self.log(f"  {name} ended with {r.returncode}")
 
-    def refresh(self):
-        """After anything that moves files: the file list again, the holding folder, free space."""
-        self.log("\nre-reading the archive after the job...")
-        self.write("job-reading.txt", "1\n")             # said as what it is (state.php), not as the job that is over
-        self.build_index()
+    def refresh(self, only=""):
+        """After anything that moves files: the file list again, the holding folder, free space. only: the drives
+        alone are listed again and the archive's lines kept, after a job that moved files on a drive only."""
+        self.log("\nre-reading the drives after the job..." if only else "\nre-reading the archive after the job...")
+        if not only: self.write("job-reading.txt", "1\n")   # said as what it is (state.php), not as the job that is over
+        self.build_index(only=only)
         self.holding()
         u = shutil.disk_usage(self.arch())
         self.log(f"  free space: {u.free / 1e9:,.1f} GB")
@@ -2185,11 +2187,20 @@ class Runner:
         time as the helper left it (it keeps the original's): anything else stays on the drive, and is counted.
         ponytail: size and time, not every byte again: the helper compared every byte when it copied; a full
         read here if a copy is ever found changed between the two."""
-        moved = left = 0; said = ""
-        try:
-            pairs = [l.split("\t") for l in open(self.p("bring-out.tsv"), encoding="utf-8", errors="surrogateescape").read().splitlines() if "\t" in l]
-        except OSError:
-            pairs = []
+        moved = left = 0; said = []
+        # The list is taken (bring-out.doing) before it is read, so a folder asked for meanwhile is added to a new
+        # one and done by the next round of this job: several can be asked one after another (0.18.11; before, each
+        # ask replaced the list, and only the last asked was done). A list left by a run that was cut short is done first.
+        pairs = []
+        try: os.replace(self.p("bring-out.tsv"), self.p("bring-out.next"))
+        except OSError: pass
+        for name in ("bring-out.doing", "bring-out.next"):
+            try: pairs += [l.split("\t") for l in open(self.p(name), encoding="utf-8", errors="surrogateescape").read().splitlines() if "\t" in l]
+            except OSError: pass
+        if not pairs: return 0, 0, None                   # nothing asked (a second ask of the job, after the first took it all)
+        self.write("bring-out.doing", "".join(f"{s}\t{i}\n" for s, i in pairs))
+        try: os.remove(self.p("bring-out.next"))
+        except OSError: pass
         a = self.arch()
         tops = [d["path"].rstrip("/") for d in self.drives() if d["connected"]]
         with open(self.p("bring-moves.tsv"), "a", encoding="utf-8", errors="surrogateescape") as mv:
@@ -2220,10 +2231,15 @@ class Runner:
                 for root, dirs, files in os.walk(src, topdown=False):      # the folders it leaves empty go; one with anything in it stays
                     try: os.rmdir(root)
                     except OSError: pass
-                said = os.path.basename(src) + " of " + os.path.basename(top)
+                said.append(os.path.basename(src)); self.took_off = top
                 sfx = next("-" + drive_key(d) for d in self.drives() if d["path"].rstrip("/") == top)
                 if moved and not self.removed_at(sfx): self.removed_at(sfx, time.time())
         self.log(f"took {moved} files off their drive" + (f"; {left} left on it" if left else ""))
+        try: os.remove(self.p("bring-out.doing"))
+        except OSError: pass
+        said = (", ".join(said[:4]) + (f" and {len(said) - 4} more" if len(said) > 4 else "") + " of " + os.path.basename(getattr(self, "took_off", "") or "its drive")) if said else ""
+        if os.path.exists(self.p("bring-out.tsv")):          # asked for while this ran: done now, in the same job
+            m, l, s = self.bring_out(); moved += m; left += l; said = ", ".join(x for x in (said, s or "") if x)
         return moved, left, said
 
     def cache_undo(self, moves="cache-moves.tsv"):
