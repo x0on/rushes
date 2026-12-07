@@ -541,6 +541,23 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
       </section>
 
       <!-- ══ people (people.php: who is in the footage) ══ -->
+      <!-- ══ places (0.18.6, places.php): where footage was shot, from what a drone or a phone wrote in its file ══ -->
+      <section id="pane-places" hidden>
+        <div class="panel" style="margin-top:8px">
+          <header><b>Places</b> <span class="note">· footage that says where it was shot (original drone flights, phone clips), gathered by spot. A place is in Search once you name it</span></header>
+          <div style="padding:14px">
+            <p class="note" id="plStat" style="margin:0"></p>
+            <p class="note" id="plSaid" role="status" style="margin:8px 0 0;min-height:1.3em"></p>
+            <datalist id="plNames"></datalist>
+          </div>
+          <div id="plNamed"></div>
+        </div>
+        <div class="panel" style="margin-top:14px">
+          <header><b>Spots with no name yet</b><span class="n" id="plSum"></span></header>
+          <div id="plSpots"></div>
+        </div>
+      </section>
+
       <section id="pane-people" hidden>
         <div class="panel" style="margin-top:8px">
           <header><b>People</b> <span class="note">· faces that look alike, grouped on the helper Mac; nothing is sent anywhere. Nobody is in Search until you name them</span></header>
@@ -793,7 +810,7 @@ const ON_MAC = <?= on_mac() ? 'true' : 'false' ?>, WHERE = ON_MAC ? 'on this Mac
 const CHIP = ON_MAC ? "the Mac's media engine" : 'the video chip';      // what makes the proxies
 const TITLES = { overview: 'Overview', transfers: 'Copying', cache: 'Cache',
                  duplicates: 'Duplicates', describe: 'Describe', drive: 'Drive',
-                 activity: 'Activity', projects: "Editors' projects", people: 'People' };
+                 activity: 'Activity', projects: "Editors' projects", people: 'People', places: 'Places' };
 
 function show(which) {
   pane = which;
@@ -803,7 +820,7 @@ function show(which) {
     else b.removeAttribute('aria-current');
   });
   if (which === 'drive' && !drv) which = pane = 'overview';     // a reload on #drive: which drive is not kept
-  ['transfers', 'duplicates', 'cache', 'describe', 'projects', 'people', 'activity', 'drive'].forEach(function (p) {
+  ['transfers', 'duplicates', 'cache', 'describe', 'projects', 'people', 'places', 'activity', 'drive'].forEach(function (p) {
     $('pane-' + p).hidden = (p !== which);
   });
   // Overview shows the tiles and the cards; a section shows its own thing.
@@ -821,6 +838,7 @@ function show(which) {
   if (which === 'duplicates') { loadDup(); loadRemoved(); }
   if (which === 'transfers') loadCopy();
   if (which === 'people') loadPeople(0);
+  if (which === 'places') loadPlaces();
   if (which === 'drive') { loadDrive(); loadRemoved(); }
   // the drive's bar on top of what was opened for it; its address says so, so a reload or a link comes back to it
   if (!['drive', 'duplicates', 'cache', 'transfers'].includes(which)) dctx = null;
@@ -859,6 +877,50 @@ function route(h) {
   cpWas = { from: arch ? '@archive' : x.path, to: null }; show('transfers'); loadCopy();
 }
 window.addEventListener('hashchange', function () { route(location.hash); });
+// ── Places (places.php): where footage was shot, by the location a drone or a phone wrote in its file ───────
+// A spot is the files shot within 300 m of each other. Rushes gathers them and shows what a person knows a spot
+// by (a still, the folders its files are in, the map); the person names it. Two spots of one name are one place.
+async function loadPlaces() {
+  let d;
+  try { d = await (await fetch('places.php?t=' + Date.now())).json(); } catch (e) { return; }
+  if (d.error) { $('plSaid').textContent = d.error; return; }
+  const num = function (x) { return (+x || 0).toLocaleString(); };
+  $('plStat').textContent = !d.read && !d.todo ? 'No footage from a drone or a phone is in Search yet.'
+    : num(d.with) + ' file' + (d.with === 1 ? ' says' : 's say') + ' where ' + (d.with === 1 ? 'it was' : 'they were') + ' shot, of ' + num(d.read) + ' read so far' +
+      (d.todo ? ' · ' + num(d.todo) + ' still to read (a few hundred a minute, while the Rushes app is open)' : ' · all read') + '.';
+  $('plNames').innerHTML = d.named.map(function (x) { return '<option value="' + esc(x.name) + '">'; }).join('');
+  $('plNamed').innerHTML = d.named.map(function (x) {
+    return '<div class="br-row"><span class="nm"><b>' + esc(x.name) + '</b> <small>' + num(x.n) + ' file' + (x.n === 1 ? '' : 's') + (x.spots > 1 ? ' · ' + x.spots + ' spots' : '') + '</small></span>' +
+      '<a class="btn quiet" href="find.php?q=' + encodeURIComponent(x.name) + '">Find in Search</a>' +
+      '<button class="btn quiet" type="button" data-forget="' + esc(x.name) + '">Take the name off</button></div>'; }).join('');
+  $('plSum').textContent = d.spots.length ? d.spots.length + (d.spots.length === 300 ? '+' : '') + ' spot' + (d.spots.length === 1 ? '' : 's') : '';
+  $('plSpots').innerHTML = d.spots.length ? d.spots.map(function (x, i) {
+    return '<div class="br-row" style="align-items:flex-start">' +
+      (x.still ? '<img loading="lazy" alt="" style="width:112px;height:63px;object-fit:cover;border-radius:6px;flex:none" src="thumb.php?fp=' + x.still.split(':')[0] + '&shot=' + x.still.split(':')[1] + '">'
+               : '<span style="width:112px;height:63px;flex:none;border:1px dashed var(--line);border-radius:6px;display:grid;place-items:center;font-size:11px;color:var(--muted)">not described yet</span>') +
+      '<span class="nm" style="white-space:normal"><b>' + num(x.n) + ' file' + (x.n === 1 ? '' : 's') + '</b> <small>in ' + x.folders.map(esc).join(' · ') + '</small><br>' +
+      '<small><a href="https://www.openstreetmap.org/?mlat=' + x.lat + '&mlon=' + x.lon + '#map=17/' + x.lat + '/' + x.lon + '" target="_blank" rel="noopener">See it on a map</a> · ' + x.lat + ', ' + x.lon +
+      ' · <a href="find.php?q=' + encodeURIComponent(x.file.slice(x.file.lastIndexOf('/') + 1)) + '" title="' + esc(x.file) + '">one of them, in Search</a></small></span>' +
+      '<input list="plNames" maxlength="80" placeholder="Name this place" data-i="' + i + '" aria-label="Name this place" style="width:220px">' +
+      '<button class="btn" type="button" data-name="' + i + '">Name it</button></div>'; }).join('')
+    : '<div class="empty">' + (d.with ? 'Every spot has a name.' : 'Nothing to name yet.') + '</div>';
+  const post = async function (body, b) {
+    b.disabled = true;
+    try {
+      const r = await (await fetch('places.php', { method: 'POST', body: new URLSearchParams(body) })).json();
+      if (r.error) throw new Error(r.error);
+      await loadPlaces(); $('plSaid').textContent = r.said;
+    } catch (e) { b.disabled = false; $('plSaid').textContent = 'Did not happen: ' + e.message; }
+  };
+  $('plSpots').querySelectorAll('[data-name]').forEach(function (b) {
+    const inp = $('plSpots').querySelector('input[data-i="' + b.dataset.name + '"]'), x = d.spots[+b.dataset.name];
+    const go = function () { const v = inp.value.trim(); if (!v) { inp.focus(); $('plSaid').textContent = 'Type its name first.'; return; } post({ name: v, lat: x.lat, lon: x.lon }, b); };
+    b.onclick = go; inp.onkeydown = function (e) { if (e.key === 'Enter') go(); };
+  });
+  $('plNamed').querySelectorAll('[data-forget]').forEach(function (b) {
+    b.onclick = function () { if (sure(b, 'Its footage leaves the Place filter and becomes a spot to name again. Nothing else changes.', 'place-off:' + b.dataset.forget)) post({ forget: b.dataset.forget }, b); };
+  });
+}
 // ── People (people.php) ─────────────────────────────────────────────────────
 // A group of faces that look alike, and the person's say over it. Every action answers in words (#ppSaid), and
 // changes only its own card (0.17.1): the list is never asked for again under someone who is working down it.

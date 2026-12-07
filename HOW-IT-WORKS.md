@@ -426,6 +426,8 @@ runs, nothing is asked, and it works when the Mac with Rushes is off.
 - **People, by name only** (0.18.3): `files.js` carries who is in each file (`person_files`, the names with `\x1e`
   between), so the Viewer has Search's With and Without filters, a name typed among the words, and "Who is in it".
   No faces and no groups leave the catalogue. Named today, in the Viewer when it is next written (daily).
+- **Places, by name only** (0.18.6): `files.js` carries the places each file was shot at (`place_files`), for the
+  Place filter, a place typed among the words and "Where it was shot". No coordinates leave the catalogue.
 - **It is Search itself.** `db/find.php?viewer=1` is the same page in another dress (as `?premiere=1` is), saved
   whole: its looks and its script inside it. What only Rushes can do is left out (Ingest, Manage, making a proxy,
   copying a path). A change to Search is a change to the Viewer the next time it is written.
@@ -1321,6 +1323,31 @@ nobody named is never in Search. "Not in it" means Rushes did not find them: som
 between two stills is not seen, so look before you publish. The Viewer does not have these filters yet.
 
 ---
+
+### Places: where the footage was shot
+
+A drone and a phone write where they filmed in the file itself (0.18.6). Rushes reads it and lets a person name the
+spot, as with faces. Nothing is guessed from the picture.
+
+- **Which files.** `places.php?todo=1` lists the videos a drone or a phone made (named `DJI_`, `IMG_`, `VID_`,
+  `PXL_`, or with such a camera in their details; not the Osmo Pocket, which has no GPS) that have not been read.
+- **Reading.** The Mac's runner, each minute after the upkeep (`places_pass()` in runner.py), reads the header of
+  about 40 seconds' worth of them with ffmpeg (`gps_of()`: the `location` tag, ISO 6709) and adds a line to
+  `gps.tsv` in the web folder: path, latitude, longitude; both empty when the file has none, so it is not read
+  twice. A file that is not there now (a drive that is away) is passed by and asked for again. It needs the tool
+  that makes previews, and reads nothing while the archive may not be read.
+- **Into the catalogue.** The minute's import (`places_import()`) takes the new lines into the table `gps`.
+- **Spots.** Points within `PLACE_NEAR` (300 m) of each other are one spot (`places_spots()`, the busiest first,
+  the first 300). **Manage → Places** shows each with a still, its folders and a link to a map (OpenStreetMap,
+  opened only on a click).
+- **Names.** A name is kept with its point (`place_names`); the files within 300 m of any point of that name are
+  that place's (`place_files`, worked out again at each import, so later footage gets the name by itself). The same
+  name on two spots is one place. **Take the name off** deletes the name, never a file or a location.
+- **In Search.** `place=` (the Place filter), a place's name typed among the words (as a person's is), and
+  "Where it was shot" in a file's panel. The Viewer's `files.js` carries the names (a `place` column), so it
+  answers the same; `tests/test_viewer.sh` asks both.
+- Naming needs a sign-in. The list of files to read is given only to this Mac or someone signed in.
+- Not read: photos, finished exports (they keep no location), camera clips. `tests/test_places.sh`.
 
 ## Projects in and out
 

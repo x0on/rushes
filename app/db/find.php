@@ -592,6 +592,8 @@ const FILTERS = [
   // the people named in Manage → People: footage with them, and without them (hidden until someone is named)
   { k: 'who', t: 'Who is in it', many: [], closed: 1 },
   { k: 'whonot', t: 'Who is not in it', many: [], closed: 1, note: 'This means Rushes did not find them in it. Someone turned away, or between two stills, is not seen: look before you publish.' },
+  // where a drone or a phone says it was shot, by the names given in Manage → Places (0.18.6); none until one is named
+  { k: 'place', t: 'Place', many: [], closed: 1, note: 'Only footage that says where it was shot: original drone flights and phone clips. A camera writes no location.' },
 ];
 const F = {};
 function resetF() { FILTERS.forEach(function (f) { if (f.one) F[f.k] = ''; if (f.many) F[f.k] = []; }); }
@@ -641,6 +643,8 @@ fetch('search.php?facets=1').then(function (r) { return r.json(); }).then(functi
   FILTERS.find(function (f) { return f.k === 'mood'; }).many = (d.moods || []).map(function (m) { return [m, m.charAt(0).toUpperCase() + m.slice(1)]; });
   ['who', 'whonot'].forEach(function (k) { const f = FILTERS.find(function (x) { return x.k === k; }); if (!f) return;
     if ((d.who || []).length) f.many = d.who.map(function (w) { return [w.name, w.name, (+w.n).toLocaleString()]; }); else FILTERS.splice(FILTERS.indexOf(f), 1); });
+  (function () { const f = FILTERS.find(function (x) { return x.k === 'place'; }); if (!f) return;
+    if ((d.places || []).length) f.many = d.places.map(function (w) { return [w.name, w.name, (+w.n).toLocaleString()]; }); else FILTERS.splice(FILTERS.indexOf(f), 1); })();
   drawFilters();
 }).catch(function () {});
 
@@ -666,7 +670,7 @@ $('fBtn').onclick = function () { showFilters($('filters').hidden); };
 drawFilters();
 showFilters(store('filters') === '1');
 // Every filter that is on, beside the count, with its ✕: a closed panel never hides one.
-let WHOQ = [];
+let WHOQ = [], PLACEQ = [];
 function drawActive() {
   const on = [];
   FILTERS.forEach(function (f) {
@@ -678,7 +682,8 @@ function drawActive() {
   $('active').innerHTML = on.map(function (x) {
     return '<button class="fchip" data-off="' + x[0] + '" data-v="' + esc(x[1]) + '" title="Turn this off">' + esc(x[2]) + ' <b>✕</b></button>'; }).join('') +
     // a name among the words was taken as that person (search.php whoq): said, so the result is no surprise
-    WHOQ.map(function (n) { return '<span class="fchip" style="padding-right:10px" title="You typed this name: take it out of the box to widen the search">Who is in it: ' + esc(n) + '</span>'; }).join('');
+    WHOQ.map(function (n) { return '<span class="fchip" style="padding-right:10px" title="You typed this name: take it out of the box to widen the search">Who is in it: ' + esc(n) + '</span>'; }).join('') +
+    PLACEQ.map(function (n) { return '<span class="fchip" style="padding-right:10px" title="You typed this place: take it out of the box to widen the search">Place: ' + esc(n) + '</span>'; }).join('');
   $('active').querySelectorAll('[data-off]').forEach(function (b) {
     b.onclick = function () {
       const k = b.dataset.off;
@@ -717,7 +722,7 @@ async function run(more) {
   catch (e) { return fail('The archive answered, but not with a result.', raw.slice(0, 400)); }
   if (d.error) return fail('The search could not run.', d.error);
   if (my !== seq) return;                         // a newer keystroke already won
-  WHOQ = d.whoq || []; drawActive();
+  WHOQ = d.whoq || []; PLACEQ = d.placeq || []; drawActive();
 
   total = d.total; rows = more ? rows.concat(d.rows) : d.rows; DIRS = (DIR && d.dirs) || [];
   d.rows.forEach(function (r) { KNOWN[r.path] = r; });
@@ -1358,8 +1363,9 @@ function composition(c) {
 // Everything else about the shot and the file: folded away, one click to open
 // Who is in it (0.16.1): the people named in Manage → People seen in this file; a click finds all their footage
 function whoBox(r) {
-  return r.who ? '<div class="sec">Who is in it</div><div class="tags">' + r.who.split(',').map(function (n) {
-    return '<button data-who="' + esc(n) + '" title="All the footage ' + esc(n) + ' is in">' + esc(n) + '</button>'; }).join('') + '</div>' : '';
+  return (r.place ? '<div class="sec">Where it was shot</div><div class="tags">' + r.place.split(',').map(function (n) {
+    return '<button data-who="' + esc(n) + '" title="All the footage shot at ' + esc(n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '') + (r.who ? '<div class="sec">Who is in it</div><div class="tags">' + r.who.split(',').map(function (n) {
+    return '<button data-who="' + esc(n) + '" title="All the footage ' + esc(n) + ' is in">' + esc(n) + '</button>'; }).join('') + '</div>' : '');
 }
 // What Rushes takes a file for, and why (labels.php): a wrong one is seen at a glance, and right-click → This is… mends it
 const WHAT = <?= json_encode(LABEL_NAMES) ?>, SAID = <?= json_encode(LABEL_SAID) ?>;

@@ -96,6 +96,10 @@ for n, (rel, kind, what, hay) in enumerate([("Old/kite on a drive.mov", "video",
     db.execute("INSERT INTO moments (fp,path,kind,shot,start_s,end_s,what,on_screen,themes,tags,shot_size,people,ages,light,part_of_day,mood,language,model,hay) VALUES (?,?,'shot',0,0,?,?,'','','','wide','one','','daylight','day','calm','en','test',?)",
                ("%024x" % (0xd00 + n), D + "/" + rel, 12 if kind == "video" else 0, what, hay))
 db.execute("INSERT INTO person_files VALUES ('leo', ?)", (D + "/Old/kite on a drive.mov",))
+# places named in Manage → Places, and the files shot at each (places.php place_files): the Viewer has them too (0.18.6)
+db.execute("CREATE TABLE IF NOT EXISTS place_files (name TEXT, path TEXT, PRIMARY KEY (name, path)) WITHOUT ROWID")
+for name, p in [("Harbor Park", A + "/" + K + "Kite Promo.mp4"), ("Harbor Park", A + "/VIDEOS/Parks/2024/Picnic/DJI_0002.MP4"), ("Harbor Park", D + "/Old/kite on a drive.mov"), ("the Green", A + "/" + K + "Kite Promo.mp4")]:
+    db.execute("INSERT INTO place_files VALUES (?, ?)", (name, p))
 db.commit()
 PY
 curl -s "$U/db/find.php?viewer=1" > "$R/Viewer.html"
@@ -125,6 +129,12 @@ q=kite&byname=1&limit=120&sort=long
 q=kite&byname=1&limit=120&sort=name
 q=kite&kind=video&limit=120
 q=picnic&byname=1&limit=120
+q=&place=Harbor+Park
+q=&place=Harbor+Park,the+Green
+q=harbor+park+kite&byname=1
+q=Harbor+Park
+q=&place=Harbor+Park&who=leo
+q=harbor+parking
 q=drive-in&byname=1
 q=ferry&kind=image&byname=1
 q=films+kite
@@ -197,13 +207,16 @@ python3 -c 'import sys, urllib.parse as u; a = sys.argv[1]; [print("q=&sort=name
 python3 -c 'import sys, urllib.parse as u; [print("q=&sort=name&dir=" + u.quote(sys.argv[1] + d)) for d in ("", "/Old", "/Photos")]' "$D" >> "$R/ask.txt"   # a folder of another place opens as one of the archive
 node "$HERE/tests/viewer_agree.js" "$A/_rushes/viewer" "$U" "$R/Viewer.html" "$HERE/app/db/viewer.js" < "$R/ask.txt" > "$R/agree.txt" 2>&1 \
   && ok "the Viewer answers as Rushes does: $(tail -1 "$R/agree.txt")" || { grep -A8 "^FAIL" "$R/agree.txt" | head -60; tail -12 "$R/agree.txt"; no "the Viewer and Rushes differ: $(tail -1 "$R/agree.txt")"; }
-grep -c "^PASS" "$R/agree.txt" | grep -q "^86$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
+grep -c "^PASS" "$R/agree.txt" | grep -q "^92$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"
 grep "^PASS q=&sort=name&dir=.*Kite%20Day " "$R/agree.txt" | grep -qv "; 0 files" && ok "Open folder: a folder's files and folders, the same from the Viewer as from Rushes" || no "open folder: $(grep 'dir=' "$R/agree.txt" | head -3)"
 # 0.18.3: People in the Viewer: the filter, a name typed among the words, and who is in a file
 grep "^PASS q=&who=Ana+Ruiz " "$R/agree.txt" | grep -q "; 3 files" && grep "^PASS q=&who=Ana+Ruiz,leo " "$R/agree.txt" | grep -q "; 1 files" \
   && ok "the Viewer's People filter: the files a named person is in; two names, the files with both" || no "who: $(grep '^PASS q=&who' "$R/agree.txt")"
 grep "^PASS q=Ana+Ruiz " "$R/agree.txt" | grep -q "; 3 files" && grep "^PASS q=leon " "$R/agree.txt" | grep -q "; 0 files" \
   && ok "a name typed in the Viewer is that person; a longer word that begins with a name is not" || no "typed: $(grep '^PASS q=Ana+Ruiz \|^PASS q=leon ' "$R/agree.txt")"
+# 0.18.6: places in the Viewer: the filter, and a place's name among the words
+grep "^PASS q=&place=Harbor+Park " "$R/agree.txt" | grep -q "; 3 files" && grep "^PASS q=&place=Harbor+Park,the+Green " "$R/agree.txt" | grep -q "; 1 files" && grep "^PASS q=harbor+parking " "$R/agree.txt" | grep -q "; 0 files" \
+  && ok "the Viewer's Place filter: the files shot there, on a drive too; two places, the files of both; a longer word is not a place" || no "place: $(grep 'arbor' "$R/agree.txt")"
 grep "^PASS q=kite&byname=1&limit=120 " "$R/agree.txt" | grep -q "4 videos" && ok "found by what they show, each video once, the one on a drive too" || no "kite: $(grep '^PASS q=kite&byname=1&limit=120 ' "$R/agree.txt")"
 # a sound, a project file, Rushes' own folders: never in the Viewer (not footage)
 python3 - "$W/rushes.sqlite" "$A" "$D" <<'PY'
