@@ -22,10 +22,17 @@ const waits=[];
   hidden=true; const c=calls; timers.shift()[1](); listeners[0](); await new Promise(r=>setImmediate(r));
   ok(calls===c && timers.length===0, 'hidden asks nothing');
   hidden=false; listeners[0](); await new Promise(r=>setImmediate(r)); ok(calls===c+1,'shown again: asks at once');
-  // sure(): the first press asks on the button, the second does it
-  const btn = { textContent: 'Move', nextElementSibling: null, after(n) { this.nextElementSibling = n; } };
-  document.createElement = () => ({ classList: { contains: (c) => c === 'sure-note' }, remove() { btn.nextElementSibling = null; } });
-  ok(sure(btn, 'what happens', 'k') === false && btn.textContent === 'Sure? Move' && btn.nextElementSibling.textContent === ' what happens', 'sure: first press asks, on the button');
-  ok(sure(btn, 'what happens', 'k') === true, 'sure: second press does it');
+  // 0.18.10: one press does it: sure() never asks and never touches the button; what cannot be undone asks in a
+  // box of its own (askFirst()), and the button pressed stays as it is
+  const btn = { textContent: 'Move', nextElementSibling: null };
+  ok(sure(btn, 'what happens', 'k') === true && btn.textContent === 'Move' && btn.nextElementSibling === null, 'one press does it: the button is not changed');
+  let handlers = {}, shown = 0; const parts = { h3: {}, p: {}, yes: { classList: { toggle() {} } }, no: { focus() {} } };
+  const dlg = { addEventListener: (e, f) => { handlers[e] = f; }, querySelector: q => q === 'h3' ? parts.h3 : q === 'p' ? parts.p : q === '[value=yes]' ? parts.yes : parts.no,
+    showModal() { shown++; }, close(v) { this.returnValue = v; handlers.close(); } };
+  document.createElement = () => dlg; document.body = { appendChild() {} };
+  let got = askFirst({ title: 'Delete it?', body: 'For good.', go: 'Delete 3 files' });
+  ok(shown === 1 && parts.h3.textContent === 'Delete it?' && parts.yes.textContent === 'Delete 3 files' && btn.textContent === 'Move', 'what cannot be undone asks in its own box, the action named on its button');
+  handlers.click({ target: dlg }); ok(await got === false, 'a click outside the box is Cancel');
+  document.getElementById = () => dlg; got = askFirst({ title: 'Delete it?', go: 'Delete' }); handlers.click({ target: { value: 'yes' } }); ok(await got === true, 'the named button says yes');
   console.log('every(): all checks pass');
 })();

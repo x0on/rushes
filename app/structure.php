@@ -405,7 +405,6 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       };
       $('tRuns').onclick = function (ev) {
         var b = ev.target.closest('[data-undo]'); if (!b) return;
-        if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Sure? Put them back'; return; }
         var f = new FormData(); f.append('undo', b.dataset.undo);
         b.disabled = true; b.textContent = 'Queuing…';
         post(f, function () { b.textContent = 'Queued ✓'; });

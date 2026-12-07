@@ -740,11 +740,8 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
               var paired = <?= $pp ? 'true' : 'false' ?>;
               b.onclick = async function () {
                 // Pairing another Mac takes work away from the one paired now: asked twice.
-                if (paired && !b.dataset.sure) {
-                  b.dataset.sure = '1'; b.textContent = 'Sure? The Mac paired now gets no more work';
-                  setTimeout(function () { delete b.dataset.sure; b.textContent = 'Pair a helper'; }, 6000); return;
-                }
-                delete b.dataset.sure; b.disabled = true; b.textContent = 'Asking …';
+                if (paired && !(await window.askFirst({ title: 'Pair another helper?', body: 'The Mac paired now gets no more work from Rushes.', go: 'Pair a helper' }))) return;
+                b.disabled = true; b.textContent = 'Asking …';
                 try {
                   var r = await (await fetch('/db/pair.php', {method: 'POST', body: new URLSearchParams({action: 'start'})})).json();
                   if (r.error) throw new Error(r.error);
@@ -1021,7 +1018,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
           document.querySelectorAll('.wForget').forEach(function (x) {
             x.onclick = async function () {
               // That computer stops being able to deliver: asked twice, on the button.
-              if (!sure(x, 'Sure? ' + (x.dataset.host || 'It') + ' can no longer deliver files', 'forget:' + x.dataset.key)) return;
+              if (!(await window.askFirst({ title: 'Forget ' + (x.dataset.host || 'this computer') + '?', body: 'It can no longer deliver files to Rushes until it is paired again.', go: 'Forget it' }))) return;
               x.disabled = true;
               try {
                 var r = await (await fetch('/db/pair.php', {method: 'POST', body: new URLSearchParams({action: 'forget', key: x.dataset.key})})).json();

@@ -488,3 +488,11 @@ code, .code { font-family: var(--mono); font-size: 12px; background: var(--code-
 .nowlist .nowi:hover span { color: inherit }
 .nowlist .nb { display: block; height: 4px; border-radius: 2px; background: var(--line-soft); margin-top: 5px; overflow: hidden }
 .nowlist .nb i { display: block; height: 100%; background: var(--accent) }
+
+/* the one question Rushes asks: only before what cannot be undone (head.php askFirst()) */
+#askBox { border: 1px solid var(--line); border-radius: 12px; padding: 20px 22px; width: min(420px, calc(100vw - 40px)); background: var(--panel, var(--bg)); color: var(--fg) }
+#askBox::backdrop { background: rgba(0, 0, 0, .45) }
+#askBox h3 { margin: 0 0 8px; font-size: 16px }
+#askBox p { margin: 0 0 18px; font-size: 13px; color: var(--muted); line-height: 1.6 }
+#askBox .btns { display: flex; justify-content: flex-end; gap: 8px }
+#askBox .btn.danger { background: var(--bad); border-color: var(--bad); color: #fff }

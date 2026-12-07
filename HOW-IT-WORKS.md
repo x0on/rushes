@@ -378,7 +378,7 @@ A pull is a named list of clips, made for handing to an editor.
 
 - **Start one** from Search ("Add to a pull" → its name, your name). Every pull
   has its own link to send. **All pulls** lists them.
-- **Order** the clips with ↑ ↓, **remove** them with ✕ (asks twice), and
+- **Order** the clips with ↑ ↓, **remove** them with ✕, and
   **rename** the pull in place.
 - A clip that is no longer in the archive is struck through and left out of
   downloads.
@@ -484,8 +484,7 @@ so in the job's log (`make_way()` in `runner.py`).
 3. **Check the date.** A date before 2005, in the future, or on 1 January (a
    clock never set) must be corrected before starting. For a shoot more than a
    year old, a date field is offered.
-4. **Press Start ingest, then press it again.** The button asks "Sure?" and
-   shows where each day will go. Then follow it in "Moving now". When it has
+4. **Press Start ingest.** Then follow it in "Moving now". When it has
    landed, "Find it" opens Search on it. **Queue another source** starts over.
 5. **Safe to format?** When every folder a card went into has landed, Ingest
    says so for the card, plainly: **safe to format** (every file is on the
@@ -617,7 +616,7 @@ For bringing over a whole server, folder by folder:
    - Unticking folders that were waiting turns the button into **Clear the
      list**: those come off the transfer.
    - Ticking a folder that was skipped un-skips it.
-   - Folders over 1 TB can be **split** into their subfolders (asks twice).
+   - Folders over 1 TB can be **split** into their subfolders.
 4. Overview shows the transfer: a percentage, bytes copied and already there,
    folders done, and the folder being copied now. Progress is saved, so it
    survives restarts on both sides.
@@ -1243,7 +1242,7 @@ otherwise.
 2. For each folder, the archive machine makes the proxies, then the helper
    describes it. One step after the other, by itself, never twice.
 3. You can reorder the list (↑ ↓), **Start now**, **Try again**, **Remake
-   proxies**, **Start on this one now** or **Take off the list**. Each asks twice, except ↑ ↓.
+   proxies**, **Start on this one now** or **Take off the list**.
    **Start on this one now** puts the folder first: proxies being made for another folder stop
    (finished ones kept) and carry on by themselves after (`prepare-resume.json`); describing steps
    aside for it between two files once it is queued (`helper-control.json` "first", read by
@@ -1604,7 +1603,7 @@ nothing is copied and a folder of any size moves in a moment. And unlike Finder:
   Finder's Trash: at once, no question, because nothing is gone. Into `_Recently Removed` on the archive,
   its folders kept; in Search still, marked "in Recently Removed". It comes back with **Undo**, or by
   picking **Recently Removed** in a window's list and dragging it out onto a folder of the archive (and
-  Undo of that puts it back in). Space comes back only with **Delete All**, asked twice, which deletes
+  Undo of that puts it back in). Space comes back only with **Delete All**, which asks first, and deletes
   what has a record of being put there (`removed-moves.tsv`, as `cache-moves.tsv`). An empty folder is
   simply removed (Undo makes it again).
 
@@ -1806,7 +1805,7 @@ does it.** Duplicates and Cache both end with a **Recently Removed** box, one
 line per drive: how much is in it, since when, and **Delete All**. Rushes
 suggests keeping things a week, in case something was needed; the line says
 "suggested to keep 4 more days", then "ready to delete". Delete All is there
-all the time, with **Sure?** on the button, which says when the week is not
+all the time. It asks first, in a box of its own, which says when the week is not
 over yet. Once confirmed (`empty()` in `runner.py`, the `empty` job):
 
 - **a duplicate is deleted only if every byte of it is still the same as the
@@ -1962,7 +1961,7 @@ A percentage is rounded down: 100% means every video.
 - **Keep playable and described**, the drive's switch (on its card too). On,
   every folder of the drive that has videos goes on Describe's list by itself,
   a folder made later too; the shelf is taken a department at a time. Off until
-  someone turns it on, and it asks twice: a whole drive can be days of work.
+  someone turns it on: a whole drive can be days of work.
   A folder on the list has **Do this first**; **Leave out** makes the switch
   pass a folder by, and **Put back** undoes it. Videos and their sound only.
   The switches are kept in `prepare-auto.json`, beside the list;
@@ -1974,7 +1973,7 @@ A percentage is rounded down: 100% means every video.
 - its actions: **Find duplicates on this drive**, **Clear editing cache** (the
   archive), **Back up the archive… / Copy this drive…** (Copying, with it chosen),
   **Remove from Rushes** (a drive kept where it is);
-- its own **Recently Removed**, with Delete All asked twice as everywhere.
+- its own **Recently Removed**, with Delete All asking first, as everywhere.
 
 **Previews of a drive kept where it is** are made too, from its page (**Make previews and
 descriptions**, on the drive or any folder of it), and kept **on the archive**, the main drive:
@@ -2372,7 +2371,7 @@ before it was asked follows Setup 01, which is now only that default
 
 One action, on the drive's own page (for a drive in Rushes) or its row under **Also on this Mac** (for one
 that is not): **Make this the archive…**.
-It asks what the archive now becomes, and asks twice before it happens:
+It asks what the archive now becomes, and asks once more, in a box of its own, before it happens:
 
 - **A drive Rushes still reads:** it stays in Search, where it is.
 - **Where the archive is backed up:** Copying → Back up is set to copy the
@@ -2752,18 +2751,21 @@ seconds after each answer: the switches, the state, and pairing.
 | stop the job running now | **Stop** in the top bar (any page), on Rescue's strip, or on the drive's Health | Offered for jobs that stop between files (Look for broken files, Rescue, Delete All): it finishes the file it is on and stops; the rest stay as they were. |
 | look again now | **Try again now** | The helper stops waiting and looks again. It also clears "stopped by itself". |
 
-**How buttons ask.** Buttons that start work, move files or take something
-away ask twice, on the button itself. The first press turns it into "Sure? …"
-and, for most, says beside it what will happen. A second press within about
-five seconds does it. Rushes never uses a browser pop-up.
+**How buttons ask (0.18.10).** One press does it. Until then every button that
+started work or moved files turned into "Sure? …" and wanted a second press:
+the row jumped, and the question made a person doubt a press they meant. What
+Rushes does can be undone (Recently Removed and its Recover, Put back, a name
+taken off, a list changed back), so it needs no question.
 
-The helper's switches in Manage ask twice too. Some buttons act on the first
-press because they change only something you can change back: Pause describing
-on the Describe pane, the proxy setting, the order of a list, and in Rushes
-Helper its switches.
+Only what cannot be undone asks, in a box of its own in the middle of the page
+(`askFirst()` in `head.php`, a `<dialog>`): **Delete All** in Recently Removed,
+**Stop proxies**, forgetting an editor's computer, pairing a helper over the
+one paired, making another place the archive, and deleting a pull. The box says
+what will happen and names the action on its button; Cancel, Escape or a click
+outside leaves everything as it was. The button pressed never changes.
 
 **In the code:** `db/helper.php` (the switches), `db/config.php`
-(`helper_control()`), `head.php` (`sure()`), `db/admin.php` (`drawHelper`),
+(`helper_control()`), `head.php` (`askFirst()`; `sure()` is kept, always yes), `db/admin.php` (`drawHelper`),
 `ingest.py` (`control()`, `watch()`, `describe_lane()`, `check_some()`),
 `runner.sh` (`STOP`, `PAUSED`), `mac/rushes_helper.py` (`stop_service()`).
 
@@ -2780,7 +2782,7 @@ so they always wait for a person:
 2. Manage → What runs by itself → **Check now**. Within a minute, Overview lists
    what is waiting, with the start of each file's fingerprint, so you can check
    it is the file you put there.
-3. Press **Install it**, then **Sure?**. Everything on the card is installed
+3. Press **Install it**. Everything on the card is installed
    together. The runner installs exactly the files listed: it checks the
    fingerprint of each copy it made, and refuses a file changed since.
 
@@ -2909,7 +2911,7 @@ often. It still looks at its own drives, and still asks for updates and
 addresses.
 
 Pairing another Mac takes the work away from the one paired before (the button
-asks twice). Until a helper is paired, every helper is given work, and Setup
+asks first). Until a helper is paired, every helper is given work, and Setup
 says so. When Setup says the helper is built in, it asks from the archive
 machine itself, and any request from the machine itself counts as the paired
 helper.
@@ -3079,7 +3081,7 @@ Rushes Helper reads the clipboard and where downloaded files came from.
 
 Rushes never deletes anything by itself. Duplicates and caches are **moved**
 to Recently Removed, and deleted only when a person presses **Delete All**
-there (after Sure?; Rushes suggests waiting a week). Then it deletes them, and
+there (it asks first; Rushes suggests waiting a week). Then it deletes them, and
 Activity says who did.
 
 ### What it moves

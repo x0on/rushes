@@ -3,6 +3,11 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.10 — December 2026
+
+- **No more "Sure?" on buttons.** About 35 buttons turned into "Sure? …" on the first press, grew a sentence beside them and wanted a second press. The row jumped, and the question made you doubt a press you meant. Now **one press does it**, and the page says what happened. Everything these buttons do can be undone: Recently Removed and Recover, Put back, a name taken off, a list changed back.
+- **Only what cannot be undone asks**, in a small box of its own in the middle of the page, with the action named on its button ("Delete 412 GB") and Cancel beside it. The button you pressed never changes. These are: **Delete All** in Recently Removed, **Stop proxies**, forgetting an editor's computer, pairing a helper over the one paired, making another place the archive, and deleting a pull. Escape or a click outside cancels.
+
 ## 0.18.9 — December 2026
 
 - **The Copy page, laid out again.** The thin bar on top of one long list is now three parts:

@@ -78,9 +78,11 @@ And three that are older than these:
   `rules.json`, through `config.php`.
 - **Pages never move files.** They write a job file or a queue line. The runner
   and the helper do the work, and check every field again.
-- **Ask twice on the button.** Anything that starts work, moves files or takes
-  something away asks "Sure?" on the button itself, and acts on a second press
-  within about five seconds (`sure()` in `head.php`). Never a browser pop-up.
+- **One press, and a question only before what cannot be undone.** A button
+  acts when pressed and says what happened. Deleting for good, stopping work
+  that is thrown away, or cutting a computer off asks first with `askFirst()` in
+  `head.php` (a box of its own; the button pressed never changes). Never a
+  browser pop-up, never "Sure?" on the button.
 
 ## Style
 
@@ -119,7 +121,7 @@ php test_server.php                        # the catalogue, imports, plans, pull
 php test_pages.php                         # what Overview says
 PHPBIN=php sh test_helper.sh               # the helper's doors and install script
 sh test_pair.sh                            # pairing (needs PHPBIN or the php-wasm runner)
-node test_every.js                         # pages asking only while looked at; Sure?
+node test_every.js                         # pages asking only while looked at; one press, askFirst()
 node test_relink.js                        # relinking FCPXML and XML addresses
 cd .. && python3 app/analyze.py --selftest  # describing's rules, without a model
 python3 app/ingest.py --selftest

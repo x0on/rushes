@@ -82,25 +82,26 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
     tick();
   };
 
-  // Asking twice, on the button itself, never in a pop-up: the first press turns
-  // the button into "Sure? …" and says beside it what will happen; a second
-  // press within six seconds does it (sure() returns true). The key keeps the
-  // question open while a page redraws the button.
-  var sureUntil = {};
-  window.sure = function (btn, what, key) {
-    key = key || btn.id || btn.textContent;
-    var note = btn.nextElementSibling && btn.nextElementSibling.classList.contains('sure-note') ? btn.nextElementSibling : null;
-    if ((sureUntil[key] || 0) > Date.now()) {
-      delete sureUntil[key]; if (note) note.remove(); return true;
+  // One press does it (0.18.10). Until then every button asked "Sure?" on itself and grew a sentence beside it: the
+  // row jumped, and the question made a person doubt a press they meant. What can be undone (Recently Removed, a
+  // name, a list) needs no question. sure() is kept, always yes, for the pages that call it.
+  window.sure = function () { return true; };
+  // What cannot be undone asks, in a box of its own in the middle of the page; the button pressed stays as it is.
+  // askFirst({title, body, go, danger}) -> a promise of true (the named button) or false (Cancel, Escape, a click outside).
+  window.askFirst = function (o) {
+    var d = document.getElementById('askBox');
+    if (!d) {
+      d = document.createElement('dialog'); d.id = 'askBox';
+      d.innerHTML = '<h3></h3><p></p><div class="btns"><button type="button" class="btn quiet" value="no">Cancel</button><button type="button" class="btn" value="yes"></button></div>';
+      document.body.appendChild(d);
+      d.addEventListener('click', function (e) { if (e.target === d) d.close('no'); else if (e.target.value) d.close(e.target.value); });
     }
-    sureUntil[key] = Date.now() + 6000;
-    var was = btn.textContent; btn.textContent = 'Sure? ' + was;
-    if (what && !note) { note = document.createElement('span'); note.className = 'note sure-note'; btn.after(note); }
-    if (note) note.textContent = ' ' + what;
-    setTimeout(function () {
-      if ((sureUntil[key] || 0) <= Date.now()) { if (btn.textContent === 'Sure? ' + was) btn.textContent = was; if (note) note.remove(); }
-    }, 6100);
-    return false;
+    d.querySelector('h3').textContent = o.title; d.querySelector('p').textContent = o.body || '';
+    var go = d.querySelector('[value=yes]'); go.textContent = o.go; go.classList.toggle('danger', o.danger !== false);
+    return new Promise(function (done) {
+      d.addEventListener('close', function () { done(d.returnValue === 'yes'); }, { once: true });
+      d.returnValue = 'no'; d.showModal(); d.querySelector('[value=no]').focus();
+    });
   };
 </script>
 <script>
