@@ -418,6 +418,11 @@ Search for the people who have no Rushes: the rest of a team, on any computer th
 page on the archive itself, `Rushes Viewer.html` at its top, opened by a double click. Nothing is installed, nothing
 runs, nothing is asked, and it works when the Mac with Rushes is off.
 
+- **All that Search has** (0.18.4): the lists carry every video and picture of the catalogue, the archive's by their
+  path inside it and those of any other place (a folder of photos, another server, a drive) by their whole path;
+  `info.js` names those places (`places`: root, the key their previews are under, and `near`, the way to one that is
+  on the archive's own server). A video there plays from `_rushes/previews/<key>/…`, a picture opens from `near` or
+  shows by its still. `tests/test_viewer.sh` asks Rushes and the Viewer the same questions, a drive's files among them.
 - **People, by name only** (0.18.3): `files.js` carries who is in each file (`person_files`, the names with `\x1e`
   between), so the Viewer has Search's With and Without filters, a name typed among the words, and "Who is in it".
   No faces and no groups leave the catalogue. Named today, in the Viewer when it is next written (daily).
@@ -425,11 +430,11 @@ runs, nothing is asked, and it works when the Mac with Rushes is off.
   whole: its looks and its script inside it. What only Rushes can do is left out (Ingest, Manage, making a proxy,
   copying a path). A change to Search is a change to the Viewer the next time it is written.
 - **What answers it.** Nothing is running behind the page, so `db/viewer.js` answers the questions the page asks
-  (`search.php`, `pulls.php`) from three lists beside it, in `_rushes/viewer`: `files.js` (the videos and pictures
-  inside the archive), `moments.js` (what was described in them) and `words.js` (each moment's searchable words, a
+  (`search.php`, `pulls.php`) from three lists beside it, in `_rushes/viewer`: `files.js` (every video and picture
+  in Search), `moments.js` (what was described in them) and `words.js` (each moment's searchable words, a
   byte a letter, so a word is found in the whole text in one pass). They are scripts because a page opened from a
-  folder may load scripts from beside it without asking, and nothing else. A drive kept where it is, another
-  server, sounds and project files are not in them: they are not reachable from there, or not footage.
+  folder may load scripts from beside it without asking, and nothing else. Sounds and project files are not
+  in them: not footage.
 - **It must agree with Rushes.** `tests/test_viewer.sh` asks `search.php` and `viewer.js` the same questions over the
   same catalogue and compares every value. A rule changed in one and not the other fails there.
 - **Stills and previews** are read from where Rushes keeps them on the archive (`_rushes/analysis`, `PROXIES`), by

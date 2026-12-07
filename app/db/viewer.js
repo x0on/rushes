@@ -37,11 +37,16 @@ const frow = function (i) { const c = FL[i].split('\t'), o = {}; FC.forEach(func
 const mrow = function (i) { const c = mcols(i), o = {}; MC.forEach(function (k, n) { if (k !== 'hay') o[k] = val(k, c[n] || ''); });
   // what is always text or a number in the catalogue stays so
   ['what', 'on_screen', 'themes', 'tags', 'shot_size', 'people', 'light', 'part_of_day', 'mood', 'language'].forEach(function (k) { if (o[k] === null) o[k] = ''; });
-  o.shot = o.shot || 0; o.start_s = o.start_s || 0; o.end_s = o.end_s || 0; o.path = INFO.root + '/' + o.path; return o; };
+  o.shot = o.shot || 0; o.start_s = o.start_s || 0; o.end_s = o.end_s || 0; o.path = full(o.path); return o; };
 const cmp = function (a, b) { return a < b ? -1 : a > b ? 1 : 0; };
 const cmpAll = function (a, b) { for (let i = 0; i < a.length; i++) { const c = cmp(a[i], b[i]); if (c) return c; } return 0; };
 const lowA = function (s) { return s.replace(/[A-Z]+/g, function (m) { return m.toLowerCase(); }); };   // as SQLite's NOCASE and LIKE: A to Z only
 const base = function (p) { return p.slice(p.lastIndexOf('/') + 1); };
+// A file of the archive is listed by its path inside it; one anywhere else Search has (the folder of photos, another
+// server, a drive: 0.18.4) by its whole path, which begins with a /. The Viewer has all that Search has.
+const full = function (p) { return p.charAt(0) === '/' ? p : INFO.root + '/' + p; };
+const placeOf = function (rel) { return rel.charAt(0) === '/' ? (INFO.places || []).filter(function (x) { return rel.indexOf(x.root + '/') === 0; })[0] || null : null; };
+const inner = function (path) { return path.indexOf(INFO.root + '/') === 0 ? path.slice(INFO.root.length + 1) : path; };
 // the people named in Manage → People and how many files each is in, by name (people.php people_names())
 let WHO = null;
 const people = function () {
@@ -161,7 +166,7 @@ function search(g) {
   const any = function (fs) { return function (x) { return fs.some(function (f) { return f(x); }); }; };
   const fil = [];                                // what a file must be, the words aside
   if (kind !== '' && kind !== 'all') fil.push(function (r) { return r.kind === kind; });
-  if (g.where) { const w = '/' + lowA(String(g.where)) + '/'; fil.push(function (r) { return lowA(INFO.root + '/' + r.path).indexOf(w) >= 0; }); }
+  if (g.where) { const w = '/' + lowA(String(g.where)) + '/'; fil.push(function (r) { return lowA(full(r.path)).indexOf(w) >= 0; }); }
   if (g.dept) fil.push(function (r) { return r.dept === g.dept; });
   // who=<names>, whonot=<names>: with each of these named people in it, and with none of those
   const names = function (k) { return String(g[k] || '').split(',').map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; }); };
@@ -192,7 +197,7 @@ function search(g) {
   const shotIs = function (i) { const m = mcols(i, 15); return m[2] === 'shot' && cond.every(function (f) { return f(m); }); };
   let condPaths = null;                          // the files with such a shot
   if (cond.length) { condPaths = new Set(); for (let i = 0; i < MN; i++) if (shotIs(i)) condPaths.add(mcols(i, 2)[1]); }
-  if (g.p) fil.push(function (r) { return INFO.root + '/' + r.path === g.p; });
+  if (g.p) fil.push(function (r) { return full(r.path) === g.p; });
   if (g.v) fil.push(function (r) { return r.vkey === g.v; });
   if (g.in) {
     const want = (INFO.sections || {})[g.in];
@@ -202,13 +207,13 @@ function search(g) {
   // dir=<folder>: what is directly in it, and the folders in it with how many files each holds (search.php, Open folder)
   const dir = String(g.dir || '').replace(/\/+$/, ''); let dirs = null;
   if (dir !== '') {
-    const pre = dir === INFO.root ? '' : dir.indexOf(INFO.root + '/') === 0 ? dir.slice(INFO.root.length + 1) + '/' : '\x00';   // a folder outside the archive holds nothing here
+    const pre = dir === INFO.root ? '' : dir.indexOf(INFO.root + '/') === 0 ? dir.slice(INFO.root.length + 1) + '/' : dir + '/';   // a folder outside the archive: by its whole path, as its files are listed
     fil.push(function (r) { return r.path.indexOf(pre) === 0 && r.path.indexOf('/', pre.length) < 0; });
     if (!g.only) {
       const n = new Map();
       for (let i = 0; i < FL.length; i++) {
         const l = FL[i], path = l.slice(0, l.indexOf('\t'));
-        if (path.indexOf(pre) !== 0) continue;
+        if (path.indexOf(pre) !== 0 || (pre === '' && path.charCodeAt(0) === 47)) continue;   // (the archive's top holds nothing of another place)
         const e = path.indexOf('/', pre.length); if (e < 0) continue;
         if (l.split('\t')[17] === 'cache') continue;
         const d = path.slice(pre.length, e); n.set(d, (n.get(d) || 0) + 1);
@@ -226,7 +231,8 @@ function search(g) {
     const byname = g.byname === '1' && words.length > 0, found = [];
     for (let i = 0; i < FL.length; i++) {
       const h = FH[i];
-      if (!named.every(function (w) { return h.indexOf(w) >= 0; })) continue;
+      // (a file outside the archive has its whole path in h: every word is looked for there)
+      if (!(FL[i].charCodeAt(0) === 47 ? words : named).every(function (w) { return h.indexOf(w) >= 0; })) continue;
       const r = frow(i);
       if (!fileIs(r) || (condPaths && !condPaths.has(r.path)) || (byname && sc.shown.has(r.path))) continue;
       found.push(r); counts[r.kind] = (counts[r.kind] || 0) + 1; counts.all++; bytes += r.bytes || 0;
@@ -242,9 +248,11 @@ function search(g) {
     found.slice(offset, offset + limit).forEach(function (r) {
       const name = base(r.path), dot = name.lastIndexOf('.'), mine = MBY.get(r.path) || []; let st = null;
       mine.forEach(function (i) { const m = mcols(i, 4); if (m[2] === 'shot' && (st === null || +m[3] < st[1])) st = [m[0], +m[3]]; });
-      rows.push({ path: INFO.root + '/' + r.path, name: name, ext: dot > 0 ? name.slice(dot + 1).toLowerCase() : '', kind: r.kind, bytes: r.bytes, year: r.year, event: r.event, dept: r.dept,
+      rows.push({ path: full(r.path), name: name, ext: dot > 0 ? name.slice(dot + 1).toLowerCase() : '', kind: r.kind, bytes: r.bytes, year: r.year, event: r.event, dept: r.dept,
         width: r.width, height: r.height, fps: r.fps, codec: r.codec, duration: r.duration, proxy_at: r.proxy_at, recorded: r.recorded, timecode: r.timecode,
         reel: r.reel, camera: r.camera, asis: r.asis, copies: null, still: st ? st[0] + ':' + st[1] : null, vkey: r.vkey, vrank: r.vrank, versions: r.versions || 0, what: r.label || null, what_why: null, who: r.who ? inIt(r).join(',') : null });
+      // a file in another place says which (search.php: drive). Never "away" here: what the Viewer shows of it is on the archive
+      const pl = placeOf(r.path); if (pl) { rows[rows.length - 1].drive = pl.name; rows[rows.length - 1].away = false; }
     });
   }
 
@@ -269,7 +277,7 @@ function search(g) {
     vids.sort(function (a, b) { return b.hits - a.hits || b.found.length - a.found.length || cmp(a.path, b.path); });
     let vrows = [];
     vids.forEach(function (m) {
-      const i = BY.get(m.path.slice(INFO.root.length + 1)); if (i === undefined) return;
+      const i = BY.get(inner(m.path)); if (i === undefined) return;
       const r = frow(i); if (!fileIs(r)) return;
       m.name = base(m.path);
       m.fkind = r.kind;
@@ -308,9 +316,22 @@ function search(g) {
 const enc = function (rel) { return rel.split('/').map(encodeURIComponent).join('/'); };
 const still = function (fp, shot) { return '_rushes/analysis/' + fp.slice(0, 2) + '/' + fp + '/' + ('000' + (+shot || 0)).slice(-4) + '.jpg'; };
 function play(path) {
-  const rel = path.indexOf(INFO.root + '/') === 0 ? path.slice(INFO.root.length + 1) : path, i = BY.get(rel);
+  const rel = inner(path), i = BY.get(rel);
   if (i === undefined) return '';
   const r = frow(i);
+  if (rel.charAt(0) === '/') {
+    // Outside the archive (info.js places: each place's root, the key its previews are kept under, and, when it is
+    // on the archive's own server, the way to it from this page). A video plays from its preview, which Rushes
+    // keeps on the archive; a picture opens itself when its place is beside the archive, and is otherwise shown
+    // by the still Rushes described it from.
+    const pl = placeOf(rel);
+    if (!pl) return '';
+    const within = rel.slice(pl.root.length + 1);
+    if (r.kind === 'video' && r.proxy_at) return '_rushes/previews/' + pl.key + '/' + enc(within.replace(/\.[^.\/]*$/, '') + '.mp4');
+    if (pl.near && (r.kind !== 'video' || r.asis === '1')) return pl.near + '/' + enc(within);
+    const m = (MBY.get(rel) || []).map(function (k) { return mcols(k, 4); }).filter(function (c) { return c[2] === 'shot'; })[0];
+    return r.kind !== 'video' && m ? still(m[0], m[3]) : '';
+  }
   if (r.kind !== 'video' || (!r.proxy_at && r.asis === '1')) return enc(rel);          // a picture, or a video light enough to play as it is
   return r.proxy_at ? 'PROXIES/' + enc(rel.replace(/\.[^.\/]*$/, '') + '.mp4') : '';
 }
@@ -329,8 +350,8 @@ function pulls(mem, get, post) {
     }
     if (!p) return { error: 'That pull is not in this browser.' };
     if (post.action === 'add') {
-      const rel = String(post.path || '').slice(INFO.root.length + 1), i = BY.get(rel);
-      if (i === undefined) return { error: 'Not a file of the archive.' };
+      const rel = inner(String(post.path || '')), i = BY.get(rel);
+      if (i === undefined) return { error: 'Not a file Rushes knows.' };
       const r = frow(i);
       if (!p.items.some(function (x) { return x.rel === rel; })) p.items.push({ rel: rel, name: base(rel), bytes: r.bytes || 0, id: r.id });
       return keep();

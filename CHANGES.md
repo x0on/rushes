@@ -3,6 +3,12 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.4 — December 2026
+
+- **The Viewer has everything Search has.** It was given only what is inside the archive's own folder, so a search that found 436 photos in Rushes found 10 in the Viewer: the folder of photos, the other server and the drives were left out. Now its lists carry every video and photo in Search, wherever it is, and the same question gets the same answer in Search, in the Premiere panel and in the Viewer.
+- **What is outside the archive plays and opens there too.** A video plays from its preview, which Rushes keeps on the archive. A photo shows by the still Rushes described it from, and opens itself in the big view when its folder is on the archive's own server (the folder of photos). Each says which place it is in.
+- A video on another server or a drive that has no preview yet is found and shown with its still and description, and says it has no preview to play.
+
 ## 0.18.3 — December 2026
 
 - **People in the Viewer.** The Viewer (the page on the archive, for people with no Rushes) now has what Search has: the **Who is in it** and **Who is not in it** filters, a name typed among the words ("ana ruiz park"), and "Who is in it" in a file's panel, where a click on a name shows all their footage.

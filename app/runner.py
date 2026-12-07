@@ -149,15 +149,16 @@ RECENT = 7200          # a file written in the last two hours may still be arriv
 PRIVATE = ("rushes.sqlite", "db-copy.sqlite", "ingest-queue.tsv", "helper-refused.tsv", "activity.tsv")
 
 
-def viewer_lists(cat, root, out, say=print):
-    """The Viewer's lists, from the catalogue (db/viewer.js reads them, and names their columns): the videos and
-    pictures inside the archive, and what was described in them. A drive or another server is left out: it is not
-    reachable from where the Viewer is opened. Each list is a script the page loads from beside it, its text packed
+def viewer_lists(cat, root, out, say=print, places=()):
+    """The Viewer's lists, from the catalogue (db/viewer.js reads them, and names their columns): every video and
+    picture Search has, and what was described in them: the archive's, by their path inside it, and those of every
+    other place (a folder of photos, another server, a drive), by their whole path. The Viewer answers what Search
+    answers (0.18.4; before, it had only the archive's own). places: where those other places are, for info.js
+    ({root, key, name, near}: viewer.js plays their previews from the archive by it). Each list is a script the page loads from beside it, its text packed
     (gzip, base64); written whole under another name first, so a page opened meanwhile reads yesterday's."""
     import base64, gzip, io
     root = root.rstrip("/"); own = (root + "/PROXIES/", root + "/_")       # Rushes' own: previews, its records
     db = sqlite3.connect("file:" + urllib.parse.quote(cat) + "?mode=ro&immutable=1", uri=True)    # a copy nothing writes to: read as it is, wherever it lies
-    like = root.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "/%"
     # a line each, a tab between its columns: a tab inside one (a version's key has them) travels as \x1f, a line end as a space
     flat = lambda v: "" if v is None else re.sub(r"[\r\n]", " ", str(v)).replace("\t", "\x1f")
     n = {}
@@ -174,7 +175,8 @@ def viewer_lists(cat, root, out, say=print):
         with gzip.GzipFile(fileobj=buf, mode="wb", compresslevel=6, mtime=0) as g, gzip.GzipFile(fileobj=wbuf, mode="wb", compresslevel=6, mtime=0) as w:
             for r in rows:
                 if r[0 if name == "files" else 1].startswith(own): continue
-                r = [flat(v) for v in r]; k = 0 if name == "files" else 1; r[k] = r[k][len(root) + 1:]
+                r = [flat(v) for v in r]; k = 0 if name == "files" else 1
+                if r[k].startswith(root + "/"): r[k] = r[k][len(root) + 1:]
                 if name == "moments":
                     hay = r[-1]; odd = plain.search(hay) is not None
                     w.write((plain.sub("\x01", hay) + "\n").encode("latin-1"))
@@ -192,11 +194,11 @@ def viewer_lists(cat, root, out, say=print):
             m.duration, m.proxy_at, m.recorded, m.timecode, m.asis, l.label, l.vkey, l.vrank,
             (SELECT COUNT(*) FROM labels x WHERE x.vkey = l.vkey), f.id, """ + who + """
         FROM files f LEFT JOIN media m ON m.file_id = f.id LEFT JOIN labels l ON l.path = f.path
-        WHERE f.kind IN ('video', 'image') AND f.path LIKE ? ESCAPE '\\' AND COALESCE(l.label, '') != 'cache' ORDER BY f.path""", (like,)))
+        WHERE f.kind IN ('video', 'image') AND COALESCE(l.label, '') != 'cache' ORDER BY f.path"""))
     write("moments", db.execute("""SELECT fp, path, kind, shot, start_s, end_s, what, on_screen, themes, tags, shot_size, people, light,
             part_of_day, mood, language, comp, hay
-        FROM moments WHERE kind != 'failed' AND path LIKE ? ESCAPE '\\' ORDER BY fp, start_s, kind""", (like,)))
-    info = {"made": int(time.time()), "catalogue": int(os.path.getmtime(cat)), "root": root, **n}
+        FROM moments WHERE kind != 'failed' ORDER BY fp, start_s, kind"""))
+    info = {"made": int(time.time()), "catalogue": int(os.path.getmtime(cat)), "root": root, "places": list(places), **n}
     with open(os.path.join(out, "info.js.part"), "w") as f: f.write("RUSHES_INFO(" + json.dumps(info) + ");\n")
     os.replace(os.path.join(out, "info.js.part"), os.path.join(out, "info.js"))
     db.close()
@@ -769,7 +771,7 @@ class Runner:
             return
         a = self.arch(); tmp = tempfile.mkdtemp(prefix="rushes-viewer-")   # never in the web folder: the lists are the catalogue's words
         try:
-            info = viewer_lists(src, a, tmp, self.say)      # on this Mac first: the archive is only written to at the end
+            info = viewer_lists(src, a, tmp, self.say, self.viewer_places(a))      # on this Mac first: the archive is only written to at the end
             page = self.get("/db/find.php?viewer=1", 30)
             if 'class="vw"' not in page or "RUSHES_LIST" not in page:
                 return self.say("the Viewer was not made: Rushes did not give its page")
@@ -779,6 +781,22 @@ class Runner:
         if ok:
             self.write("viewer-made", stamp)
             self.say(f"the Viewer written to the archive (Rushes Viewer.html): {info['files']:,} videos and pictures, {info['moments']:,} described moments")
+
+    def viewer_places(self, a):
+        """The places outside the archive that Search has, as the Viewer needs them: where each is, the key its
+        previews are kept under on the archive, and (near) the way to it from the Viewer's page when it is on the
+        archive's own server, so a picture there opens itself."""
+        out = []
+        try: dev = os.stat(a).st_dev
+        except OSError: dev = None
+        for d in self.drives():
+            p = d["path"].rstrip("/"); near = None
+            try:
+                if d.get("connected") and dev is not None and os.stat(p).st_dev == dev:
+                    near = "/".join(urllib.parse.quote(x) if x != ".." else x for x in os.path.relpath(p, a).split(os.sep))
+            except OSError: pass
+            out.append({"root": p, "key": drive_key(d), "name": d.get("name") or os.path.basename(p), "near": near})
+        return out
 
     @staticmethod
     def viewer_put(a, tmp, page):

@@ -1428,7 +1428,7 @@ const DLV = (function () {
   const isArchive = async function (h) { try { await (await h.getDirectoryHandle('_rushes')).getDirectoryHandle('viewer'); return true; } catch (e) { return false; } };
   const rel = function (path) { const root = String(RUSHES.archive || '').replace(/\/$/, ''); return path.indexOf(root + '/') === 0 ? path.slice(root.length + 1) : path; };
   // what a clip's preview is, when it has one that is not the file itself: its place under PROXIES
-  const preview = function (path) { const u = VIEWER.play(path); return u.indexOf('PROXIES/') === 0 ? decodeURIComponent(u) : ''; };
+  const preview = function (path) { const u = VIEWER.play(path); return u.indexOf('PROXIES/') === 0 || u.indexOf('_rushes/previews/') === 0 ? decodeURIComponent(u) : ''; };
   const source = function (path, kind) {
     const r = rel(path), name = r.slice(r.lastIndexOf('/') + 1), pv = kind === 'preview' ? preview(path) : '';
     return pv ? { rel: pv, name: name.replace(/\.[^.]*$/, '') + '.mp4' } : { rel: r, name: name };       // no preview: the file itself (a light one plays as it is)
