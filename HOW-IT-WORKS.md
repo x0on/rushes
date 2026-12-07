@@ -564,10 +564,13 @@ in through Ingest, not here.
 #### Folders of a drive kept where it is: Bring in (0.18.5)
 
 A drive in Rushes that stays where it is (a USB drive of jobs) has no From → To: on its page, **Copy** is **Bring
-folders into the archive**. Left, one level of the drive from the catalogue (`db/tidy.php ?bring=<folder>`), each
-folder with a proposal: the department of its own name or of the nearest folder above it (`dept_guess()`), the year
-in its name or the earliest its files carry. Right, the departments; a folder is put in one by its proposal, by a
-drag, or by ticking and choosing. Its year and its name there can be changed. **Copy** (`POST bring=1 picks=…`)
+folders into the archive**. Three boxes (0.18.7; before, ticks, a drag and proposals at once): in the middle, one
+level of the drive from the catalogue (`db/tidy.php ?bring=<folder>`); a click on a folder puts it in **What to
+copy**, on the left, with the year Rushes proposes (the year in its name or the earliest its files carry), which
+can be changed; on the right, **Where it goes**: one department, chosen from the list (first, marked "suggested",
+the one `dept_guess()` gives most of the chosen folders). **+ Another department** sets the pair aside in a line
+under the boxes and empties them, so several departments can be asked for at once, each with its own folders.
+A folder keeps its own name in the archive. **Copy** (`POST bring=1 picks=…`)
 checks each again (a folder of a drive in Rushes, a department of the plan, a year, a name fit for a folder) and
 asks the helper with the line a card's Ingest uses: `ingest <folder> <archive>/<department>/<year>/<name>`
 (`ingest.py --source --into`: the careful copy, layout kept, a file already there and the same passed by, a

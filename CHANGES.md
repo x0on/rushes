@@ -3,6 +3,15 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.7 — December 2026
+
+- **Bringing folders in from a drive, made simple.** The page had tick boxes, a list to choose from, dragging and proposals all at once. Now it is three boxes:
+  - **Middle: the drive's folders.** Click one and it goes into **What to copy**, on the left (click again, or ×, takes it out). "open" looks inside a folder.
+  - **Right: Where it goes.** Press **+** and choose one department. The one Rushes would propose is first in the list, marked "suggested".
+  - **Copy** says how many folders, how much, and where. Each folder keeps its year (Rushes proposes it; change it on the left).
+  - **+ Another department** sets those folders and their department aside, in a line under the boxes ("Ready to copy: … → department"), and empties the boxes for the next. Each line keeps its own folders and its own department, so they never mix. Copy asks for all of them.
+- What it does is as before: the careful copy, nothing on the drive changes, Remove from the drive and Put back after. Gone: dragging, the tick boxes, and giving a folder another name in the archive.
+
 ## 0.18.6 — December 2026
 
 - **Places: where the footage was shot.** A drone and a phone write the spot they filmed from in each file. Rushes now reads it, and footage shot within about 300 metres is one spot.
