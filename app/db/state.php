@@ -91,7 +91,7 @@ $JOB_WORDS = [
     'find' => 'Finding duplicates', 'scan' => 'Finding duplicates', 'plan' => 'Planning which copies go',
     'apply' => 'Removing duplicate copies', 'undo' => 'Putting copies back', 'verify' => 'Checking removed copies',
     'empty' => 'Deleting Recently Removed', 'holding' => 'Measuring Recently Removed', 'df' => 'Measuring free space',
-    'cacheclean' => 'Moving cache files aside', 'cache-undo' => 'Putting cache files back',
+    'cacheclean' => 'Moving cache files aside', 'cache-undo' => 'Putting cache files back', 'bring-out' => 'Taking a folder that was brought in off its drive', 'bring-back' => 'Putting files back on their drive',
     'proxy-plan' => 'Counting videos without proxies', 'proxy-build' => 'Making proxies', 'proxy-remake' => 'Making proxies again',
     'proxy-stop' => 'Stopping proxies', 'proxy-test' => 'Testing proxy quality', 'gpu-test' => 'Testing the video chip',
     'organize-undo' => 'Undoing the old layout', 'rescue-scan' => 'Looking for broken files', 'rescue-apply' => 'Rescuing broken files', 'reset-breaker' => 'Trying the archive again',

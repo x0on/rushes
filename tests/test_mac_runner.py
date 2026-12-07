@@ -560,6 +560,40 @@ class Drives(MacJobs):
         self.r.minute(); self.r.busy["jobs"].join(); self.r.busy["upkeep"].join(60)
         return {d["name"]: d for d in json.load(open(os.path.join(self.web, "drives.json")))}
 
+    def test_a_folder_brought_in_leaves_its_drive_only_file_by_file_as_it_is_in_the_archive(self):
+        """0.18.5: Remove from the drive, after a folder was copied into the archive. A file goes into the drive's own
+        Recently Removed only when its copy is there, of the same size and time; the rest stay, and are said. Put back undoes it."""
+        os.makedirs(self.a); os.makedirs(os.path.join(self.vol, "Films 1")); self.minute()
+        src = os.path.join(self.vol, "Films 1", "Jobs", "Kite Fest"); into = os.path.join(self.a, "Parks", "2024", "Kite Fest")
+        a = self.drive("Jobs/Kite Fest/a.mov", b"aaaa"); b = self.drive("Jobs/Kite Fest/day 2/b.mov", b"bbbbbb")
+        c = self.drive("Jobs/Kite Fest/changed.mov", b"new on the drive"); d = self.drive("Jobs/Kite Fest/never copied.mov", b"x")
+        keep = self.drive("Jobs/Other/k.mov", b"k")
+        for f, data in ((a, b"aaaa"), (b, b"bbbbbb"), (c, b"older")):          # the helper's copies: the same time as their originals
+            t = os.path.join(into, os.path.relpath(f, src)); os.makedirs(os.path.dirname(t), exist_ok=True)
+            open(t, "wb").write(data); shutil.copystat(f, t)
+        open(os.path.join(self.web, "bring-out.tsv"), "w").write(f"{src}\t{into}\n")
+        self.r.job("bring-out", {"WHO": "Ana"})
+        hold = os.path.join(self.vol, "Films 1", runner.HOLD, "_brought-in", "Jobs", "Kite Fest")
+        self.assertTrue(os.path.isfile(os.path.join(hold, "a.mov")) and os.path.isfile(os.path.join(hold, "day 2", "b.mov")), "in the drive's own Recently Removed")
+        self.assertFalse(os.path.exists(a) or os.path.exists(b) or os.path.exists(os.path.dirname(b)), "gone from the drive, and the folder they emptied")
+        self.assertTrue(os.path.isfile(c) and os.path.isfile(d) and os.path.isfile(keep), "a file not in the archive as it is on the drive stays; another folder is not touched")
+        self.assertEqual(open(os.path.join(into, "a.mov"), "rb").read(), b"aaaa", "the archive's copy is not touched")
+        said = open(os.path.join(self.web, "activity.tsv")).read()
+        self.assertIn("\tAna\tTook Kite Fest of Films 1 off its drive: 2 files", said); self.assertIn("2 left on the drive", said)
+        self.r.job("bring-back", {"WHO": "Ana"})
+        self.assertEqual(open(a, "rb").read(), b"aaaa"); self.assertEqual(open(b, "rb").read(), b"bbbbbb")
+        self.assertIn("\tAna\tPut 2 files back on their drive", open(os.path.join(self.web, "activity.tsv")).read())
+
+    def test_nothing_leaves_a_drive_for_a_folder_outside_it_or_a_copy_outside_the_archive(self):
+        os.makedirs(self.a); os.makedirs(os.path.join(self.vol, "Films 1")); self.minute()
+        a = self.drive("Jobs/Kite/a.mov", b"aaaa"); src = os.path.dirname(a)
+        out = os.path.join(self.t, "elsewhere"); os.makedirs(out); open(os.path.join(out, "a.mov"), "wb").write(b"aaaa"); shutil.copystat(a, os.path.join(out, "a.mov"))
+        arch = self.put("Parks/2024/x.mov", b"xxxx")
+        open(os.path.join(self.web, "bring-out.tsv"), "w").write(f"{src}\t{out}\n{os.path.dirname(arch)}\t{os.path.dirname(arch)}\n{src}/../Kite\t{self.a}/Parks\n")
+        self.r.job("bring-out", {"WHO": "Ana"})
+        self.assertTrue(os.path.isfile(a) and os.path.isfile(arch))
+        self.assertIn("Nothing taken off the drive", open(os.path.join(self.web, "activity.tsv")).read())
+
     def test_previews_of_a_kept_drive_live_on_the_archive(self):
         """Its previews are made on the archive, under the drive's own ID, never on the drive."""
         import subprocess, time

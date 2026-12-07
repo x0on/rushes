@@ -1465,7 +1465,7 @@ class Runner:
     def job(self, action, f):
         a = self.arch()
         who = re.sub(r"[\x00-\x1f]", " ", f.get("WHO", ""))[:40]
-        moving = action in ("plan", "apply", "undo", "verify", "scan", "find", "empty", "cacheclean", "cache-undo", "holding", "rescue-scan", "rescue-apply")
+        moving = action in ("plan", "apply", "undo", "verify", "scan", "find", "empty", "cacheclean", "cache-undo", "bring-out", "bring-back", "holding", "rescue-scan", "rescue-apply")
         if moving and (a is None or not self.may_v()):
             self.log("  the archive is not there, copying is paused, or it stopped after not answering — nothing was done")
             return
@@ -1542,6 +1542,17 @@ class Runner:
                 raise
         elif action == "rescue-apply":
             self.rescue_apply(who)
+        elif action == "bring-out":
+            n, left, what = self.bring_out()
+            self.activity("changed", (f"Took {what} off its drive: {n:,} files into its Recently Removed (each is in the archive; Delete All there frees the room)"
+                                      + (f"; {left:,} left on the drive: not in the archive as they are there" if left else ""))
+                          if n else f"Nothing taken off the drive: {left:,} files are not in the archive as they are on it" if left
+                          else "Nothing taken off the drive: the folder or its copy was not there", who)
+            if n: self.refresh()
+        elif action == "bring-back":
+            n = self.cache_undo("bring-moves.tsv")
+            self.activity("changed", f"Put {n:,} files back on their drive from its Recently Removed", who)
+            if n: self.refresh()
         elif action in ("cacheclean", "cache-undo"):
             self.cache_note = ""
             n = (self.cache_clean if action == "cacheclean" else self.cache_undo)()
@@ -2123,11 +2134,60 @@ class Runner:
                 self.removed_at("" if t == a else "-" + next((drive_key(d) for d in self.drives() if d["path"] == t), ""), time.time())
         return moved
 
-    def cache_undo(self):
-        """Every cache file still in the holding folder goes back where it was. Deleted ones cannot: they rebuild."""
+    def bring_out(self):
+        """A folder of a drive that was brought into the archive (db/tidy.php, bring-out.tsv: the folder, and where
+        its copy is) leaves the drive: into the drive's own Recently Removed, so it can be put back, and Delete All
+        there gives the room. A file goes only when its copy is in the archive now, of the same size and the same
+        time as the helper left it (it keeps the original's): anything else stays on the drive, and is counted.
+        ponytail: size and time, not every byte again: the helper compared every byte when it copied; a full
+        read here if a copy is ever found changed between the two."""
+        moved = left = 0; said = ""
+        try:
+            pairs = [l.split("\t") for l in open(self.p("bring-out.tsv"), encoding="utf-8", errors="surrogateescape").read().splitlines() if "\t" in l]
+        except OSError:
+            pairs = []
+        a = self.arch()
+        tops = [d["path"].rstrip("/") for d in self.drives() if d["connected"]]
+        with open(self.p("bring-moves.tsv"), "a", encoding="utf-8", errors="surrogateescape") as mv:
+            for src, into in pairs:
+                src, into = src.rstrip("/"), into.rstrip("/")
+                top = next((t for t in tops if src.startswith(t + "/")), None)
+                if (top is None or ".." in src.split("/") or ".." in into.split("/") or not into.startswith(a + "/")
+                        or not os.path.isdir(src) or os.path.islink(src) or not os.path.isdir(into)):
+                    self.log(f"  not taken off its drive: {src} (its drive or its copy is not there)"); continue
+                hold = os.path.join(self.hold(top), "_brought-in")
+                for root, dirs, files in os.walk(src):
+                    dirs[:] = [x for x in dirs if not x.startswith(".") and x not in ("@Recycle", "$RECYCLE.BIN", "System Volume Information")]
+                    for n in sorted(files):
+                        f = os.path.join(root, n); c = os.path.join(into, os.path.relpath(f, src))
+                        if n.startswith(".") or n in ("Thumbs.db", "desktop.ini"): continue     # the helper does not copy these: they stay
+                        try:
+                            fs, cs = os.stat(f), os.stat(c)
+                            same = os.path.isfile(c) and not os.path.islink(f) and fs.st_size == cs.st_size and abs(fs.st_mtime - cs.st_mtime) < 2.5
+                        except OSError:
+                            same = False
+                        d = os.path.join(hold, os.path.relpath(f, top))
+                        if not same or os.path.exists(d):
+                            left += 1; continue
+                        os.makedirs(os.path.dirname(d), exist_ok=True)
+                        try: ts.rename_new(f, d)
+                        except OSError: left += 1; continue
+                        mv.write(f"{f}\t{d}\n"); mv.flush(); moved += 1
+                for root, dirs, files in os.walk(src, topdown=False):      # the folders it leaves empty go; one with anything in it stays
+                    try: os.rmdir(root)
+                    except OSError: pass
+                said = os.path.basename(src) + " of " + os.path.basename(top)
+                sfx = next("-" + drive_key(d) for d in self.drives() if d["path"].rstrip("/") == top)
+                if moved and not self.removed_at(sfx): self.removed_at(sfx, time.time())
+        self.log(f"took {moved} files off their drive" + (f"; {left} left on it" if left else ""))
+        return moved, left, said
+
+    def cache_undo(self, moves="cache-moves.tsv"):
+        """Every cache file still in the holding folder goes back where it was. Deleted ones cannot: they rebuild.
+        (moves="bring-moves.tsv": what was brought in and taken off its drive, back on the drive.)"""
         n = 0
         try:
-            lines = open(self.p("cache-moves.tsv"), encoding="utf-8", errors="surrogateescape").read().splitlines()
+            lines = open(self.p(moves), encoding="utf-8", errors="surrogateescape").read().splitlines()
         except OSError:
             lines = []
         for line in lines:
@@ -2136,7 +2196,7 @@ class Runner:
                 os.makedirs(os.path.dirname(src), exist_ok=True)
                 try: ts.rename_new(dst, src); n += 1
                 except FileExistsError: pass        # something is in its old place already: left in Recently Removed
-        self.log(f"recovered {n} cache files")
+        self.log(f"recovered {n} {'cache ' if moves == 'cache-moves.tsv' else ''}files")
         return n
 
     def listing(self, name):

@@ -3,6 +3,16 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.5 — December 2026
+
+- **Bring folders of a drive into the archive, each where you put it.** For a drive that is filling up, with jobs for several departments on it. On the drive's page, **Copy** now opens this (before, with drives kept where they are, it offered nothing: From and To were both the archive):
+  - **Left: the drive's folders**, opening like Finder's, each with its videos and its size. **Right: the departments.**
+  - **Rushes proposes, you place.** A folder shows the department and year Rushes would give it (the department by its name or the folder it is in; the year in its name, or its earliest file). Click the proposal, drag the folder onto a department, or tick several and choose one. The year and the folder's name in the archive can be changed; a guess says "a guess: check it".
+  - **Nothing is copied until Copy**, which says how many folders and how much, against what the archive has free.
+  - **The careful copy**, straight into its place (`Department/year/name`): each file written, read back and compared. A folder already there is added to; a file already there is never replaced.
+  - The page lists what was asked and how far each is. When a folder is copied whole, **Remove from the drive** takes it off, into the drive's own Recently Removed: each file only after it is checked against its copy in the archive. **Put back** undoes it; Delete All there frees the room.
+- Limits: a place Rushes has copied into before is not taken twice (give the folder another name there); a file that could not be copied stays on the drive and is said.
+
 ## 0.18.4 — December 2026
 
 - **The Viewer has everything Search has.** It was given only what is inside the archive's own folder, so a search that found 436 photos in Rushes found 10 in the Viewer: the folder of photos, the other server and the drives were left out. Now its lists carry every video and photo in Search, wherever it is, and the same question gets the same answer in Search, in the Premiere panel and in the Viewer.

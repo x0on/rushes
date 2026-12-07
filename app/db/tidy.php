@@ -258,6 +258,137 @@ function queue_add(string $line): void {
         bail(500, 'Could not write the queue — is the web folder writable?');
 }
 
+// ── Bring in (0.18.5): folders of a drive kept where it is, copied into the archive, each where a person puts it ──
+// A drive that fills up (a USB drive of many jobs for many departments) is brought in folder by folder. Rushes
+// proposes a department and a year for each; a person places it; only then is anything asked of the helper.
+// The copy is the helper's own careful one: an "ingest" line, that folder into that place (ingest.py --source
+// --into: every file written, read back and compared; one already there and the same is passed by, a different
+// one of that name is left untouched and said). bring.tsv: what was asked, by whom, for the drive's page.
+//   ?bring=<folder on the drive>          one level of it, with a proposal for each folder, and what was asked before
+//   POST bring=1 picks=[{src, dept, year, name}]   ask for them
+//   POST bring_out=<src>                  that folder may leave the drive (it was brought in whole): the list for the runner
+function bring_file(): string { return web_dir() . '/bring.tsv'; }
+// -> [[at, who, src, rel]]: rel is the place inside the archive
+function bring_asked(): array {
+    $out = [];
+    foreach (@file(bring_file(), FILE_IGNORE_NEW_LINES) ?: [] as $l) { $f = explode("\t", $l); if (count($f) >= 4) $out[] = $f; }
+    return $out;
+}
+// What the helper said of a place it was asked to copy into: the last word. -> [kind, files, note] or null
+function bring_state(string $into): ?array {
+    $last = null;
+    foreach (@file(web_dir() . '/ingest-history.tsv', FILE_IGNORE_NEW_LINES) ?: [] as $l) {
+        $f = explode("\t", $l);
+        if (($f[2] ?? '') === $into && in_array($f[1] ?? '', ['copied', 'interrupted', 'refused'], true)) $last = [$f[1], (int)($f[3] ?? 0), (string)($f[6] ?? '')];
+    }
+    return $last;
+}
+function bring_into(string $rel): string { return helper_archive() . '/' . $rel; }
+// The department a folder of a drive most likely belongs to: its own name, or the nearest folder above it.
+function bring_dept(string $below): ?array {
+    foreach (array_reverse(array_values(array_filter(explode('/', $below), 'strlen'))) as $i => $c)
+        if ($g = dept_guess($c)) return [$g[0], $g[1], $i === 0 && $g[2]];
+    return null;
+}
+if (isset($_GET['bring'])) {
+    require_once __DIR__ . '/schema.php';
+    $dir = rtrim((string)$_GET['bring'], '/');
+    $d = kept_drive_of("$dir/");
+    if (!$d || str_contains("$dir/", '/../')) bail(400, 'That is not a folder of a drive in Rushes.');
+    $db = db(); $n = mb_strlen($dir, 'UTF-8') + 2;
+    $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $dir) . '/%';
+    $st = $db->prepare("SELECT substr(path, :n, instr(substr(path, :n), '/') - 1) AS top, COUNT(*) AS n, SUM(bytes) AS b,
+                               SUM(kind = 'video') AS v, MIN(CASE WHEN year GLOB '[12][0-9][0-9][0-9]' THEN year END) AS y
+                        FROM files WHERE path LIKE :like ESCAPE '\\' AND instr(substr(path, :n), '/') > 0
+                        GROUP BY top ORDER BY top COLLATE NOCASE");     // (not "name": that is a column of files)
+    $st->bindValue(':n', $n, SQLITE3_INTEGER); $st->bindValue(':like', $like);
+    $clips = $db->prepare("SELECT path FROM files WHERE path LIKE :like ESCAPE '\\' AND kind = 'video' LIMIT 40");
+    $early = function (string $folder) use ($clips): ?string {
+        $clips->bindValue(':like', str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $folder) . '/%');
+        $ys = []; $q = $clips->execute();
+        while ($c = $q->fetchArray(SQLITE3_NUM)) if (($y = clip_year($c[0])) !== null) $ys[] = $y;
+        $clips->reset();
+        return $ys ? min($ys) : null;
+    };
+    $folders = []; $res = $st->execute();
+    $root = $d['root']; $asked = [];
+    foreach (bring_asked() as $a) $asked[$a[2]] = $a;
+    while ($r = $res->fetchArray(SQLITE3_ASSOC)) {
+        if ($r['top'] === '' || strpbrk($r['top'][0], '._@$') !== false) continue;      // Rushes' own (Recently Removed) and hidden
+        $path = "$dir/{$r['top']}";
+        $g = bring_dept(substr($path, strlen($root)));
+        $folders[] = ['name' => $r['top'], 'path' => $path, 'n' => (int)$r['n'], 'b' => (int)$r['b'], 'v' => (int)$r['v'],
+                      // the year: written in the folder's name, or else the earliest its clips carry (their own date on the
+                      // drive, or when they were recorded: clip_year(), a sample of them), or the catalogue's; a person may change it
+                      'year' => year_in($r['top']) ?? $early($path) ?? ($r['y'] !== null ? (string)$r['y'] : ''),
+                      'dept' => $g ? $g[0] : '', 'sure' => $g ? $g[1] : false, 'isdept' => $g ? $g[2] : false,
+                      'asked' => isset($asked[$path])];
+    }
+    $st = $db->prepare("SELECT COUNT(*) FROM files WHERE path LIKE :like ESCAPE '\\' AND instr(substr(path, :n), '/') = 0");
+    $st->bindValue(':n', $n, SQLITE3_INTEGER); $st->bindValue(':like', $like);
+    $loose = (int)$st->execute()->fetchArray(SQLITE3_NUM)[0];
+    // what was asked before from this drive, newest first, with what the helper said of each
+    $was = [];
+    foreach (array_reverse(bring_asked()) as $a) {
+        if (!str_starts_with($a[2], "$root/")) continue;
+        $stt = bring_state(bring_into($a[3]));
+        $was[] = ['at' => (int)$a[0], 'who' => $a[1], 'src' => $a[2], 'rel' => $a[3], 'state' => $stt[0] ?? 'waiting', 'files' => $stt[1] ?? 0, 'note' => $stt[2] ?? '',
+                  'there' => is_dir($a[2])];
+    }
+    out(['dir' => $dir, 'root' => $root, 'drive' => (string)$d['name'], 'connected' => !empty($d['connected']), 'up' => $dir === $root ? null : dirname($dir),
+         'folders' => $folders, 'loose' => $loose, 'depts' => array_column(departments(), 'name'), 'shelf' => shelf_chosen(),
+         'free' => (int)(@disk_free_space(archive_dir()) ?: 0), 'was' => array_slice($was, 0, 200)]);
+}
+if (isset($_POST['bring'])) {
+    require_once __DIR__ . '/activity.php';
+    if (!shelf_chosen()) bail(400, 'Choose the folder ' . strtolower(shelf_word(true)) . ' live in first: Manage → Setup → Archive structure.');
+    if (helper_archive() === '') bail(400, 'Setup does not know where the helper finds the archive yet.');
+    $picks = json_decode((string)($_POST['picks'] ?? ''), true);
+    if (!is_array($picks) || !$picks) bail(400, 'Nothing was placed.');
+    $lines = []; $seen = []; $drive = '';
+    $asked = []; foreach (bring_asked() as $a) $asked[$a[2]] = bring_state(bring_into($a[3]))[0] ?? 'waiting';
+    foreach ($picks as $p) {
+        $src = rtrim((string)($p['src'] ?? ''), '/'); $base = basename($src);
+        $d = kept_drive_of("$src/");
+        // only a folder of a drive in Rushes, below its top, that the catalogue knows; never Rushes' own folders on it
+        if (!$d || $src === $d['root'] || str_contains("$src/", '/../') || str_contains(substr($src, strlen($d['root'])), '/_Recently Removed'))
+            bail(400, "$base is not a folder of a drive in Rushes.");
+        if (empty($d['connected'])) bail(400, "{$d['name']} is not plugged in.");
+        if (in_array($asked[$src] ?? '', ['waiting', 'interrupted'], true)) bail(400, "$base was asked for already, and is waiting its turn.");
+        $folder = dept_folder((string)($p['dept'] ?? ''));
+        if ($folder === null) bail(400, "Pick a " . strtolower(shelf_word()) . " for $base.");
+        $year = (string)($p['year'] ?? '');
+        if (!preg_match('/^(199[0-9]|20[0-3][0-9])$/', $year) || (int)$year > (int)date('Y') + 1) bail(400, "The year for $base is not a year.");
+        // the folder's name there: what a folder name can hold on a Mac, on Windows and on the NAS (as Ingest's)
+        $name = trim(preg_replace('/\s+/', ' ', preg_replace('/[\x00-\x1f\/\\\\:*?"<>|]/', ' ', (string)($p['name'] ?? ''))));
+        $name = ltrim(mb_substr($name, 0, 80), '. ');
+        if ($name === '') bail(400, "$base needs a name in the archive.");
+        $rel = ltrim(substr(shelf_dir(), strlen(archive_dir())) . "/$folder/$year/$name", '/');
+        $into = bring_into($rel);
+        // The helper takes a place once (its record is by where a copy went). A place it has filled before is not asked again:
+        // another name, so nothing waits for ever. (A folder already in the archive that Rushes did not copy there is added to.)
+        if (bring_state($into) || isset($seen[$into])) bail(400, "Rushes has copied into $folder/$year/$name before. Give $base another name there (\"$name 2\").");
+        $seen[$into] = true; $drive = (string)$d['name'];
+        $lines[] = [$src, $rel, "ingest\t$src\t$into"];
+    }
+    $who = activity_who();
+    foreach ($lines as $l) {
+        @file_put_contents(bring_file(), time() . "\t" . preg_replace('/[\t\r\n]+/', ' ', $who) . "\t{$l[0]}\t{$l[1]}\n", FILE_APPEND | LOCK_EX);
+        queue_add($l[2]);
+    }
+    activity_add('changed', 'Asked for ' . count($lines) . ' folder' . (count($lines) === 1 ? '' : 's') . " of $drive to be copied into the archive, each to its place");
+    out(['queued' => count($lines)]);
+}
+if (isset($_POST['bring_out'])) {
+    $src = rtrim((string)$_POST['bring_out'], '/'); $hit = null;
+    foreach (bring_asked() as $a) if ($a[2] === $src) $hit = $a;                           // the last time it was asked
+    $st = $hit ? bring_state(bring_into($hit[3])) : null;
+    if (!$hit || ($st[0] ?? '') !== 'copied') bail(400, 'That folder has not been copied into the archive whole yet.');
+    // the runner checks every file again against its copy before it moves one (runner.py bring_out)
+    if (@file_put_contents(web_dir() . '/bring-out.tsv', "$src\t" . rtrim(archive_dir(), '/') . "/{$hit[3]}\n") === false) bail(500, 'Could not write the list — is the web folder writable?');
+    out(['ok' => true]);
+}
+
 // ── the drag view (Reorganize → Drag and drop): any folder, at any depth, onto a department ─────
 // The left side is the archive's folders that wait to be filed (here_files()'s, nothing else: a folder
 // already on the shelf is never offered and never moved); the right side the departments. Rushes
