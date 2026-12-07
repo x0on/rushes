@@ -3,6 +3,15 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.9 — December 2026
+
+- **The Copy page, laid out again.** The thin bar on top of one long list is now three parts:
+  - **A card at the top of the page**: what is being copied now, and in large type about how long is left for everything. Under the bar: percent, how much of the total, which folder and file, the speed. It says so when copying is paused or the helper is not running.
+  - **Waiting**: one line a folder, its year in a box where the year is in the path (Department / [2026] / name), so the box and the place can never disagree. A year more than three years back says "check the year". × takes a folder off the list (it asks first).
+  - **Copied**: folded into one line; open it to remove folders from the drive.
+- **The time left never came.** The helper gives no speed for this kind of copy, so the page waited for one for ever. Rushes now measures it: what was copied over the last quarter of an hour. It needs a file or two to land before it can say.
+- **A year changed in one box was not shown when you went straight to the next box.** It was saved; the line was not drawn again. Now the box is the line.
+
 ## 0.18.8 — December 2026
 
 - **The year proposed for a folder was the oldest date in it, and wrong.** One clip from a camera whose clock was never set, a logo or a stock clip sent a 2026 job to 2016. Now it is the **latest** date its files were worked on (project files first): nothing in a job is dated after the job. A year in the folder's name still comes first, and you can still change it.

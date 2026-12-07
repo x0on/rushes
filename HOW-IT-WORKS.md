@@ -580,9 +580,14 @@ of it. A place the helper has filled before is refused (its record of what is do
 
 While a folder waits its turn, its year can be changed (`POST bring_fix=<src> year=`) or it can be taken off the list
 (`POST bring_drop=<src>`): the queue's line and `bring.tsv` are rewritten under the queue's lock; never the folder
-the helper is on now (`ingest-status.tsv` source), nor one copied or stopped part-way. Over the list, a live bar:
-the sizes the catalogue has for all that was asked, what is copied, and from the helper's own word on the folder
-it is on (`state.php` copy: `done_bytes`, `rate`) the speed and about how long is left.
+the helper is on now (`ingest-status.tsv` source), nor one copied or stopped part-way.
+
+The page shows it in three parts (0.18.9): a card over everything (what is copied now, percent of all that was
+asked by the sizes the catalogue has, and about how long is left), **Waiting** (each folder's year in a box in its
+place in the path; × takes it off) and **Copied** (folded; Remove from the drive is inside). The helper says how
+far it is in a folder (`state.php` copy `done_bytes`, per file landed) but no speed for this copy, so the page
+measures one: bytes copied between the oldest look of the last 15 minutes and now (`brRate()`, kept in the
+browser's localStorage so a reload does not start again).
 
 **Remove from the drive** is offered when the helper says copied (`POST bring_out=<folder>` writes `bring-out.tsv`;
 the runner's `bring-out` job, `runner.py bring_out()`): a file goes into the drive's Recently Removed
