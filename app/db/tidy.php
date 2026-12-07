@@ -296,20 +296,27 @@ if (isset($_GET['bring'])) {
     $d = kept_drive_of("$dir/");
     if (!$d || str_contains("$dir/", '/../')) bail(400, 'That is not a folder of a drive in Rushes.');
     $db = db(); $n = mb_strlen($dir, 'UTF-8') + 2;
-    $like = str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $dir) . '/%';
+    // "everything under this folder" as a range of paths, not LIKE: the range reads only that folder's lines by the
+    // index on path; LIKE read the whole catalogue each time, and once more per folder for its year (0.18.8: seconds a click)
+    $lo = "$dir/"; $hi = "{$dir}0";                                     // "0" is the character after "/"
     $st = $db->prepare("SELECT substr(path, :n, instr(substr(path, :n), '/') - 1) AS top, COUNT(*) AS n, SUM(bytes) AS b,
-                               SUM(kind = 'video') AS v, MIN(CASE WHEN year GLOB '[12][0-9][0-9][0-9]' THEN year END) AS y
-                        FROM files WHERE path LIKE :like ESCAPE '\\' AND instr(substr(path, :n), '/') > 0
+                               SUM(kind = 'video') AS v, MAX(CASE WHEN year GLOB '[12][0-9][0-9][0-9]' THEN year END) AS y
+                        FROM files WHERE path >= :lo AND path < :hi AND instr(substr(path, :n), '/') > 0
                         GROUP BY top ORDER BY top COLLATE NOCASE");     // (not "name": that is a column of files)
-    $st->bindValue(':n', $n, SQLITE3_INTEGER); $st->bindValue(':like', $like);
-    $clips = $db->prepare("SELECT path FROM files WHERE path LIKE :like ESCAPE '\\' AND kind = 'video' LIMIT 40");
-    $early = function (string $folder) use ($clips): ?string {
-        $clips->bindValue(':like', str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $folder) . '/%');
-        $ys = []; $q = $clips->execute();
-        while ($c = $q->fetchArray(SQLITE3_NUM)) if (($y = clip_year($c[0])) !== null) $ys[] = $y;
+    $st->bindValue(':n', $n, SQLITE3_INTEGER); $st->bindValue(':lo', $lo); $st->bindValue(':hi', $hi);
+    // The year Rushes proposes when the folder's name has none: the latest its files were worked on (0.18.8). Not the
+    // oldest: a camera whose clock was never set, a logo or a stock clip dates a job years back (a 2026 job was
+    // proposed as 2016). Nothing dates a file after the job, so the newest believable date is the job's. Project
+    // files first (they are saved last), then the rest: a sample, read from the drive itself.
+    $clips = $db->prepare("SELECT path FROM files WHERE path >= :lo AND path < :hi ORDER BY kind = 'project' DESC LIMIT 60");
+    $late = function (string $folder) use ($clips): ?string {
+        $clips->bindValue(':lo', "$folder/"); $clips->bindValue(':hi', "{$folder}0");
+        $t = 0; $q = $clips->execute();
+        while ($c = $q->fetchArray(SQLITE3_NUM)) { $m = @filemtime($c[0]); if ($m && $m >= 1104537600 && $m <= time() + 86400) $t = max($t, $m); }
         $clips->reset();
-        return $ys ? min($ys) : null;
+        return $t ? date('Y', $t) : null;
     };
+    $size = $db->prepare("SELECT SUM(bytes) FROM files WHERE path >= :lo AND path < :hi");
     $folders = []; $res = $st->execute();
     $root = $d['root']; $asked = [];
     foreach (bring_asked() as $a) $asked[$a[2]] = $a;
@@ -318,26 +325,61 @@ if (isset($_GET['bring'])) {
         $path = "$dir/{$r['top']}";
         $g = bring_dept(substr($path, strlen($root)));
         $folders[] = ['name' => $r['top'], 'path' => $path, 'n' => (int)$r['n'], 'b' => (int)$r['b'], 'v' => (int)$r['v'],
-                      // the year: written in the folder's name, or else the earliest its clips carry (their own date on the
-                      // drive, or when they were recorded: clip_year(), a sample of them), or the catalogue's; a person may change it
-                      'year' => year_in($r['top']) ?? $early($path) ?? ($r['y'] !== null ? (string)$r['y'] : ''),
+                      // the year: written in the folder's name, or else the latest its files were worked on, or the catalogue's;
+                      // a person may change it
+                      'year' => year_in($r['top']) ?? $late($path) ?? ($r['y'] !== null ? (string)$r['y'] : ''),
                       'dept' => $g ? $g[0] : '', 'sure' => $g ? $g[1] : false, 'isdept' => $g ? $g[2] : false,
                       'asked' => isset($asked[$path])];
     }
-    $st = $db->prepare("SELECT COUNT(*) FROM files WHERE path LIKE :like ESCAPE '\\' AND instr(substr(path, :n), '/') = 0");
-    $st->bindValue(':n', $n, SQLITE3_INTEGER); $st->bindValue(':like', $like);
+    $st = $db->prepare("SELECT COUNT(*) FROM files WHERE path >= :lo AND path < :hi AND instr(substr(path, :n), '/') = 0");
+    $st->bindValue(':n', $n, SQLITE3_INTEGER); $st->bindValue(':lo', $lo); $st->bindValue(':hi', $hi);
     $loose = (int)$st->execute()->fetchArray(SQLITE3_NUM)[0];
     // what was asked before from this drive, newest first, with what the helper said of each
     $was = [];
     foreach (array_reverse(bring_asked()) as $a) {
         if (!str_starts_with($a[2], "$root/")) continue;
         $stt = bring_state(bring_into($a[3]));
+        $size->bindValue(':lo', "{$a[2]}/"); $size->bindValue(':hi', "{$a[2]}0"); $b = (int)($size->execute()->fetchArray(SQLITE3_NUM)[0] ?? 0); $size->reset();
         $was[] = ['at' => (int)$a[0], 'who' => $a[1], 'src' => $a[2], 'rel' => $a[3], 'state' => $stt[0] ?? 'waiting', 'files' => $stt[1] ?? 0, 'note' => $stt[2] ?? '',
-                  'there' => is_dir($a[2])];
+                  'there' => is_dir($a[2]), 'b' => $b];
     }
     out(['dir' => $dir, 'root' => $root, 'drive' => (string)$d['name'], 'connected' => !empty($d['connected']), 'up' => $dir === $root ? null : dirname($dir),
          'folders' => $folders, 'loose' => $loose, 'depts' => array_column(departments(), 'name'), 'shelf' => shelf_chosen(),
          'free' => (int)(@disk_free_space(archive_dir()) ?: 0), 'was' => array_slice($was, 0, 200)]);
+}
+// A folder still waiting its turn: its year changed (bring_fix=<src> year=), or not copied after all (bring_drop=<src>).
+// Only while nothing of it has been copied: not the one the helper is on now, not one that stopped part-way or is done.
+if (isset($_POST['bring_fix']) || isset($_POST['bring_drop'])) {
+    require_once __DIR__ . '/activity.php';
+    $drop = isset($_POST['bring_drop']); $src = rtrim((string)($drop ? $_POST['bring_drop'] : $_POST['bring_fix']), '/');
+    $base = basename($src); $mine = null;
+    foreach (bring_asked() as $a) if ($a[2] === $src) $mine = $a;
+    if (!$mine) bail(404, "$base was not asked for.");
+    if (bring_state(bring_into($mine[3]))) bail(400, "$base is copied already, or stopped part-way: it cannot be changed here.");
+    $now = [];
+    foreach (@file(web_dir() . '/ingest-status.tsv', FILE_IGNORE_NEW_LINES) ?: [] as $l) { $f = explode("\t", $l); if (count($f) >= 2) $now[$f[0]] = $f[1]; }
+    if (rtrim((string)($now['source'] ?? ''), '/') === $src) bail(400, "$base is being copied now.");
+    $rel = $mine[3];
+    if (!$drop) {
+        $year = (string)($_POST['year'] ?? '');
+        if (!preg_match('/^(199[0-9]|20[0-3][0-9])$/', $year) || (int)$year > (int)date('Y') + 1) bail(400, 'That is not a year.');
+        $parts = explode('/', $rel); if (count($parts) < 3) bail(400, 'That place has no year.');
+        $parts[count($parts) - 2] = $year; $rel = implode('/', $parts);
+        if ($rel === $mine[3]) out(['ok' => true, 'rel' => $rel]);
+        if (bring_state(bring_into($rel))) bail(400, 'Rushes has copied into ' . basename(dirname($rel)) . '/' . basename($rel) . ' before.');
+        foreach (bring_asked() as $a) if ($a[3] === $rel) bail(400, 'Another folder is going to that place.');
+    }
+    // the queue and the record, each rewritten whole under the queue's lock
+    $lock = fopen(web_dir() . '/ingest-queue.lock', 'c'); if ($lock) flock($lock, LOCK_EX);
+    $old = "ingest\t$src\t" . bring_into($mine[3]); $Q = web_dir() . '/ingest-queue.tsv'; $q = [];
+    foreach (@file($Q, FILE_IGNORE_NEW_LINES) ?: [] as $l) { if ($l === $old) { if (!$drop) $q[] = "ingest\t$src\t" . bring_into($rel); } elseif ($l !== '') $q[] = $l; }
+    $b = [];
+    foreach (bring_asked() as $a) { if ($a[2] === $src) { if (!$drop) { $a[3] = $rel; $b[] = implode("\t", $a); } } else $b[] = implode("\t", $a); }
+    if (@file_put_contents("$Q.new", $q ? implode("\n", $q) . "\n" : '') === false || !@rename("$Q.new", $Q)
+        || @file_put_contents(bring_file() . '.new', $b ? implode("\n", $b) . "\n" : '') === false || !@rename(bring_file() . '.new', bring_file()))
+        bail(500, 'Could not write it — is the web folder writable?');
+    activity_add('changed', $drop ? "Took $base off the list to copy into the archive" : "Changed where $base is copied to: $rel");
+    out(['ok' => true, 'rel' => $drop ? null : $rel]);
 }
 if (isset($_POST['bring'])) {
     require_once __DIR__ . '/activity.php';
