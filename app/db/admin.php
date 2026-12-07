@@ -28,6 +28,15 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .br-row small { color: var(--muted); white-space: nowrap }
   .br-row input { width: 58px; font: inherit; font-size: 12.5px; padding: 3px 6px }
   .br-row input.bad { border-color: var(--warn, #d9a441) }
+  .br-row .to { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; overflow: hidden }
+  .br-row .who { flex: 0 0 26%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600 }
+  .br-now { display: flex; justify-content: space-between; align-items: baseline; gap: 12px }
+  .br-now .lab { font-size: 12px; color: var(--muted) }
+  .br-now .big { font-size: 18px; font-weight: 600 }
+  .br-now .left { font-size: 22px; font-weight: 600; text-align: right }
+  .br-track { height: 10px; border-radius: 99px; background: var(--line); margin: 14px 0 8px; overflow: hidden }
+  .br-track i { display: block; height: 100%; background: var(--accent); border-radius: 99px; transition: width .6s }
+  .br-facts { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted) }
   .br-row button.x { all: unset; cursor: pointer; padding: 0 6px; color: var(--muted) }
   .br-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; padding: 14px }
   .br-tile { display: block; width: 100%; box-sizing: border-box; position: relative; text-align: left; font: inherit; color: inherit; background: none; border: 1px solid var(--line); border-radius: 10px; padding: 12px; cursor: pointer; min-height: 74px }
@@ -301,6 +310,8 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <!-- Bring in (0.18.5): a drive kept where it is, its folders copied into the archive, each where a person puts it
              (db/tidy.php ?bring=). In place of From → To, which has nothing to offer for such a drive. -->
         <div id="brIn" hidden>
+          <!-- what is being copied now, how far and about how long: over everything, so it is seen without scrolling (0.18.9) -->
+          <div class="panel" id="brBar" style="margin-top:8px;padding:16px 18px" hidden></div>
           <div class="panel" style="margin-top:8px">
             <header><b>Bring folders into the archive</b><?= $tip('For a drive that is filling up. Click the folders to copy, choose the department they go to, press Copy. For another department, do it again. Each file is written, read back and compared; a file already there is never replaced. The drive is not touched: when a folder is in the archive whole, Remove takes it off the drive, into its Recently Removed.') ?><span class="n" id="brFree"></span></header>
             <div style="padding:14px">
@@ -323,11 +334,14 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
             </div>
           </div>
           <div class="panel" style="margin-top:14px" id="brWasBox" hidden>
-            <header><b>Asked for from this drive</b><span class="n" id="brWasSum"></span></header>
-            <div id="brBar" style="padding:10px 14px;border-bottom:1px solid var(--line)" hidden></div>
+            <header><b id="brWasSum">Waiting</b><span class="n">change a year, or take a folder off with ×</span></header>
             <div id="brWas"></div>
-            <div class="btns" style="padding:10px 14px" id="brBackRow" hidden><button class="btn quiet" id="brBack" type="button">Put back what was taken off the drive</button><span class="note" id="brBackSaid"></span></div>
           </div>
+          <details class="panel" style="margin-top:14px" id="brDoneBox" hidden>
+            <summary style="padding:10px 14px;cursor:pointer"><b id="brDoneSum">Copied</b> <span class="note" id="brDoneHint"></span></summary>
+            <div id="brDone"></div>
+            <div class="btns" style="padding:10px 14px" id="brBackRow" hidden><button class="btn quiet" id="brBack" type="button">Put back what was taken off the drive</button><span class="note" id="brBackSaid"></span></div>
+          </details>
         </div>
         <div id="cpAll">
         <!-- From → To, chosen here (HOW-IT-WORKS.md → Copying): a whole drive into the archive, once;
@@ -1703,14 +1717,24 @@ $('brGo').onclick = async function () {
   } catch (e) { brAsking = false; brFoot(); $('brSaid').textContent = 'Did not happen: ' + e.message; }
 };
 // what was asked from this drive, and what became of each: waiting, copying, copied (then it may leave the drive)
-// The live bar over the list (0.18.8): how much of everything asked is in the archive, how fast, and about how long
-// is left. From what the helper says of the folder it is on (state.php copy: done_bytes, rate) and the sizes the
-// catalogue has; drawn again at every refresh of the page's state, a few seconds apart.
+// The card over the page (0.18.9; a thin bar on the list before): what is being copied, how much of everything asked
+// is in the archive, and about how long is left. The helper says how far it is in the folder it is on (state.php
+// copy: done_bytes, which moves as each file lands) but no speed for this kind of copy, so the speed is measured
+// here: what was copied between the oldest look of the last quarter of an hour and now. The looks are kept in the
+// browser, so a reload does not start the count again.
 function brLive() {
   const c = (window.lastState || {}).copy || {};
   return c.source && !c.stale && ['copying', 'checking', 'looking'].includes(c.phase) ? c : null;
 }
 function brSpan(s) { return s < 90 ? 'about a minute' : s < 5400 ? 'about ' + Math.round(s / 60) + ' minutes' : 'about ' + (Math.round(s / 360) / 10) + ' hours'; }
+function brRate(key, done) {
+  let l = []; const now = Date.now() / 1000;
+  try { l = JSON.parse(localStorage.getItem('rushes-bring-rate') || '{}')[key] || []; } catch (e) {}
+  l = l.filter(function (x) { return now - x[0] < 900 && x[1] <= done; });
+  if (!l.length || l[l.length - 1][1] !== done) l.push([now, done]);
+  try { const o = {}; o[key] = l.slice(-60); localStorage.setItem('rushes-bring-rate', JSON.stringify(o)); } catch (e) {}
+  const a = l[0]; return done > a[1] && now - a[0] >= 20 ? (done - a[1]) / (now - a[0]) : 0;
+}
 function drawBringBar() {
   const was = (brData && brData.was || []).filter(function (x) { return x.state !== 'refused'; }), c = brLive(), h = (window.lastState || {}).helper || {};
   const open = was.filter(function (x) { return x.state !== 'copied'; });
@@ -1720,54 +1744,73 @@ function drawBringBar() {
   const cur = c && was.find(function (x) { return x.src === c.source.replace(/\/$/, '') && x.state !== 'copied'; });
   const done = was.reduce(function (a, x) { return a + (x.state === 'copied' ? (x.b || 0) : 0); }, 0) + (cur ? Math.min(c.done_bytes || 0, cur.b || 0) : 0);
   const pct = tot ? Math.min(100, Math.floor(100 * done / tot)) : 0, left = Math.max(0, tot - done);
-  const say = h.paused ? 'Paused: Copy footage is off (Overview). Nothing more is copied until it is on again.'
-    : cur ? 'Copying ' + esc(cur.src.slice(cur.src.lastIndexOf('/') + 1)) + (c.of ? ' · file ' + brNum(Math.min(c.copied + 1, c.of)) + ' of ' + brNum(c.of) : '') +
-        (c.rate > 0 ? ' · ' + tb(c.rate) + ' a second · <b>' + brSpan(left / c.rate) + ' left</b> for everything' : ' · working out the time left…')
-    : h.fresh === false ? 'The helper is not running: nothing is being copied.'
-    : 'Waiting for the helper to start the next folder…';
-  $('brBar').innerHTML = '<div class="bar" style="height:8px;border-radius:99px;margin-top:0"><i style="width:' + pct + '%"></i></div>' +
-    '<div class="note" style="margin-top:6px"><b>' + pct + '%</b> · ' + tb(done) + ' of ' + tb(tot) + ' · ' + (was.length - open.length) + ' of ' + was.length + ' folders · ' + say + '</div>';
+  const rate = cur && !h.paused ? brRate(brData.root, done) : 0, nth = was.length - open.length + 1;
+  const title = h.paused ? ['Paused', 'Copy footage is off'] : cur ? ['Copying now', cur.src.slice(cur.src.lastIndexOf('/') + 1)]
+    : h.fresh === false ? ['Not copying', 'The helper is not running'] : ['Next', 'Waiting for the helper to start the next folder…'];
+  const right = h.paused ? 'Switch it on in Overview' : rate > 0 ? brSpan(left / rate) + ' left' : cur ? 'working out the time…' : '';
+  $('brBar').innerHTML = '<div class="br-now"><div><div class="lab">' + esc(title[0]) + '</div><div class="big">' + esc(title[1]) + '</div></div>' +
+    '<div><div class="left">' + esc(right) + '</div><div class="lab" style="text-align:right">' + (right ? 'for all ' + was.length + ' folders' : '') + '</div></div></div>' +
+    '<div class="br-track"><i style="width:' + pct + '%"></i></div>' +
+    '<div class="br-facts"><span><b style="color:var(--fg)">' + pct + '%</b> · ' + tb(done) + ' of ' + tb(tot) + '</span><span>' +
+      (cur ? 'folder ' + nth + ' of ' + was.length + (c.of ? ' · file ' + brNum(Math.min(c.copied + 1, c.of)) + ' of ' + brNum(c.of) : '') + (rate > 0 ? ' · ' + tb(rate) + ' a second' : '')
+           : (was.length - open.length) + ' of ' + was.length + ' folders copied') + '</span></div>';
 }
+// Under the boxes: what waits (its year in its place in the path, to change; × takes it off), and what is copied
+// (folded: open it to take a folder off the drive).
 function drawBringWas() {
-  const d = brData, was = d.was || [], h = (window.lastState || {}).helper || {}, c = brLive();
+  const d = brData, was = d.was || [], c = brLive();
   drawBringBar();
   if ($('brWas').contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;   // a year being typed is not drawn over
-  $('brWasBox').hidden = !was.length;
-  $('brWasSum').textContent = was.length ? was.filter(function (x) { return x.state === 'copied'; }).length + ' of ' + was.length + ' copied' : '';
+  const wait = was.filter(function (x) { return x.state !== 'copied'; }), done = was.filter(function (x) { return x.state === 'copied'; });
+  $('brWasBox').hidden = !wait.length; $('brDoneBox').hidden = !done.length;
+  $('brWasSum').textContent = 'Waiting · ' + wait.length;
+  $('brDoneSum').textContent = 'Copied · ' + done.length;
+  $('brDoneHint').textContent = done.some(function (x) { return x.there; }) ? 'open to remove them from ' + d.drive : 'all off the drive';
   const jobOn = ['bring-out', 'bring-back'].includes(lastRunning) || ['bring-out', 'bring-back'].includes(busy);
-  $('brWas').innerHTML = was.map(function (x) {
-    const name = x.src.slice(x.src.lastIndexOf('/') + 1), now = c && c.source.replace(/\/$/, '') === x.src && x.state === 'waiting';
-    const parts = x.rel.split('/'), year = parts[parts.length - 2];
-    const st = x.state === 'copied' ? 'Copied ✓ ' + brNum(x.files) + ' file' + (x.files === 1 ? '' : 's') + (x.note ? ' · <span style="color:var(--warn, #d9a441)">' + esc(x.note) + ' (they stay on the drive)</span>' : '')
-      : x.state === 'interrupted' ? 'Stopped part-way' + (x.note ? ': ' + esc(x.note) : '') + '. It carries on by itself.'
-      : x.state === 'refused' ? 'Not copied: ' + esc(x.note || 'the helper refused it')
-      : now ? '<b>Copying now</b>' : 'Waiting its turn';
-    const act = x.state === 'waiting' && !now
-      ? '<input data-wy="' + esc(x.src) + '" inputmode="numeric" maxlength="4" value="' + esc(year) + '" title="The year it is filed under: change it and press Enter" aria-label="Year for ' + esc(name) + '">' +
-        '<button class="btn quiet" type="button" data-drop="' + esc(x.src) + '">Don\'t copy</button>'
-      : x.state !== 'copied' ? '' : x.there
-      ? '<button class="btn quiet" type="button" data-out="' + esc(x.src) + '"' + (jobOn ? ' disabled' : '') + '>Remove from ' + esc(d.drive) + '</button>'
-      : '<small>off the drive ✓</small>';
-    return '<div class="br-row"><span class="nm"><b>' + esc(name) + '</b> <small>&rarr; ' + esc(x.rel) + '</small></span><small>' + st + '</small>' + act + '</div>'; }).join('');
-  $('brBackRow').hidden = !was.some(function (x) { return x.state === 'copied' && !x.there; });
+  const nm = function (x) { return x.src.slice(x.src.lastIndexOf('/') + 1); }, old = new Date().getFullYear() - 3;
+  $('brWas').innerHTML = wait.map(function (x) {
+    const now = c && c.source.replace(/\/$/, '') === x.src && x.state === 'waiting', parts = x.rel.split('/'), year = parts[parts.length - 2];
+    const head = esc(parts.slice(1, -2).join(' / ')), tail = esc(parts[parts.length - 1]);
+    const say = x.state === 'interrupted' ? 'Stopped part-way' + (x.note ? ': ' + esc(x.note) : '') + '. It carries on by itself.'
+      : x.state === 'refused' ? 'Not copied: ' + esc(x.note || 'the helper refused it') : now ? '<b>Copying now</b>' : '';
+    return '<div class="br-row"><span class="who" title="' + esc(x.src) + '">' + esc(nm(x)) + '</span><span class="to">' + head + ' / ' +
+      (x.state === 'waiting' && !now
+        ? '<input data-wy="' + esc(x.src) + '" data-was="' + esc(year) + '" inputmode="numeric" maxlength="4" value="' + esc(year) + '" title="The year it is filed under: change it and press Enter" aria-label="Year for ' + esc(nm(x)) + '"' + (+year <= old ? ' class="bad"' : '') + '>'
+        : esc(year)) + ' / ' + tail + (x.state === 'waiting' && !now && +year <= old ? ' <small data-old style="color:var(--warn, #d9a441)">check the year</small>' : '') + '</span>' +
+      (say ? '<small>' + say + '</small>' : '') +
+      (x.state === 'waiting' && !now ? '<button class="x" type="button" data-drop="' + esc(x.src) + '" title="Don\'t copy this one" aria-label="Don\'t copy ' + esc(nm(x)) + '">×</button>' : '') + '</div>'; }).join('');
+  $('brDone').innerHTML = done.map(function (x) {
+    return '<div class="br-row"><span class="who">' + esc(nm(x)) + '</span><span class="to">' + esc(x.rel.split('/').slice(1).join(' / ')) + '</span>' +
+      '<small>' + brNum(x.files) + ' file' + (x.files === 1 ? '' : 's') + (x.note ? ' · <span style="color:var(--warn, #d9a441)">' + esc(x.note) + ' (they stay on the drive)</span>' : '') + '</small>' +
+      (x.there ? '<button class="btn quiet" type="button" data-out="' + esc(x.src) + '"' + (jobOn ? ' disabled' : '') + '>Remove from ' + esc(d.drive) + '</button>' : '<small>off the drive ✓</small>') + '</div>'; }).join('');
+  $('brBackRow').hidden = !done.some(function (x) { return !x.there; });
   $('brBack').disabled = jobOn;
-  // a folder still waiting: its year (Enter, or leaving the box), or not copied after all
-  const fix = async function (body, el) {
-    try {
-      const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams(body) })).json();
-      if (r.error) throw new Error(r.error);
-      $('brSaid').textContent = body.bring_drop ? 'Taken off the list ✓' : 'Year changed ✓ ' + r.rel;
-    } catch (e) { $('brSaid').textContent = 'Did not happen: ' + e.message; }
-    if (el) el.blur(); for (const k in brSeen) delete brSeen[k]; await loadBring(brDir);
-  };
+  // a year changed (Enter, or leaving the box): saved, and the row kept as it is: the box is the path, so nothing else has to be drawn again
   $('brWas').querySelectorAll('[data-wy]').forEach(function (i) {
-    const was0 = i.value;
-    i.onchange = function () { if (brYear(i.value.trim()) && i.value.trim() !== was0) fix({ bring_fix: i.dataset.wy, year: i.value.trim() }, i); else i.value = was0; };
+    i.onchange = async function () {
+      const y = i.value.trim(), x = was.find(function (w) { return w.src === i.dataset.wy; });
+      if (!brYear(y) || y === i.dataset.was) { i.value = i.dataset.was; return; }
+      try {
+        const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams({ bring_fix: i.dataset.wy, year: y }) })).json();
+        if (r.error) throw new Error(r.error);
+        i.dataset.was = y; if (x) x.rel = r.rel; const bad = +y <= old; i.classList.toggle('bad', bad);
+        const o = i.parentNode.querySelector('[data-old]'); if (o && !bad) o.remove();
+        $('brSaid').textContent = 'Year changed ✓ ' + nm(x) + ' goes to ' + r.rel;
+      } catch (e) { i.value = i.dataset.was; $('brSaid').textContent = 'Did not happen: ' + e.message; }
+    };
   });
   $('brWas').querySelectorAll('[data-drop]').forEach(function (b) {
-    b.onclick = function () { if (sure(b, 'It is not copied. Nothing on the drive changes; you can choose it again.', 'bring-drop:' + b.dataset.drop)) fix({ bring_drop: b.dataset.drop }); };
+    b.onclick = async function () {
+      if (!sure(b, 'It is not copied. Nothing on the drive changes; you can choose it again.', 'bring-drop:' + b.dataset.drop)) return;
+      try {
+        const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams({ bring_drop: b.dataset.drop }) })).json();
+        if (r.error) throw new Error(r.error);
+        $('brSaid').textContent = 'Taken off the list ✓';
+      } catch (e) { $('brSaid').textContent = 'Did not happen: ' + e.message; }
+      if (document.activeElement) document.activeElement.blur(); for (const k in brSeen) delete brSeen[k]; await loadBring(brDir);
+    };
   });
-  $('brWas').querySelectorAll('[data-out]').forEach(function (b) {
+  $('brDone').querySelectorAll('[data-out]').forEach(function (b) {
     b.onclick = async function () {
       if (!sure(b, 'Its files go into Recently Removed on ' + d.drive + ' (each one is checked against its copy in the archive first). Put back undoes it; Delete All there frees the room.', 'bring-out:' + b.dataset.out)) return;
       b.disabled = true; b.textContent = 'asking…';
