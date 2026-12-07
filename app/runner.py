@@ -1434,12 +1434,21 @@ class Runner:
         A duplicate goes only when every byte of it is still the same as the copy that stays:
         if that copy changed or broke since the scan, the one here may be the last good one, and
         it stays. Cache files go (editing software makes them again), and what a person removed in
-        Reorganize → Tidy up (removed-moves.tsv). A file with no record of where it came from stays. Recover forgets only the files that were deleted."""
+        Reorganize → Tidy up (removed-moves.tsv), and what was brought in and taken off its drive, when its copy is in the archive still. A file with no record of where it came from stays. Recover forgets only the files that were deleted."""
         h = self.hold(top)
         if not os.path.isdir(h) or os.path.islink(h):
             self.log("  Recently Removed is empty: nothing to delete"); return
-        logs = [x for x in os.listdir(self.web) if x.startswith("dedupe-moves") or x in ("cache-moves.tsv", "removed-moves.tsv")]
+        logs = [x for x in os.listdir(self.web) if x.startswith("dedupe-moves") or x in ("cache-moves.tsv", "removed-moves.tsv", "bring-moves.tsv")]
         keeper, cache = {}, set()                    # held file -> the copy that stays; held cache files
+        # What was brought into the archive and then taken off its drive (bring-moves.tsv: where it was, where it is
+        # held). It goes when its copy is in the archive still, of the same size: found by where its folder was
+        # copied to (bring.tsv). 0.18.12: these were kept as "no record of where they came from", every one.
+        copied, brought, nocopy = [], {}, 0          # (folder on the drive, its place in the archive); held file -> its copy
+        try:
+            for l in open(self.p("bring.tsv"), encoding="utf-8", errors="surrogateescape").read().splitlines():
+                x = l.split("\t")
+                if len(x) >= 4: copied.append((x[2].rstrip("/"), os.path.join(self.arch() or "", x[3])))
+        except OSError: pass
         for log in logs:
             try:
                 with open(self.p(log), encoding="utf-8", errors="surrogateescape") as f:
@@ -1447,7 +1456,10 @@ class Runner:
                         x = line.rstrip("\n").split("\t")
                         if len(x) < 2 or not x[1].startswith(h + "/"):
                             continue
-                        if log in ("cache-moves.tsv", "removed-moves.tsv"):   # cache, and what a person removed in Tidy up
+                        if log == "bring-moves.tsv":
+                            hit = next(((s, i) for s, i in reversed(copied) if x[0].startswith(s + "/")), None)
+                            if hit: brought[x[1]] = os.path.join(hit[1], os.path.relpath(x[0], hit[0]))
+                        elif log in ("cache-moves.tsv", "removed-moves.tsv"):   # cache, and what a person removed in Tidy up
                             cache.add(x[1])
                         elif len(x) > 2 and x[2]:
                             keeper[x[1]] = x[2]
@@ -1473,6 +1485,11 @@ class Runner:
                     self.log(f"  kept {p}: " + ("it is not the same as the copy that stays any more" if same is False
                                                 else f"it or the copy that stays ({keeper[p]}) could not be read"))
                     continue
+            elif p in brought:
+                try: there = os.path.isfile(brought[p]) and os.stat(brought[p]).st_size == os.lstat(p).st_size
+                except OSError: there = False
+                if not there:
+                    nocopy += 1; self.log(f"  kept {p}: its copy in the archive ({brought[p]}) is not there as it was"); continue
             elif p not in cache and "/_media-cache/" not in p:
                 unknown += 1
                 self.log(f"  kept {p}: no record of where it came from")
@@ -1499,6 +1516,7 @@ class Runner:
         name = os.path.basename(top.rstrip("/")) or top
         why = ", ".join(t for t in (f"{differ:,} no longer the same as the copy that stays" if differ else "",
                                      f"{unread:,} could not be compared" if unread else "",
+                                     f"{nocopy:,} whose copy in the archive is not there as it was" if nocopy else "",
                                      f"{unknown:,} with no record of where they came from" if unknown else "",
                                      "stopped part-way: copying was paused or the archive stopped answering" if stopped else "") if t)
         self.say(f"Delete All: {n} files deleted from {h} ({b / 1e9:,.1f} GB)" + (f"; {left:,} kept ({why})" if left else ""))
@@ -1527,7 +1545,7 @@ class Runner:
             if r is None:
                 self.log("  that drive is not plugged in (or not in Setup any more) — nothing was done"); return
             self.empty(*r, who)
-            self.refresh()
+            self.refresh(only="drives" if r[1] else "")   # a drive emptied: the drives are read again, not the whole archive
         elif action in ("plan", "apply", "undo", "verify", "find"):
             # The archive, or one drive kept where it is: each its own plan, moves and holding folder.
             r = self.root(f)

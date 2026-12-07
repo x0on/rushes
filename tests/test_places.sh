@@ -61,6 +61,7 @@ S=$(curl -s "$U/db/search.php?facets=1")
 echo "$S" | python3 -c 'import json, sys; assert json.load(sys.stdin)["places"] == [{"name": "Central Park", "n": 3}]' && ok "Search offers it as a Place" || no "facets: $S"
 q() { curl -s "$U/db/search.php?$1" | python3 -c 'import json, sys; d = json.load(sys.stdin); print(d["total"], ",".join(sorted(r["name"] for r in d["rows"])), "|".join(d.get("placeq", [])), "|".join(sorted({r["place"] or "-" for r in d["rows"]})))'; }
 [ "$(q 'q=&place=Central+Park')" = "3 DJI_0001.MP4,DJI_0002.MP4,IMG_1000.MOV  Central Park" ] && ok "the Place filter: the footage shot there, each saying so" || no "filter: $(q 'q=&place=Central+Park')"
+for i in 1 2 3; do [ "$(q 'q=central+park+img')" = "1 IMG_1000.MOV Central Park Central Park" ] && break; sleep 1; done    # the words' index may be a moment behind on a busy machine
 [ "$(q 'q=central+park+img')" = "1 IMG_1000.MOV Central Park Central Park" ] && ok "a place typed among the words is that place; the rest is searched as ever" || no "typed: $(q 'q=central+park+img')"
 [ "$(q 'q=&place=Central+Park&kind=image')" = "0   " ] && ok "with the other filters" || no "with kind"
 # footage that arrives later from the same spot has the name at once

@@ -624,6 +624,28 @@ class Drives(MacJobs):
         self.r.job("bring-out", {"WHO": "Ana"})
         self.assertEqual(open(os.path.join(self.web, "activity.tsv")).read(), said, "nothing asked: nothing said")
 
+    def test_delete_all_frees_what_was_brought_in_and_taken_off_its_drive(self):
+        """0.18.12: Delete All on the drive kept every such file ("no record of where they came from") and freed
+        nothing. One whose copy is in the archive goes; one whose copy is gone or of another size stays."""
+        os.makedirs(self.a); os.makedirs(os.path.join(self.vol, "Films 1")); self.minute()
+        src = os.path.join(self.vol, "Films 1", "Jobs", "Kite"); into = os.path.join(self.a, "Parks", "2026", "Kite")
+        fs = [self.drive(f"Jobs/Kite/{n}.mov", n.encode() * 4) for n in ("a", "b", "c")]
+        os.makedirs(into)
+        for f in fs: shutil.copy2(f, os.path.join(into, os.path.basename(f)))
+        open(os.path.join(self.web, "bring.tsv"), "w").write(f"1\tAna\t{src}\tParks/2026/Kite\n")
+        open(os.path.join(self.web, "bring-out.tsv"), "w").write(f"{src}\t{into}\n")
+        self.r.job("bring-out", {"WHO": "Ana"})
+        hold = os.path.join(self.vol, "Films 1", runner.HOLD, "_brought-in", "Jobs", "Kite")
+        self.assertEqual(sorted(os.listdir(hold)), ["a.mov", "b.mov", "c.mov"])
+        os.remove(os.path.join(into, "b.mov")); open(os.path.join(into, "c.mov"), "wb").write(b"changed")
+        with unittest.mock.patch.object(runner, "walk", side_effect=AssertionError("the archive is walked again")):
+            self.r.job("empty", {"WHO": "Ana", "DRIVE": os.path.join(self.vol, "Films 1")})
+        self.assertEqual(sorted(os.listdir(hold)), ["b.mov", "c.mov"], "only the one whose copy is in the archive as it was is deleted")
+        said = open(os.path.join(self.web, "activity.tsv")).read()
+        self.assertIn("Deleted for good from Recently Removed on Films 1: 1 file; 2 kept, 2 whose copy in the archive is not there as it was", said)
+        self.assertNotIn("a.mov", open(os.path.join(self.web, "bring-moves.tsv")).read(), "Put back forgets what is gone")
+        self.assertIn("b.mov", open(os.path.join(self.web, "bring-moves.tsv")).read())
+
     def test_nothing_leaves_a_drive_for_a_folder_outside_it_or_a_copy_outside_the_archive(self):
         os.makedirs(self.a); os.makedirs(os.path.join(self.vol, "Films 1")); self.minute()
         a = self.drive("Jobs/Kite/a.mov", b"aaaa"); src = os.path.dirname(a)

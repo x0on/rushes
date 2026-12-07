@@ -5,6 +5,7 @@ Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
 ## 0.18.12 — December 2026
 
+- **Delete All on a drive freed nothing after folders were brought in.** It said "0 files; 3,813 kept, with no record of where they came from": it knew duplicates and cache files, not folders copied into the archive and then taken off their drive. Now those go too, each only when its copy is in the archive still, of the same size; one whose copy is missing stays, and is counted. After it, only the drive is read again, not the whole archive.
 - **Buttons say what is happening, not that they are "asking".** "asking…", "asked…", "Asked ✓" were everywhere, about 70 places, and said nothing: asking whom? Now a button pressed says **starting…** (or the thing itself: **removing…**, **deleting…**, **Stopping…**), and the line after it says what comes next without the word: "✓ They go back within a minute", "starts within a minute", "Starting — the archive machine starts it within a minute".
 - On the Copy page, a folder being taken off a drive says **"removing from <the drive>…"**, then **"removed from <the drive> ✓"** (it said "leaving…" and "off the drive"). A folder already chosen says "on the list".
 - Activity says what was set going: "Set 24 folders of a drive to be copied into the archive", "Started a backup now", "Stopping: …".

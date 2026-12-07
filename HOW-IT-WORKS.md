@@ -1809,6 +1809,8 @@ suggests keeping things a week, in case something was needed; the line says
 "suggested to keep 4 more days", then "ready to delete". Delete All is there
 all the time. It asks first, in a box of its own, which says when the week is not
 over yet. Once confirmed (`empty()` in `runner.py`, the `empty` job):
+what was brought into the archive and then taken off its drive (`bring-moves.tsv`) goes when its copy is in the
+archive still, of the same size (found through `bring.tsv`; 0.18.12, before it was kept as unknown);
 
 - **a duplicate is deleted only if every byte of it is still the same as the
   copy that stays.** Waiting a week proves nothing about that copy: if it
