@@ -1776,7 +1776,7 @@ $('pBtn').onclick = async function () {
   dd.querySelectorAll('[data-pdel]').forEach(function (b) {
     b.onclick = async function (ev) {
       ev.stopPropagation();
-      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = 'Delete?'; b.classList.add('sure'); return; }
+      if (!(await window.askFirst({ title: 'Delete the pull ' + b.dataset.name + '?', body: 'Only the list of clips goes, for good. No file is touched.', go: 'Delete the pull' }))) return;
       try { await pullPost({ action: 'delete', p: b.dataset.pdel }); } catch (e) { say('Could not delete: ' + e.message); return; }
       if (PULL && PULL.slug === b.dataset.pdel) { PULL = null; store('pull', ''); IN = new Set(); await refreshPull(); if (BIG && $('big').open) render('big'); if (PANEL) render('panel'); }
       b.closest('.prow').remove(); say('Deleted the pull ' + b.dataset.name + '. No file was touched.');

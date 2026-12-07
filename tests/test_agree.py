@@ -86,7 +86,7 @@ class ViewerPulls(unittest.TestCase):
     """A pull made in the Viewer can be deleted there: asked first, and said when done."""
     def test_delete_asks_first(self):
         js = read("db", "find.php"); vw = read("db", "viewer.js")
-        self.assertIn("data-pdel", js); self.assertIn("b.textContent = 'Delete?'", js); self.assertIn("action: 'delete'", js)
+        self.assertIn("data-pdel", js); self.assertIn("askFirst({ title: 'Delete the pull '", js); self.assertIn("action: 'delete'", js)
         self.assertIn("post.action === 'delete'", vw)
 
 

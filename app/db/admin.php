@@ -678,7 +678,6 @@ foreach (watchers() as $k => $w) {
         // Bring it back: asked twice, on the button; the runner does it within a minute.
         document.querySelectorAll('[data-back]').forEach(function (b) {
           b.onclick = async function () {
-            if (!sure(b, 'Sure? Back to ' + b.dataset.back, 'back:' + b.dataset.back)) return;
             b.disabled = true;
             try {
               var r = await (await fetch('/db/projects.php', {method: 'POST', body: new URLSearchParams({action: 'back', folder: b.dataset.back})})).json();
@@ -1247,7 +1246,7 @@ $('dupDrive').onchange = function () { dupList = null; loadDup(); loadRemoved();
 
 // ── Recently Removed: on each drive, how much and since when; Delete All ─────
 // Nothing in it is deleted by itself. A week is suggested; Delete All is always there,
-// with Sure? saying when the week is not over yet.
+// with the question saying when the week is not over yet.
 async function loadRemoved() {
   let r;
   try { r = await (await fetch('removed.php?t=' + Date.now())).json(); } catch (e) { return; }
@@ -1269,10 +1268,11 @@ async function loadRemoved() {
   const mine = drv && r.places.filter(function (p) { return p.drive === (drv.kind === 'archive' ? '' : drv.source); });
   $('rrDrive').innerHTML = mine && mine.length ? '<div style="margin-top:12px">' + rrHtml(mine) + '</div>' : '';
   document.querySelectorAll('[data-empty]').forEach(function (b) {
-    b.onclick = function () {
-      const what = 'Deletes everything in Recently Removed on ' + b.dataset.name + ' (' + b.dataset.size + '), for good: it cannot be recovered.' +
-        (b.dataset.ready === '1' ? '' : ' Rushes suggests waiting ' + b.dataset.left + ' more ' + (b.dataset.left === '1' ? 'day' : 'days') + '.');
-      if (!sure(b, what, 'empty:' + b.dataset.empty)) return;
+    b.onclick = async function () {
+      if (!(await window.askFirst({ title: 'Delete everything in Recently Removed on ' + b.dataset.name + '?',
+        body: b.dataset.size + ', for good: it frees the room and cannot be recovered.' +
+          (b.dataset.ready === '1' ? '' : ' Rushes suggests waiting ' + b.dataset.left + ' more ' + (b.dataset.left === '1' ? 'day' : 'days') + '.'),
+        go: 'Delete ' + b.dataset.size }))) return;
       b.disabled = true; b.textContent = 'asked…';
       job('empty', { drive: b.dataset.empty }).then(function () { b.textContent = 'Asked ✓ deleting within a minute'; setTimeout(loadRemoved, 5000); })
         .catch(function (e) { b.disabled = false; b.textContent = 'Delete All'; oops(e.message); });
@@ -1315,13 +1315,6 @@ async function act(name, btn) {
   }
   if (name === 'cachejunk') { show('cache'); return; }
   if (name === 'scripts') {
-    // Asked on the button itself, no pop-up: press again within 5 seconds.
-    if (!btn.dataset.sure) {
-      const was = btn.textContent; btn.dataset.sure = '1'; btn.textContent = 'Sure? ' + was;
-      setTimeout(function () { if (btn.dataset.sure) { delete btn.dataset.sure; btn.textContent = was; } }, 5000);
-      return;
-    }
-    delete btn.dataset.sure;
     btn.disabled = true; btn.textContent = 'Asking…';
     try {
       const r = await (await fetch('helper.php', { method: 'POST', body: new URLSearchParams({ action: 'scripts' }) })).json();
@@ -1330,7 +1323,7 @@ async function act(name, btn) {
     setTimeout(load, 3000); return;
   }
   if (name.charAt(0) === '#'){ show(name.slice(1)); return; }      // a card's button that opens a section
-  if (ASK[name] && !sure(btn, ASK[name], 'act:' + name)) return;
+  if (name === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making proxies?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop proxies' }))) return;
   const was = btn.textContent;
   btn.disabled = true; btn.textContent = 'asked…';
   try {
@@ -2299,7 +2292,7 @@ function mkBind(root, redraw) {
   root.querySelectorAll('[data-mkgo]').forEach(function (b) {
     b.onclick = async function () {
       if (!mkOld) return;
-      if (!sure(b, 'Every part of Rushes switches to ' + b.dataset.name + ' now. Nothing on any drive is moved or deleted.', 'mk:' + b.dataset.mkgo + ':' + mkOld)) return;
+      if (!(await window.askFirst({ title: 'Make ' + b.dataset.name + ' the archive?', body: 'Every part of Rushes switches to it now. Nothing on any drive is moved or deleted.', go: 'Switch the archive', danger: false }))) return;
       b.disabled = true; b.textContent = 'Switching…';
       try {
         const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'make_archive', drive: b.dataset.mkgo, old: mkOld }) })).json();
@@ -2503,9 +2496,9 @@ function drawNow(d) {
 }
 
 // ── the helper and its buttons ─────────────────────────────────────────────
-// Each button asks once more on the button itself ("Sure?"), then says what
+// Each button acts on one press (0.18.10), then says what
 // happened. The answer is read back from the helper, never assumed.
-let armed = { what: '', until: 0 }, said = { text: '', until: 0 }, hOpen = false;
+let said = { text: '', until: 0 }, hOpen = false;
 function drawHelper(d) {
   const h = d.helper || {}, el = $('hctl');
   el.hidden = pane !== 'overview';   // every on/off switch in one place: Overview, the dashboard
@@ -2563,8 +2556,7 @@ function drawHelper(d) {
     (stuck ? '<div class="alarm"><p><b>' + esc(cur.split('/').pop()) + ' stopped at ' + esc(clock(d.transfer.updated)) +
       ' and has not started again.</b> The helper keeps retrying by itself. If it keeps stopping — a file it cannot read, ' +
       'a source that drops — skip this folder for now: nothing already copied is lost, and ticking it again in Transfers brings it back.</p>' +
-      (function () { const sure = armed.what === 'skip' && now < armed.until, n = 'Skip ' + cur.split('/').pop();
-        return '<button class="btn quiet" data-h="skip">' + esc(sure ? 'Sure? ' + n : n) + '</button>'; })() + '</div>' : '') +
+      '<button class="btn quiet" data-h="skip">' + esc('Skip ' + cur.split('/').pop()) + '</button></div>' : '') +
     (now < said.until ? '<p class="note">' + esc(said.text) + '</p>' : '') +
     (!h.fresh && h.how !== 'service' && h.mode === 'external'
       ? '<p class="note">Start it from Setup → 04 Helper, or install it there once so it starts by itself.</p>' : '');
@@ -2572,8 +2564,7 @@ function drawHelper(d) {
   el.querySelectorAll('[data-h]').forEach(function (b) {
     b.onclick = async function () {
       const what = b.dataset.h;
-      if (what === 'skip' && (armed.what !== what || Date.now() > armed.until)) { armed = { what: what, until: Date.now() + 5000 }; drawHelper(d); return; }
-      armed = { what: '', until: 0 }; b.disabled = true; if (!b.classList.contains('sw')) b.textContent = 'Asking…';
+      b.disabled = true; if (!b.classList.contains('sw')) b.textContent = 'Asking…';
       const body = new URLSearchParams({ action: what }); if (what === 'skip') body.set('path', cur);
       try {
         const r = await (await fetch('helper.php', { method: 'POST', body: body })).json();
@@ -2840,12 +2831,7 @@ function drawProxies(p) {
 document.querySelectorAll('[data-px]').forEach(function (b) {
   b.onclick = async function () {
     const what = b.dataset.px, folder = what === 'proxy-stop' ? '' : $('prepPath').value.trim().replace(/\/+$/, '');
-    if (what === 'proxy-stop' && !b.dataset.sure) {
-      const w = b.textContent; b.dataset.sure = '1'; b.textContent = 'Sure? Stop';
-      setTimeout(function () { if (b.dataset.sure) { delete b.dataset.sure; b.textContent = w; } }, 5000);
-      return;
-    }
-    delete b.dataset.sure;
+    if (what === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making proxies?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop proxies' }))) return;
     const was = what === 'proxy-stop' ? 'Stop proxies' : b.textContent; b.disabled = true; b.textContent = 'Asking…';
     try {
       const j = await (await fetch('../run.php', { method: 'POST',
@@ -3033,12 +3019,10 @@ async function planOf(folder) {
 $('prepPath').onchange = function () { const v = this.value.trim().replace(/\/+$/, ''); if (v) planOf(v); };
 
 // Prepare: one confirmation on the button itself, then say what happened.
-let prepArmed = 0;
 $('prepGo').onclick = async function () {
   const path = $('prepPath').value.trim().replace(/\/+$/, ''), b = this;
   if (!path) { $('prepSaid').textContent = 'Type or pick a folder first.'; return; }
-  if (Date.now() > prepArmed) { prepArmed = Date.now() + 5000; b.textContent = 'Sure? Add ' + path.split('/').pop(); return; }
-  prepArmed = 0; b.disabled = true; b.textContent = 'Asking…';
+  b.disabled = true; b.textContent = 'Asking…';
   try {
     const r = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'prepare', path: path }) })).json();
     $('prepSaid').textContent = r.error ? 'Did not happen: ' + r.error
@@ -3048,13 +3032,10 @@ $('prepGo').onclick = async function () {
   b.disabled = false; b.textContent = '+ Add to the list'; loadAnalysis(); prepFolders();
 };
 // The list's buttons: each asks once more on the button itself, then acts.
-let listArmed = {key: '', until: 0}, openFails = {}, openChg = {}, saidOpen = false, advOpen = false, doneOpen = false, menuOpen = '', openRow = {};
+let openFails = {}, openChg = {}, saidOpen = false, advOpen = false, doneOpen = false, menuOpen = '', openRow = {};
 async function listAct(action, folder, b, sure) {
   const key = action + '|' + folder;
-  if (sure && (listArmed.key !== key || Date.now() > listArmed.until)) {
-    listArmed = {key: key, until: Date.now() + 5000}; b.textContent = 'Sure? ' + b.textContent; return;
-  }
-  listArmed = {key: '', until: 0}; b.disabled = true;
+  b.disabled = true;
   try {
     const r = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: action, path: folder }) })).json();
     $('prepSaid').textContent = r.error ? 'Did not happen: ' + r.error
@@ -3270,8 +3251,6 @@ function drawPrepare(rows, a) {
     $('olderSaid').textContent = ' Asked ✓ ' + done + ' of ' + olderIn.length + (olderIn.length === 1 ? ' folder' : ' folders') + '.'; loadAnalysis();
   };
   $('prepTable').querySelectorAll('[data-l]').forEach(function (b) {
-    // a redraw keeps a "Sure?" that is still waiting for its second press
-    if (listArmed.key === b.dataset.l + '|' + b.closest('tr').dataset.f && Date.now() < listArmed.until) b.textContent = 'Sure? ' + b.textContent;
     b.onclick = function () { listAct(b.dataset.l, b.closest('tr').dataset.f, b, ['forget', 'retry', 'start', 'remake', 'first', 'nopreview', 'again'].includes(b.dataset.l)); };
   });
   $('prepTable').querySelectorAll('[data-x="export"]').forEach(function (b) {
