@@ -614,10 +614,15 @@ class Drives(MacJobs):
             f = self.drive(f"Jobs/{name}/a.mov", b"aaaa"); into = os.path.join(self.a, "Parks", "2026", name)
             os.makedirs(into); shutil.copy2(f, os.path.join(into, "a.mov")); pairs.append((os.path.dirname(f), into, f))
         open(os.path.join(self.web, "bring-out.tsv"), "w").write("".join(f"{s}\t{i}\n" for s, i, _ in pairs))
-        with unittest.mock.patch.object(runner, "walk", side_effect=AssertionError("the archive is walked again")) as w:
-            try: self.r.job("bring-out", {"WHO": "Ana"})
-            except AssertionError: self.fail("the whole archive was read again after a folder left a drive")
+        real = runner.walk; walked = []
+        def walk(top, *a, **k): walked.append(top); return real(top, *a, **k)
+        with unittest.mock.patch.object(runner, "walk", side_effect=walk):
+            self.r.job("bring-out", {"WHO": "Ana"})
+        self.assertEqual(walked, [os.path.join(self.vol, "Films 1")], "the drive is read again, and only the drive: not the whole archive")
         self.assertFalse(any(os.path.exists(f) for _, _, f in pairs), "both left the drive")
+        listed = open(os.path.join(self.web, "manifest.tsv")).read()
+        self.assertNotIn("/Films 1/Jobs/One/a.mov", listed, "the drive is read again: what left is not listed where it was (0.18.13)")
+        self.assertIn(runner.HOLD + "/_brought-in/Jobs/One/a.mov", listed)
         self.assertFalse(os.path.exists(os.path.join(self.web, "bring-out.tsv")) or os.path.exists(os.path.join(self.web, "bring-out.doing")))
         said = open(os.path.join(self.web, "activity.tsv")).read()
         self.assertIn("Took One, Two of Films 1 off its drive: 2 files", said)
@@ -638,13 +643,33 @@ class Drives(MacJobs):
         hold = os.path.join(self.vol, "Films 1", runner.HOLD, "_brought-in", "Jobs", "Kite")
         self.assertEqual(sorted(os.listdir(hold)), ["a.mov", "b.mov", "c.mov"])
         os.remove(os.path.join(into, "b.mov")); open(os.path.join(into, "c.mov"), "wb").write(b"changed")
-        with unittest.mock.patch.object(runner, "walk", side_effect=AssertionError("the archive is walked again")):
+        real = runner.walk; walked = []
+        def walk(top, *a, **k): walked.append(top); return real(top, *a, **k)
+        with unittest.mock.patch.object(runner, "walk", side_effect=walk):
             self.r.job("empty", {"WHO": "Ana", "DRIVE": os.path.join(self.vol, "Films 1")})
+        self.assertEqual(walked, [os.path.join(self.vol, "Films 1")], "after Delete All on a drive, that drive is read again and nothing else")
         self.assertEqual(sorted(os.listdir(hold)), ["b.mov", "c.mov"], "only the one whose copy is in the archive as it was is deleted")
         said = open(os.path.join(self.web, "activity.tsv")).read()
         self.assertIn("Deleted for good from Recently Removed on Films 1: 1 file; 2 kept, 2 whose copy in the archive is not there as it was", said)
         self.assertNotIn("a.mov", open(os.path.join(self.web, "bring-moves.tsv")).read(), "Put back forgets what is gone")
         self.assertIn("b.mov", open(os.path.join(self.web, "bring-moves.tsv")).read())
+
+    def test_delete_all_that_empties_the_folder_takes_it_and_finders_leftovers_and_says_what_is_free(self):
+        """0.18.13: nothing left in Recently Removed: the folder itself goes (it stayed, empty, and looked as if
+        nothing had been deleted), with the ._ and .DS_Store files Finder leaves; Activity says the room there is now."""
+        os.makedirs(self.a); os.makedirs(os.path.join(self.vol, "Films 1")); self.minute()
+        src = os.path.join(self.vol, "Films 1", "Jobs", "Kite"); into = os.path.join(self.a, "Parks", "2026", "Kite")
+        f = self.drive("Jobs/Kite/a.mov", b"aaaa"); os.makedirs(into); shutil.copy2(f, os.path.join(into, "a.mov"))
+        for i in range(3): self.drive(f"Other/stays{i}.mov", b"s")          # the rest of the drive: a list that halves is not believed
+        open(os.path.join(self.web, "bring.tsv"), "w").write(f"1\tAna\t{src}\tParks/2026/Kite\n")
+        open(os.path.join(self.web, "bring-out.tsv"), "w").write(f"{src}\t{into}\n")
+        self.r.job("bring-out", {"WHO": "Ana"})
+        hold = os.path.join(self.vol, "Films 1", runner.HOLD)
+        open(os.path.join(hold, ".DS_Store"), "w").write("x"); open(os.path.join(hold, "_brought-in", "Jobs", "Kite", "._a.mov"), "w").write("x")
+        self.r.job("empty", {"WHO": "Ana", "DRIVE": os.path.join(self.vol, "Films 1")})
+        self.assertFalse(os.path.exists(hold), "the empty folder does not stay on the drive")
+        self.assertNotIn(runner.HOLD, open(os.path.join(self.web, "manifest.tsv")).read(), "and the drive is read again: nothing of it is listed any more")
+        self.assertRegex(open(os.path.join(self.web, "activity.tsv")).read(), r"Deleted for good from Recently Removed on Films 1: 3 files; Films 1 now has [\d,]+ GB free")
 
     def test_nothing_leaves_a_drive_for_a_folder_outside_it_or_a_copy_outside_the_archive(self):
         os.makedirs(self.a); os.makedirs(os.path.join(self.vol, "Films 1")); self.minute()

@@ -1,7 +1,11 @@
-# Every check Rushes has, on every push and every pull request (tests/all.sh). main takes nothing that fails
+# Every check Rushes has, on every pull request and on main (tests/all.sh). Once each: a push to a branch that
+# has a pull request used to run them twice (0.18.13), and one of the two often sat ten minutes in its setup. main takes nothing that fails
 # (branch protection: the "tests" check is required), and mac/build.py makes no app from a commit that did not pass.
 name: tests
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
@@ -11,7 +15,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: What the checks need
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq php-cli php-sqlite3 php-mbstring ffmpeg busybox original-awk
+        # a package mirror that does not answer is given four minutes, then tried again: it used to hold the run for a quarter of an hour
+        run: for i in 1 2 3; do timeout 240 sh -c 'sudo apt-get update -qq && sudo apt-get install -y -qq php-cli php-sqlite3 php-mbstring ffmpeg busybox original-awk' && exit 0; echo "setup try $i did not finish"; done; exit 1
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - run: pip install -q pillow numpy xxhash==4.1.0   # numpy: the grouping of faces is checked; analyze.py --selftest reads pictures; xxhash: the checks prove copies with XXH3-128, as the app does

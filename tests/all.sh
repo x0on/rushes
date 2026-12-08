@@ -1,5 +1,5 @@
 #!/bin/sh
-# Every check Rushes has, in one go: what GitHub runs on every push (.github/workflows/tests.yml) and what the
+# Every check Rushes has, in one go: what GitHub runs on every pull request and on main (.github/workflows/tests.yml) and what the
 # build runs before it makes an app (mac/build.py). It ends with a count, and exits 1 if anything failed.
 #   sh tests/all.sh            needs: python3, php (with sqlite3), ffmpeg, node; busybox for the NAS runner test
 cd "$(dirname "$0")" || exit 1

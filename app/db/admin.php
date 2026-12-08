@@ -340,8 +340,9 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
           <details class="panel" style="margin-top:14px" id="brDoneBox" hidden>
             <summary style="padding:10px 14px;cursor:pointer"><b id="brDoneSum">Copied</b> <span class="note" id="brDoneHint"></span></summary>
             <div id="brDone"></div>
-            <div class="btns" style="padding:10px 14px" id="brBackRow" hidden><button class="btn quiet" id="brBack" type="button">Put back what was taken off the drive</button><span class="note" id="brBackSaid"></span></div>
+            <div class="btns" style="padding:10px 14px" id="brBackRow" hidden><button class="btn quiet" id="brBack" type="button" data-job="bring-back" data-doing="putting back…">Put back what was taken off the drive</button><span class="note" id="brBackSaid"></span></div>
           </details>
+          <div id="rrBring"></div>
         </div>
         <div id="cpAll">
         <!-- From → To, chosen here (HOW-IT-WORKS.md → Copying): a whole drive into the archive, once;
@@ -436,11 +437,12 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <div class="panel" style="margin-top:12px"><div class="dlv" id="dvLevels"></div></div>
         <!-- what wants looking after on this drive, each a count, each opened where it is fixed -->
         <div class="panel" style="margin-top:12px" id="dvHealthBox"><header><span class="hico"><?= icon('health') ?></span><b>Health</b><span class="n">what needs you on this drive</span></header><div class="hl" id="dvHealth"></div></div>
-        <div class="panel" style="margin-top:12px">
-          <header><b>Folders</b><span class="n" id="dvAt"></span></header>
+        <!-- folded until asked for (0.18.13): a long table that pushed what matters off the page -->
+        <details class="panel" style="margin-top:12px" id="dvFoldersBox">
+          <summary style="padding:10px 14px;cursor:pointer;display:flex;gap:10px;align-items:baseline"><b>Folders</b><span class="note">what is on it, folder by folder</span><span class="n" id="dvAt" style="margin-left:auto"></span></summary>
           <div class="crumbs" id="dvCrumbs"></div>
           <div id="dvFolders" style="padding:8px 14px 14px"></div>
-        </div>
+        </details>
         <div id="rrDrive"></div>
       </section>
 
@@ -816,6 +818,7 @@ let pane = 'overview', latestTransfer = null, quiet = 0;
 let dctx = null;                      // the drive the section open was opened for (its bar on top), or none
 let drv = null;                       // the drive whose page is open (a card from state.php drives_in), and the folder in it
 let lastRunning = '';                 // the job the runner says it is doing (state.php)
+let lastQueued = [];                  // and those waiting their turn
 // Activity's filter: everything, or one kind (activity.php names them)
 let actKind = 'all';
 document.querySelectorAll('#actKinds button').forEach(function (b) {
@@ -873,6 +876,7 @@ function show(which) {
   // Copy, on a drive kept where it is: its folders brought into the archive (0.18.5), not From → To
   const br = which === 'transfers' && dctx && dctx.kind !== 'archive' && !!dctx.source;
   $('brIn').hidden = !br; $('cpAll').hidden = !!br;
+  if (br) loadRemoved();
   if (br) loadBring(brDir && brDir.indexOf((dctx.root || dctx.path).replace(/\/$/, '') + '/') === 0 ? brDir : (dctx.root || dctx.path).replace(/\/$/, ''));
 }
 document.addEventListener('click', function (e) {
@@ -1091,7 +1095,7 @@ async function job(action, extra) {
   if ($('dupDrive').value && ['find', 'plan', 'apply', 'undo', 'empty'].includes(action) && !('drive' in ask)) ask.drive = $('dupDrive').value;
   const j = await (await fetch('../run.php', { method: 'POST', body: new URLSearchParams(ask) })).json();
   if (j.error) throw new Error(j.error);
-  busy = action; setTimeout(load, 1200);
+  busy = action; jobsOn([lastRunning, busy].concat(lastQueued)); setTimeout(load, 1200);   // its buttons go grey at once (head.php)
   return j;
 }
 const DUPJOBS = ['find', 'scan', 'plan', 'apply', 'undo'];
@@ -1131,7 +1135,7 @@ function drawDup() {
   const r = dupData; if (!r) return;
   const running = DUPJOBS.includes(lastRunning) || DUPJOBS.includes(busy);
   const t = r.total || { files: 0, bytes: 0, groups: 0 }, bx = r.boxes || {};
-  const btn = function (id, label, go) { return '<button class="btn' + (go ? '' : ' quiet') + '" id="' + id + '">' + label + '</button>'; };
+  const btn = function (id, label, go) { return '<button class="btn' + (go ? '' : ' quiet') + '" id="' + id + '" data-job="' + (id === 'dFind' ? 'find' : 'undo') + '" data-doing="' + (id === 'dFind' ? 'finding…' : 'recovering…') + '">' + label + '</button>'; };
   const copies = function (n) { return n.toLocaleString() + (n === 1 ? ' copy' : ' copies'); };
   let head, sub, btns = '';
   const left = (bx.across || {}).files || 0;
@@ -1158,13 +1162,13 @@ function drawDup() {
   $('dHead').innerHTML = head; $('dSub').textContent = sub; $('dBtns').innerHTML = btns;
   if ($('dFind')) $('dFind').onclick = function () {
     if (!sure(this, 'Find duplicates: reads files of the same size to see which are the same. Moves nothing.', 'dup:find')) return;
-    const b = this; b.disabled = true; b.textContent = 'starting…';
+    const b = this; b.disabled = true;
     job('find').then(function () { $('dSaid').textContent = '✓ Finding starts within a minute.'; dupWasRunning = true; })
-      .catch(function (e) { b.disabled = false; b.textContent = 'Find duplicates'; $('dSaid').textContent = 'Did not happen: ' + e.message; });
+      .catch(function (e) { b.disabled = false; $('dSaid').textContent = 'Did not happen: ' + e.message; });
   };
   if ($('dRecover')) $('dRecover').onclick = function () {
     if (!sure(this, 'Every duplicate copy in Recently Removed goes back where it was.', 'dup:recover')) return;
-    const b = this; b.disabled = true; b.textContent = 'starting…';
+    const b = this; b.disabled = true;
     job('undo').then(function () { $('dSaid').textContent = '✓ They go back within a minute.'; dupWasRunning = true; })
       .catch(function (e) { b.disabled = false; $('dSaid').textContent = 'Did not happen: ' + e.message; });
   };
@@ -1177,13 +1181,13 @@ function drawDup() {
       inner += '<div class="ex">' + (r.groups || []).map(function (g) {
         return '<div>' + diffPath(rel(g.moves[0], r.root), rel(g.keep, r.root)) + ' <span class="same">beside</span> ' + esc(base(g.keep)) + '</div>'; }).join('') +
         (b.groups > 3 ? '<div class="same">and ' + (b.groups - 3).toLocaleString() + ' more</div>' : '') + '</div>' +
-        '<div class="btns"><button class="btn" data-rm="folder" data-what="' + esc(copies(b.files)) + '">Remove ' + copies(b.files) + '</button>' +
+        '<div class="btns"><button class="btn" data-job="apply" data-doing="removing…" data-rm="folder" data-what="' + esc(copies(b.files)) + '">Remove ' + copies(b.files) + '</button>' +
         '<button class="btn quiet" data-show="folder">Show the files</button></div>';
     } else if (k === 'job') {
       inner += b.jobs.map(function (j) {
         return '<div class="row"><span class="nm">' + esc(j.name || '(the top)') + '<small>' + tb(j.bytes) + ' · ' + copies(j.files) + '</small></span>' +
           '<button class="btn quiet" data-show="job" data-f="' + esc(j.name) + '">Show</button>' +
-          '<button class="btn quiet" data-rm="job" data-f="' + esc(j.name) + '" data-what="' + esc(copies(j.files) + ' in ' + (j.name || 'the top folder')) + '">Remove</button></div>';
+          '<button class="btn quiet" data-job="apply" data-doing="removing…" data-rm="job" data-f="' + esc(j.name) + '" data-what="' + esc(copies(j.files) + ' in ' + (j.name || 'the top folder')) + '">Remove</button></div>';
       }).join('');
     } else {
       inner += '<div class="btns"><button class="btn quiet" data-show="across">Show the files</button></div>';
@@ -1197,14 +1201,14 @@ function drawDup() {
   $('dBoxes').querySelectorAll('[data-rm]').forEach(function (b) {
     b.onclick = async function () {
       if (!sure(b, b.dataset.what + ' go to Recently Removed, on the same drive. Nothing is deleted; Recover puts them back.', 'dup:rm:' + b.dataset.rm + ':' + (b.dataset.f || ''))) return;
-      b.disabled = true; b.textContent = 'starting…';
+      b.disabled = true;
       try {
         const x = await (await fetch('dupgroups.php', { method: 'POST', body: new URLSearchParams({ action: 'pick', kind: b.dataset.rm,
           folder: b.dataset.f || '', drive: $('dupDrive').value || '' }) })).json();
         if (x.error) throw new Error(x.error);
         await job('apply', { pick: '1' });
         $('dSaid').textContent = '✓ Removing ' + b.dataset.what + ' starts within a minute; Activity says when it is done.'; dupWasRunning = true;
-      } catch (e) { b.disabled = false; b.textContent = 'Remove'; $('dSaid').textContent = 'Did not happen: ' + e.message; }
+      } catch (e) { b.disabled = false; $('dSaid').textContent = 'Did not happen: ' + e.message; }
     };
   });
   if (!show) { dupList = null; }
@@ -1247,19 +1251,21 @@ $('dupDrive').onchange = function () { dupList = null; loadDup(); loadRemoved();
 // ── Recently Removed: on each drive, how much and since when; Delete All ─────
 // Nothing in it is deleted by itself. A week is suggested; Delete All is always there,
 // with the question saying when the week is not over yet.
+let rrSaid = '';                      // what the last Delete All did, said in the box it was pressed in
 async function loadRemoved() {
   let r;
   try { r = await (await fetch('removed.php?t=' + Date.now())).json(); } catch (e) { return; }
   if (r.error) return;
+  const said = rrSaid ? '<div class="note" style="padding:10px 14px;border-bottom:1px solid var(--line)"><span class="ok">✓</span> ' + esc(rrSaid) + '</div>' : '';
   const rrHtml = function (places) { return '<div class="panel rr"><header><b>Recently Removed</b>' +
     '<span class="infotip" tabindex="0" data-tip="What Remove took out of the way, on the same drive, in a folder called _Recently Removed. Nothing in it is deleted until you press Delete All. Rushes suggests keeping it ' + r.wait_days + ' days, in case something was needed.">i</span></header>' +
-    places.map(function (p) {
+    said + places.map(function (p) {
       const days = p.at ? Math.floor((Date.now() / 1000 - p.at) / 86400) : 0;
       const left = Math.max(0, r.wait_days - days);
       const when = !p.files ? 'Empty' : (p.at ? 'removed ' + (days < 1 ? 'today' : days === 1 ? 'yesterday' : days + ' days ago') : '') +
         (p.ready ? ' · ready to delete' : ' · suggested to keep ' + left + ' more ' + (left === 1 ? 'day' : 'days'));
       return '<div class="row"><span class="nm">' + esc(p.name) + '<small>' + (p.files ? tb(p.bytes) + ' · ' + p.files.toLocaleString() + ' files · ' : '') + esc(when) + '</small></span>' +
-        (p.files && r.mac ? '<button class="btn quiet" data-empty="' + esc(p.drive) + '" data-ready="' + (p.ready ? 1 : 0) + '" data-left="' + left + '" data-name="' + esc(p.name) +
+        (p.files && r.mac ? '<button class="btn quiet" data-job="empty" data-doing="deleting…" data-empty="' + esc(p.drive) + '" data-ready="' + (p.ready ? 1 : 0) + '" data-left="' + left + '" data-name="' + esc(p.name) +
           '" data-size="' + esc(tb(p.bytes)) + '">Delete All</button>' : '') + '</div>';
     }).join('') + '</div>'; };
   const html = rrHtml(r.places);
@@ -1267,15 +1273,17 @@ async function loadRemoved() {
   // a drive's page: its own Recently Removed only (the archive's is the one with drive '')
   const mine = drv && r.places.filter(function (p) { return p.drive === (drv.kind === 'archive' ? '' : drv.source); });
   $('rrDrive').innerHTML = mine && mine.length ? '<div style="margin-top:12px">' + rrHtml(mine) + '</div>' : '';
+  // and on a drive's Copy page, under Copied: where what was taken off the drive waits, and Delete All frees the room (0.18.13)
+  const here = !$('brIn').hidden && dctx && dctx.source ? r.places.filter(function (p) { return p.drive === dctx.source && (p.files || rrSaid); }) : [];
+  $('rrBring').innerHTML = here.length ? '<div style="margin-top:14px">' + rrHtml(here) + '</div>' : '';
   document.querySelectorAll('[data-empty]').forEach(function (b) {
     b.onclick = async function () {
       if (!(await window.askFirst({ title: 'Delete everything in Recently Removed on ' + b.dataset.name + '?',
-        body: b.dataset.size + ', for good: it frees the room and cannot be recovered.' +
+        body: b.dataset.size + ', for good: it frees the room and cannot be recovered. They do not go to the Mac\'s Trash.' +
           (b.dataset.ready === '1' ? '' : ' Rushes suggests waiting ' + b.dataset.left + ' more ' + (b.dataset.left === '1' ? 'day' : 'days') + '.'),
         go: 'Delete ' + b.dataset.size }))) return;
-      b.disabled = true; b.textContent = 'deleting…';
-      job('empty', { drive: b.dataset.empty }).then(function () { b.textContent = '✓ deleting within a minute'; setTimeout(loadRemoved, 5000); })
-        .catch(function (e) { b.disabled = false; b.textContent = 'Delete All'; oops(e.message); });
+      b.disabled = true; rrSaid = '';
+      job('empty', { drive: b.dataset.empty }).catch(function (e) { b.disabled = false; oops(e.message); });
     };
   });
 }
@@ -1636,7 +1644,7 @@ function drawBring() {
     : d.folders.length ? '<div class="br-tiles">' + d.folders.map(function (f) {
       const j = brIn(f.path);
       return '<div><button type="button" class="br-tile' + (brPut.has(f.path) ? ' on' : '') + '" data-pick="' + esc(f.path) + '"' + (f.asked || j ? ' disabled' : '') + ' aria-pressed="' + brPut.has(f.path) + '">' +
-        '<b>' + esc(f.name) + '</b><small>' + (f.asked ? 'on the list' : j ? '&rarr; ' + esc(j.dept) : (f.v ? brNum(f.v) + ' video' + (f.v === 1 ? '' : 's') + ' · ' : '') + tb(f.b)) + '</small></button>' +
+        '<b>' + esc(f.name) + '</b><small>' + (f.asked ? ((d.was || []).some(function (x) { return x.src === f.path && x.state === 'copied'; }) ? 'copied ✓' : 'on the list') : j ? '&rarr; ' + esc(j.dept) : (f.v ? brNum(f.v) + ' video' + (f.v === 1 ? '' : 's') + ' · ' : '') + tb(f.b)) + '</small></button>' +
         '<button type="button" class="br-open" data-open="' + esc(f.path) + '">open &rsaquo;</button></div>'; }).join('') + '</div>'
     : '<div class="br-hint">No folders here' + (d.loose ? ': only files. Go back, and click this folder itself.' : '.') + '</div>';
   $('brLeft').querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { loadBring(b.dataset.open); }; });
@@ -1731,8 +1739,19 @@ function brRate(key, done) {
 function drawBringBar() {
   const was = (brData && brData.was || []).filter(function (x) { return x.state !== 'refused'; }), c = brLive(), h = (window.lastState || {}).helper || {};
   const open = was.filter(function (x) { return x.state !== 'copied'; });
-  $('brBar').hidden = !open.length;
-  if (!open.length) return;
+  // all of it copied: said, and left there until it is closed (0.18.13: the card just went)
+  const doneKey = 'rushes-bring-done:' + (brData ? brData.root : '') + ':' + was.length;
+  let closed = false; try { closed = localStorage.getItem(doneKey) === '1'; } catch (e) {}
+  $('brBar').hidden = !open.length && (!was.length || closed);
+  if (!open.length) {
+    if (was.length && !closed) {
+      $('brBar').innerHTML = '<div class="br-now"><div><div class="lab">Done</div><div class="big"><span class="ok">✓</span> All ' + was.length + ' folder' + (was.length === 1 ? ' is' : 's are') + ' in the archive</div></div>' +
+        '<div><button class="btn quiet" type="button" id="brBarX">Close</button></div></div>' +
+        '<div class="br-facts" style="margin-top:8px"><span>' + (was.some(function (x) { return x.there; }) ? 'Open Copied, below, to remove them from ' + esc(brData.drive) + '.' : 'They are off ' + esc(brData.drive) + ' too.') + '</span></div>';
+      $('brBarX').onclick = function () { try { localStorage.setItem(doneKey, '1'); } catch (e) {} $('brBar').hidden = true; };
+    }
+    return;
+  }
   const tot = was.reduce(function (a, x) { return a + (x.b || 0); }, 0);
   const cur = c && was.find(function (x) { return x.src === c.source.replace(/\/$/, '') && x.state !== 'copied'; });
   const done = was.reduce(function (a, x) { return a + (x.state === 'copied' ? (x.b || 0) : 0); }, 0) + (cur ? Math.min(c.done_bytes || 0, cur.b || 0) : 0);
@@ -1773,7 +1792,9 @@ function drawBringWas() {
         : esc(year)) + ' / ' + tail + (x.state === 'waiting' && !now && +year <= old ? ' <small data-old style="color:var(--warn, #d9a441)">check the year</small>' : '') + '</span>' +
       (say ? '<small>' + say + '</small>' : '') +
       (x.state === 'waiting' && !now ? '<button class="x" type="button" data-drop="' + esc(x.src) + '" title="Don\'t copy this one" aria-label="Don\'t copy ' + esc(nm(x)) + '">×</button>' : '') + '</div>'; }).join('');
-  $('brDone').innerHTML = done.map(function (x) {
+  const outable = done.filter(function (x) { return x.there && !x.leaving; });
+  $('brDone').innerHTML = (outable.length > 1 ? '<div class="br-row"><span class="to">Each one is checked against its copy in the archive before it goes. Put back undoes it.</span>' +
+      '<button class="btn" type="button" id="brOutAll">Remove all ' + outable.length + ' from ' + esc(d.drive) + '</button></div>' : '') + done.map(function (x) {
     return '<div class="br-row"><span class="who">' + esc(nm(x)) + '</span><span class="to">' + esc(x.rel.split('/').slice(1).join(' / ')) + '</span>' +
       '<small>' + brNum(x.files) + ' file' + (x.files === 1 ? '' : 's') + (x.note ? ' · <span style="color:var(--warn, #d9a441)">' + esc(x.note) + ' (they stay on the drive)</span>' : '') + '</small>' +
       (x.there && x.leaving ? '<small><span class="spin" style="margin-right:6px"></span>removing from ' + esc(d.drive) + '…</small>'
@@ -1805,6 +1826,19 @@ function drawBringWas() {
       if (document.activeElement) document.activeElement.blur(); for (const k in brSeen) delete brSeen[k]; await loadBring(brDir);
     };
   });
+  if ($('brOutAll')) $('brOutAll').onclick = async function () {
+    const b = this; b.disabled = true; let n = 0;
+    try {
+      for (const x of outable) {                         // one after another, each said: nothing happens unseen
+        b.textContent = 'adding ' + (++n) + ' of ' + outable.length + '…';
+        const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams({ bring_out: x.src }) })).json();
+        if (r.error) throw new Error(nm(x) + ': ' + r.error);
+        x_leaving(x.src);
+      }
+      try { await job('bring-out'); } catch (e) {}
+    } catch (e) { $('brBackSaid').textContent = 'Stopped at ' + e.message; $('brBackRow').hidden = false; }
+    drawBringWas();
+  };
   $('brDone').querySelectorAll('[data-out]').forEach(function (b) {
     b.onclick = async function () {
       if (!sure(b, 'Its files go into Recently Removed on ' + d.drive + ' (each one is checked against its copy in the archive first). Put back undoes it; Delete All there frees the room.', 'bring-out:' + b.dataset.out)) return;
@@ -2603,6 +2637,9 @@ async function load() {
   cacheBtns(d);
   if (!$('brIn').hidden && brData) drawBringBar();
   if (!$('brIn').hidden && brData && (!window.brAt || Date.now() - window.brAt > 12000 || was !== lastRunning)) { window.brAt = Date.now(); loadBring(brDir, true); }
+  // Delete All has just ended: what it deleted and what the drive has free now, in the box itself, not only in Activity (0.18.13)
+  if (was === 'empty' && !lastRunning) { const e = (d.recent || []).find(function (x) { return /^Deleted for good/.test(x.text || ''); }); rrSaid = e ? e.text : ''; loadRemoved(); if (pane === 'drive') loadDrive(true); }
+  if (['bring-out', 'bring-back'].includes(was) && !lastRunning) loadRemoved();
   if (was && !lastRunning && (pane === 'duplicates' || pane === 'cache')) {
     if (pane === 'duplicates') loadDup(); else { loadCache(); if (CACHEJOBS.includes(was)) cacheDone(d); }
     loadRemoved();
@@ -2709,6 +2746,7 @@ async function load() {
 
   const tq = d.queued || [];
   if (busy && !d.running && !tq.length) busy = null;
+  lastQueued = tq; jobsOn([d.running, busy].concat(tq));     // every button that starts one of these stays grey (head.php)
 }
 
 $('anPause').onclick = async function () {
@@ -3302,5 +3340,6 @@ every(loadAnalysis, 10000);
 // Jobs and tools moved to Setup (0.12.23): an old link or bookmark lands there
 if (location.hash === '#tools') location.replace('/setup.php#tools');
 else route(location.hash);
+jobsWatch();
 every(load, 4000);
 </script>

@@ -78,6 +78,8 @@ And three that are older than these:
   `rules.json`, through `config.php`.
 - **Pages never move files.** They write a job file or a queue line. The runner
   and the helper do the work, and check every field again.
+- **A button that starts a job carries `data-job`.** `head.php` then keeps it grey while the job runs or waits,
+  through every redraw. `tests/test_job_buttons.js` fails if one is missing.
 - **One press, and a question only before what cannot be undone.** A button
   acts when pressed and says what happened. Deleting for good, stopping work
   that is thrown away, or cutting a computer off asks first with `askFirst()` in

@@ -3,6 +3,20 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.13 — December 2026
+
+- **A button that starts a job stays grey until the job is over.** Delete All went grey, then came back at the next redraw of its box while the job still ran; pressed again, the job ran twice. It is now one rule for every such button: grey, and saying what is happening ("deleting…"), while its job runs or waits its turn, however often the page is drawn again. Two new checks hold it: one proves the rule, the other fails if a button starts a job without being marked for it.
+- **After a folder left a drive, or its Recently Removed was deleted, the drive was not read again.** Its Folders table still showed "_Recently Removed · 2,983 files" a day later, and the Copy page still listed folders that were gone. Now that drive is read again straight after, and only that drive.
+- **Delete All says what it did, where you pressed it:** "Deleted for good … 2,983 files (1,574 GB); the drive now has 1,610 GB free", in the Recently Removed box and in Activity. The pop-up says the files do not go to the Mac's Trash. The emptied `_Recently Removed` folder is taken away, with the `._` and `.DS_Store` files Finder leaves in it.
+- **On a drive's Copy page:**
+  - **Recently Removed with Delete All** is there too, under Copied.
+  - **Remove all N from the drive**: one press for every copied folder.
+  - When the last folder is copied, the card stays: "✓ All 26 folders are in the archive", until you close it.
+  - A folder already copied says "copied ✓" in the middle box.
+- **A drive's Overview: Folders is folded** until you open it.
+- Activity names the folders taken off a drive and the drive once ("Took A, B and 8 more of the drive").
+- **GitHub runs the checks once for a pull request**, not twice, and a setup step that does not answer is given four minutes and tried again (it held a release up to 18 minutes).
+
 ## 0.18.12 — December 2026
 
 - **Delete All on a drive freed nothing after folders were brought in.** It said "0 files; 3,813 kept, with no record of where they came from": it knew duplicates and cache files, not folders copied into the archive and then taken off their drive. Now those go too, each only when its copy is in the archive still, of the same size; one whose copy is missing stays, and is counted. After it, only the drive is read again, not the whole archive.

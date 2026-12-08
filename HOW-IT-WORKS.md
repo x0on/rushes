@@ -2755,6 +2755,11 @@ seconds after each answer: the switches, the state, and pairing.
 | stop the job running now | **Stop** in the top bar (any page), on Rescue's strip, or on the drive's Health | Offered for jobs that stop between files (Look for broken files, Rescue, Delete All): it finishes the file it is on and stops; the rest stay as they were. |
 | look again now | **Try again now** | The helper stops waiting and looks again. It also clears "stopped by itself". |
 
+**Buttons that start a job (0.18.13).** A button marked `data-job="<job>"` is held grey, with its
+`data-doing` word, while that job is running or waiting its turn (`lockJobs()`, `jobsOn()` in `head.php`; the
+page tells it which jobs are on at every refresh, and `jobsWatch()` applies it again after every redraw).
+`tests/test_job_buttons.js` proves the rule and fails when a page starts a job from a button without the mark.
+
 **How buttons ask (0.18.10).** One press does it. Until then every button that
 started work or moved files turned into "Sure? …" and wanted a second press:
 the row jumped, and the question made a person doubt a press they meant. What
