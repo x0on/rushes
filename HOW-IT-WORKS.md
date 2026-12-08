@@ -2760,6 +2760,11 @@ how full, red from 90%; `dvNext`: one next step, now only "nearly full → Bring
 something (`rrDrive`), its settings as rows (`dvSet`: a state, a switch or a short button, each with a sentence),
 Health, Folders folded (the three levels of the folder open are inside), and the rare actions in the menu under ⋯
 (`dvMore`, `dvActs`). A button is one to three words; the sentence beside it explains.
+0.18.15: the name is said once (the drive's bar; `.head` is hidden on this pane); Health is a badge on the card
+(`dvBadge`) and its box shows only when something needs a person; In Search is a switch (off = `unsource`); the
+menu has Read again (`backup.php action=look`, now for any drive: a `reindex` job for that drive alone), and the
+card offers it when the list holds more bytes than the drive does. The page counts again when `archive.imported`
+moves, and takes the drive's room and counts from each refresh of the page's state.
 
 **Buttons that start a job (0.18.13).** A button marked `data-job="<job>"` is held grey, with its
 `data-doing` word, while that job is running or waiting its turn (`lockJobs()`, `jobsOn()` in `head.php`; the

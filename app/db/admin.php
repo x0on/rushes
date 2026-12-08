@@ -197,6 +197,17 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .dv-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 230px; display: flex; flex-direction: column; gap: 2px; padding: 6px;
              background: var(--panel, var(--bg)); border: 1px solid var(--line); border-radius: 10px }
   .dv-menu .btn { text-align: left; border-color: transparent; white-space: nowrap }
+  .dv-set .row { display: flex; align-items: center; gap: 14px; padding: 11px 14px; border-top: 1px solid var(--line); font-size: 13.5px }
+  .dv-set .row:first-child { border-top: 0 }
+  .dv-set .t { flex: 1; min-width: 0 } .dv-set .t small { display: block; margin-top: 2px; color: var(--muted); font-size: 12px; line-height: 1.45 }
+  .dv-set .sw { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; border: 0; padding: 0; background: var(--line); position: relative; cursor: pointer; flex: none }
+  .dv-set .sw:after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s }
+  .dv-set .sw.on { background: var(--accent) } .dv-set .sw.on:after { left: 18px }
+  .dv-set .sw:disabled { opacity: .45; cursor: default }
+  .dv-badge { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--muted); background: none; white-space: nowrap }
+  .dv-badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent) }
+  button.dv-badge { cursor: pointer; color: var(--warn); border-color: color-mix(in srgb, var(--warn) 55%, transparent); font: inherit; font-size: 12px }
+  .chev { display: inline-block; transition: transform .15s; color: var(--muted) } details[open] > summary .chev { transform: rotate(90deg) }
   .dv-next { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted) }
   .dv-next span { flex: 1 }
   .hctl .sw { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; border: 0; padding: 0;
@@ -439,7 +450,8 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
              Before: four long buttons in a row, with Recently Removed at the very bottom. -->
         <div class="panel" style="margin-top:8px;padding:16px 18px" id="dvCard">
           <div class="br-now" style="align-items:flex-start"><div><div class="big" id="dvHead"></div><div class="lab" id="dvSub"></div></div>
-            <details class="dv-more" id="dvMore"><summary class="btn quiet" aria-label="More that can be done with this drive" title="More">⋯</summary><div class="dv-menu" id="dvActs"></div></details></div>
+            <span style="display:flex;gap:8px;align-items:center"><span id="dvBadge"></span>
+            <details class="dv-more" id="dvMore"><summary class="btn quiet" aria-label="More that can be done with this drive" title="More">⋯</summary><div class="dv-menu" id="dvActs"></div></details></span></div>
           <a href="#" class="note" id="dvBack" hidden>&larr; All drives</a>
           <div id="dvFull"></div>
           <div id="dvNext"></div>
@@ -447,12 +459,12 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
           <p class="note" id="dvSaid" style="margin:8px 0 0"></p>
         </div>
         <div id="rrDrive"></div>
-        <div class="panel hctl" style="margin-top:12px" id="dvSetBox"><header><b>This drive in Rushes</b></header><div id="dvSet"></div></div>
+        <div class="panel" style="margin-top:12px" id="dvSetBox"><header><b>This drive in Rushes</b></header><div class="dv-set" id="dvSet"></div></div>
         <!-- what wants looking after on this drive, each a count, each opened where it is fixed -->
         <div class="panel" style="margin-top:12px" id="dvHealthBox"><header><span class="hico"><?= icon('health') ?></span><b>Health</b><span class="n">what needs you on this drive</span></header><div class="hl" id="dvHealth"></div></div>
         <!-- folded until asked for (0.18.13): a long table that pushed what matters off the page -->
         <details class="panel" style="margin-top:12px" id="dvFoldersBox">
-          <summary style="padding:10px 14px;cursor:pointer;display:flex;gap:10px;align-items:baseline"><b>Folders</b><span class="note" id="dvFoldN">what is on it, folder by folder</span><span class="n" id="dvAt" style="margin-left:auto"></span></summary>
+          <summary style="padding:10px 14px;cursor:pointer;display:flex;gap:10px;align-items:baseline;list-style:none"><span class="chev" aria-hidden="true">›</span><b>Folders</b><span class="note" id="dvFoldN">what is on it, folder by folder</span><span class="n" id="dvAt" style="margin-left:auto"></span></summary>
           <div class="dlv" id="dvLevels"></div>
           <div class="crumbs" id="dvCrumbs"></div>
           <div id="dvFolders" style="padding:8px 14px 14px"></div>
@@ -832,6 +844,7 @@ let dctx = null;                      // the drive the section open was opened f
 let drv = null;                       // the drive whose page is open (a card from state.php drives_in), and the folder in it
 let lastRunning = '';                 // the job the runner says it is doing (state.php)
 let lastQueued = [];                  // and those waiting their turn
+let drvImported;                      // when the list of files was last taken in, as a drive's page last saw it
 // Activity's filter: everything, or one kind (activity.php names them)
 let actKind = 'all';
 document.querySelectorAll('#actKinds button').forEach(function (b) {
@@ -853,6 +866,7 @@ const TITLES = { overview: 'Overview', transfers: 'Copying', cache: 'Cache',
 function show(which) {
   pane = which;
   $('title').textContent = TITLES[which] || 'Overview';
+  document.querySelector('.head').hidden = which === 'drive';      // a drive's Overview: its name is on its bar already (0.18.15)
   document.querySelectorAll('.rail .nav').forEach(function (b) {
     if (b.dataset.go === which) b.setAttribute('aria-current', 'page');
     else b.removeAttribute('aria-current');
@@ -2140,6 +2154,12 @@ function drawHealth() {
     if (!fails && !short && drvPrep.length) fine.push('no previews failed or left behind');
   }
   // Duplicates and Tidy up are tools, not health: they are the drive's tabs on top
+  // 0.18.15: all well is a badge on the card, not a box saying so; the box is there when something needs a person
+  const needs = (html.match(/class="(warn|bad)"/g) || []).length;
+  $('dvHealthBox').hidden = !html;
+  $('dvBadge').innerHTML = needs ? '<button type="button" class="dv-badge" id="dvBadgeGo">' + needs + (needs === 1 ? ' thing needs you' : ' things need you') + '</button>'
+    : '<span class="dv-badge ok" title="' + esc(fine.length ? fine.join(' · ') : 'Nothing needs you on this drive') + '">✓ Healthy</span>';
+  if ($('dvBadgeGo')) $('dvBadgeGo').onclick = function () { $('dvHealthBox').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
   html += '<div class="fine"><b>✓</b><span>' + (html ? 'Fine: ' : 'Nothing needs you here. ') + (fine.length ? fine.join(' · ') : (html ? 'nothing else was found' : 'Duplicates are looked for when you ask: the Duplicates tab on top.')) + '</span></div>';
   $('dvHealth').innerHTML = html;
   if ($('dvWhy')) $('dvWhy').onclick = function () { show('describe'); };
@@ -2216,7 +2236,9 @@ async function loadDrive(fresh) {
 
   // the archive: what the copies brought in, not on the shelf yet
   const w = T.wait;
-  $('dvAt').innerHTML = 'counted ' + esc(whenWords(r.at)) + ' · <a href="#" data-dv="count">count again</a>';
+  $('dvAt').textContent = 'counted ' + whenWords(r.at);
+  // counted before the list of files last changed: counted again by itself (0.18.15: no "count again" to press)
+  if (!fresh && r.at && ((window.lastState || {}).archive || {}).imported > r.at) { loadDrive(true); return; }
   $('dvCrumbs').innerHTML = top ? '' : '<a href="#" data-in="">' + esc(drv.name) + '</a>' + drv.in.split('/').map(function (part, i, all) {
     return ' / ' + (i === all.length - 1 ? '<b>' + esc(part) + '</b>' : '<a href="#" data-in="' + esc(all.slice(0, i + 1).join('/')) + '">' + esc(part) + '</a>');
   }).join('');
@@ -2244,24 +2266,31 @@ async function loadDrive(fresh) {
   $('dvFull').innerHTML = !drv.total ? '' : '<div class="br-track"><i style="width:' + used + '%' + (full ? ';background:var(--bad)' : '') + '"></i></div>' +
     '<div class="br-facts"><span><b style="color:var(--fg)">' + used + '% full</b> · ' + tb(drv.free) + ' free of ' + tb(drv.total) + '</span>' +
     '<span>' + (T.v ? pct(T.p, T.v) + '% playable · ' + pct(T.d, T.v) + '% described' : '') + '</span></div>';
-  $('dvNext').innerHTML = !arch && kept && full && top
-    ? '<div class="dv-next"><span>This drive is nearly full. Copy its folders into the archive, then remove them here.</span><button class="btn" type="button" data-dv="copy">Bring in</button></div>' : '';
+  $('dvNext').innerHTML = '';
   // its everyday settings: a state or a switch, a short button, and a sentence beside each saying what it is
   const set = function (t, sub, ctl) { return '<div class="row"><span class="t">' + t + '<small>' + sub + '</small></span>' + ctl + '</div>'; };
   const canAuto = drv.levels && drv.levels.v && (arch || (kept && window.lastState && window.lastState.can_preview_drives));
   $('dvSet').innerHTML =
-    (arch || kept ? set('In Search', arch ? 'Everything in the archive is found by name.' : 'Its files are found by name, also when it is unplugged.', '<span class="ok">✓</span>') : '') +
-    (canAuto ? set('Playable and described', 'Every folder with videos gets previews and descriptions by itself, so Search finds what is in the picture.' +
+    (arch ? set('In Search', 'Everything in the archive is found by name.', '<span class="ok">✓</span>')
+      : isSrc ? set('In Search', 'Its files are found by name, also when it is unplugged. Off: Rushes stops listing this drive; nothing on it is touched.',
+          '<button type="button" class="sw on" role="switch" aria-checked="true" aria-label="In Search" data-dv="unsource"></button>') : '') +
+    (canAuto ? set('Playable and described', 'Makes previews and descriptions, so Search finds what is in the picture.' +
         (autoSaid[drv.path] ? ' <span id="dvAutoSaid">' + esc(autoSaid[drv.path]) + '</span>' : ' <span id="dvAutoSaid"></span>'),
       '<button type="button" class="sw' + (drv.auto ? ' on' : '') + '" role="switch" aria-checked="' + !!drv.auto + '" aria-label="Playable and described" data-auto="' + esc(drv.path) + '" data-on="' + (drv.auto ? 0 : 1) + '"></button>') : '') +
     (prepOk ? set('Order of work', 'Which folders get previews and descriptions first.', '<button class="btn quiet" type="button" data-dv="describe">Set order</button>') : '') +
-    (drv.photos ? set('New photos', 'Rushes looks every night by itself.', '<button class="btn quiet" type="button" data-dv="look">Look now</button>') : '');
+    (drv.photos ? set('New photos', 'Rushes looks every night by itself.', '<button class="btn quiet" type="button" data-job="reindex" data-doing="looking…" data-dv="look">Look now</button>') : '');
+  // its list holds more than the drive does: files left it without Rushes, or before 0.18.13 read it again. Said, with the one press that mends it
+  const stale = !arch && isSrc && top && drv.total && T.b > (drv.total - drv.free) * 1.05 + 2e9;
   $('dvSetBox').hidden = !$('dvSet').innerHTML;
+  $('dvNext').innerHTML = stale
+    ? '<div class="dv-next"><span>Rushes lists ' + tb(T.b) + ' on this drive, and it holds ' + tb(drv.total - drv.free) + ': its list is out of date.</span><button class="btn" type="button" data-job="reindex" data-doing="reading…" data-dv="look">Read again</button></div>'
+    : !arch && kept && full && top
+    ? '<div class="dv-next"><span>This drive is nearly full. Copy its folders into the archive, then remove them here.</span><button class="btn" type="button" data-dv="copy">Bring in</button></div>' : '';
   // the rare and the heavy, under ⋯
   $('dvActs').innerHTML =
-    (isSrc && !arch ? '<button class="btn quiet" type="button" data-dv="unsource">Remove from Rushes</button>' : '') +
-    (!arch && drv.kind !== 'card' && (window.lastState || {}).can_make_archive !== false && mkOpen !== drv.path ? '<button class="btn quiet" type="button" data-mk="' + esc(drv.path) + '">Make this the archive…</button>' : '') +
-    '<button class="btn quiet" type="button" data-dv="count">Count again</button>';
+    (isSrc && !arch ? '<button class="btn quiet" type="button" data-job="reindex" data-doing="reading…" data-dv="look">Read again</button>' : '') +
+    (!arch && drv.kind !== 'card' && (window.lastState || {}).can_make_archive !== false && mkOpen !== drv.path ? '<button class="btn quiet" type="button" data-mk="' + esc(drv.path) + '">Make this the archive…</button>' : '');
+  $('dvMore').hidden = !$('dvActs').innerHTML;
   $('dvMk').innerHTML = (mkSaid ? '<div class="note" style="margin-top:10px">' + esc(mkSaid) + '</div>' : '') + mkPanel(drv, (((window.lastState || {}).drives_in || []).find(function (y) { return y.kind === 'archive'; }) || {}).name || (window.lastState || {}).archive_name || 'the archive now');
   mkBind($('dvCard'), loadDrive);
   $('dvActs').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { $('dvMore').open = false; }); });
@@ -2279,9 +2308,9 @@ async function loadDrive(fresh) {
         try {
           const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'look', drive: drv.path }) })).json();
           if (x.error) throw new Error(x.error);
-          $('dvSaid').textContent = x.said;
-        } catch (e) { $('dvSaid').textContent = 'Did not happen: ' + e.message; }
-        b.disabled = false; return;
+          $('dvSaid').textContent = x.said; jobsOn([lastRunning, 'reindex'].concat(lastQueued)); setTimeout(load, 1200);   // held grey until it is over (head.php)
+        } catch (e) { $('dvSaid').textContent = 'Did not happen: ' + e.message; b.disabled = false; }
+        return;
       }
       if (k === 'first' || k === 'out') {
         // said where it was pressed, and the row redrawn from what Rushes now has
@@ -2304,12 +2333,12 @@ async function loadDrive(fresh) {
       if (k === 'copy') { cpWas = { from: arch ? '@archive' : drv.path, to: null }; show('transfers'); loadCopy(); return; }
       if (k === 'unsource') {
         if (!sure(b, 'Rushes stops listing ' + drv.name + ': its files leave Search. Nothing on the drive is touched.', 'unsrc:' + drv.path)) return;
-        b.disabled = true; b.textContent = 'removing…';
+        b.disabled = true; b.classList.remove('on'); b.setAttribute('aria-checked', 'false'); $('dvSaid').textContent = 'Taking ' + drv.name + ' out of Search…';
         try {
           const x = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'unsource', drive: drv.path }) })).json();
           if (x.error) throw new Error(x.error);
-          $('dvSaid').textContent = 'Removed ✓ ' + drv.name + ' leaves Search within a minute. Nothing on it was touched.'; b.textContent = 'Removed ✓';
-        } catch (e) { b.disabled = false; b.textContent = 'Remove from Rushes'; oops('Did not happen: ' + e.message); }
+          $('dvSaid').textContent = 'Off ✓ ' + drv.name + ' leaves Search within a minute. Nothing on it was touched. Setup → Drives adds it again.';
+        } catch (e) { b.disabled = false; b.classList.add('on'); b.setAttribute('aria-checked', 'true'); $('dvSaid').textContent = 'Did not happen: ' + e.message; }
         return;
       }
       if (k === 'prep') {
@@ -2778,7 +2807,16 @@ async function load() {
 
   const tq = d.queued || [];
   if (busy && !d.running && !tq.length) busy = null;
-  lastQueued = tq; jobsOn([d.running, busy].concat(tq));     // every button that starts one of these stays grey (head.php)
+  lastQueued = tq; jobsOn([d.running, busy].concat(tq));
+  // a drive's page open: what it says is kept to what Rushes now knows (its room, its counts), and counted again
+  // when the list of files has changed (0.18.15: it showed yesterday's numbers until the page was opened again)
+  if (pane === 'drive' && drv) {
+    const y = (d.drives_in || []).find(function (z) { return z.path === drv.path; });
+    if (y) ['free', 'total', 'levels', 'auto', 'roles', 'now'].forEach(function (k) { if (y[k] !== undefined) drv[k] = y[k]; });
+    const imp = (d.archive || {}).imported;
+    if (drvImported !== undefined && imp !== drvImported) loadDrive(true);
+    drvImported = imp;
+  }     // every button that starts one of these stays grey (head.php)
 }
 
 $('anPause').onclick = async function () {

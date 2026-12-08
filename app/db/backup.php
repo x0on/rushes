@@ -164,11 +164,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'conne
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'look') {
     // A folder of photos → Look now: what the runner does every night, asked for now
     $p = rtrim((string)($_POST['drive'] ?? ''), '/'); $src = null;
-    foreach (drives_seen() as $d) if (!empty($d['photos']) && rtrim((string)$d['path'], '/') === $p) $src = $d;
-    if (!$src) bk_said(400, ['error' => 'That is not a folder of photos in Rushes.']);
+    // any drive Rushes reads (0.18.15; a folder of photos only, before): its list of files made again, now
+    foreach (drives_seen() as $d) if (rtrim((string)$d['path'], '/') === $p) $src = $d;
+    if (!$src) bk_said(400, ['error' => 'That is not a drive Rushes reads.']);
     if (empty($src['connected'])) bk_said(400, ['error' => 'It is not connected right now.']);
     @file_put_contents(web_dir() . '/queue/' . date('Ymd-His') . '-look.job', "ACTION=reindex\nONLY={$src['source']}\n");
-    bk_said(200, ['ok' => true, 'said' => 'Looking at ' . $src['name'] . ' now: Activity says what it found, and new photos are described next']);
+    bk_said(200, ['ok' => true, 'said' => 'Reading ' . $src['name'] . ' again: within a minute. Activity says what it found' . (!empty($src['photos']) ? ', and new photos are described next' : '') . '.']);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'make_archive') {

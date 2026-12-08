@@ -3,6 +3,18 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.15 — December 2026
+
+- **A drive's Overview, closer to what was drawn:**
+  - **The drive's name is said once**, on its bar; the second heading under it is gone.
+  - **Health is a badge on the card.** "✓ Healthy" when nothing needs you (hover says what was checked). When something does, the badge says how many, and the Health box appears with them. No more box saying that nothing is wrong.
+  - **In Search is a switch.** Off: Rushes stops listing the drive (what "Remove from Rushes" did; that line left the ⋯ menu). Nothing on the drive is touched.
+  - **Folders has an arrow**, and no "count again": the page counts again by itself when the list of files changes.
+  - The settings box is its own tidy rows.
+- **Read again**, under ⋯: Rushes reads the drive's files again, now. It was only there for folders of photos.
+- **A list that is out of date says so.** When Rushes lists more on a drive than the drive holds (files left it without Rushes), the card says it, with **Read again**. This is what kept "_Recently Removed · 2,983 files" in Folders after it was deleted.
+- An open drive page keeps its numbers current (room, counts) without being opened again.
+
 ## 0.18.14 — December 2026
 
 - **A drive's Overview page, made again.** It was four long buttons in a row ("Keep playable and described", "Previews and descriptions, in order", "Remove from Rushes", "Make this the archive…"), a table, and Recently Removed at the very bottom. Now, top to bottom:
