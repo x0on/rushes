@@ -3,6 +3,17 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.14 — December 2026
+
+- **A drive's Overview page, made again.** It was four long buttons in a row ("Keep playable and described", "Previews and descriptions, in order", "Remove from Rushes", "Make this the archive…"), a table, and Recently Removed at the very bottom. Now, top to bottom:
+  - **A card:** what the drive holds, a bar for how full it is (red from 90%), how much of it is playable and described, and **one next step** when there is one. A drive that is nearly full says so, with **Bring in**.
+  - **Recently Removed**, right under it, only when something is in it.
+  - **This drive in Rushes:** its everyday settings, one line each with a sentence saying what it is. "Playable and described" is a **switch**; "Order of work" has **Set order**; a folder of photos has **Look now**.
+  - **Health**, as before.
+  - **Folders**, folded, with how many there are; the three levels of the folder you are in are inside it.
+  - **⋯** in the card's corner holds the rare and the heavy: Remove from Rushes, Make this the archive…, Count again.
+- A button is one to three words; what it does is the sentence beside it.
+
 ## 0.18.13 — December 2026
 
 - **A button that starts a job stays grey until the job is over.** Delete All went grey, then came back at the next redraw of its box while the job still ran; pressed again, the job ran twice. It is now one rule for every such button: grey, and saying what is happening ("deleting…"), while its job runs or waits its turn, however often the page is drawn again. Two new checks hold it: one proves the rule, the other fails if a button starts a job without being marked for it.
@@ -15,7 +26,7 @@ Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
   - A folder already copied says "copied ✓" in the middle box.
 - **A drive's Overview: Folders is folded** until you open it.
 - Activity names the folders taken off a drive and the drive once ("Took A, B and 8 more of the drive").
-- **GitHub runs the checks once for a pull request**, not twice, and a setup step that does not answer is given four minutes and tried again (it held a release up to 18 minutes).
+- **GitHub runs the checks once for a pull request**, not twice.
 
 ## 0.18.12 — December 2026
 

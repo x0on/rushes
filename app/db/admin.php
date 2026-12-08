@@ -193,6 +193,12 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .hctl .row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line) }
   .hctl .row .t { flex: 1; min-width: 0; color: var(--fg) }
   .hctl .row .t small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.45 }
+  .dv-more { position: relative } .dv-more > summary { list-style: none; padding: 2px 12px; font-size: 18px; line-height: 1.2 } .dv-more > summary::-webkit-details-marker { display: none }
+  .dv-menu { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 230px; display: flex; flex-direction: column; gap: 2px; padding: 6px;
+             background: var(--panel, var(--bg)); border: 1px solid var(--line); border-radius: 10px }
+  .dv-menu .btn { text-align: left; border-color: transparent; white-space: nowrap }
+  .dv-next { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted) }
+  .dv-next span { flex: 1 }
   .hctl .sw { appearance: none; -webkit-appearance: none; width: 38px; height: 22px; border-radius: 11px; border: 0; padding: 0;
               background: var(--line); position: relative; cursor: pointer; flex: none }
   .hctl .sw:after { content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%;
@@ -428,22 +434,29 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
 
       <!-- ══ one drive (Overview → a card): its three levels, its folders, what can be done on it ══ -->
       <section id="pane-drive" hidden>
-        <div class="panel big-head" style="margin-top:8px">
-          <div class="bh"><div class="t"><div class="bh-n" id="dvHead"></div><div class="note" id="dvSub"></div></div>
-            <a href="#" class="note" id="dvBack">&larr; All drives</a></div>
-          <div class="btns" id="dvActs"></div>
+        <!-- 0.18.14: what the drive is and how full, one next step when there is one, then what waits to be deleted,
+             its everyday settings (a switch, a short button, a sentence beside each), and the rare things under ⋯.
+             Before: four long buttons in a row, with Recently Removed at the very bottom. -->
+        <div class="panel" style="margin-top:8px;padding:16px 18px" id="dvCard">
+          <div class="br-now" style="align-items:flex-start"><div><div class="big" id="dvHead"></div><div class="lab" id="dvSub"></div></div>
+            <details class="dv-more" id="dvMore"><summary class="btn quiet" aria-label="More that can be done with this drive" title="More">⋯</summary><div class="dv-menu" id="dvActs"></div></details></div>
+          <a href="#" class="note" id="dvBack" hidden>&larr; All drives</a>
+          <div id="dvFull"></div>
+          <div id="dvNext"></div>
+          <div id="dvMk"></div>
           <p class="note" id="dvSaid" style="margin:8px 0 0"></p>
         </div>
-        <div class="panel" style="margin-top:12px"><div class="dlv" id="dvLevels"></div></div>
+        <div id="rrDrive"></div>
+        <div class="panel hctl" style="margin-top:12px" id="dvSetBox"><header><b>This drive in Rushes</b></header><div id="dvSet"></div></div>
         <!-- what wants looking after on this drive, each a count, each opened where it is fixed -->
         <div class="panel" style="margin-top:12px" id="dvHealthBox"><header><span class="hico"><?= icon('health') ?></span><b>Health</b><span class="n">what needs you on this drive</span></header><div class="hl" id="dvHealth"></div></div>
         <!-- folded until asked for (0.18.13): a long table that pushed what matters off the page -->
         <details class="panel" style="margin-top:12px" id="dvFoldersBox">
-          <summary style="padding:10px 14px;cursor:pointer;display:flex;gap:10px;align-items:baseline"><b>Folders</b><span class="note">what is on it, folder by folder</span><span class="n" id="dvAt" style="margin-left:auto"></span></summary>
+          <summary style="padding:10px 14px;cursor:pointer;display:flex;gap:10px;align-items:baseline"><b>Folders</b><span class="note" id="dvFoldN">what is on it, folder by folder</span><span class="n" id="dvAt" style="margin-left:auto"></span></summary>
+          <div class="dlv" id="dvLevels"></div>
           <div class="crumbs" id="dvCrumbs"></div>
           <div id="dvFolders" style="padding:8px 14px 14px"></div>
         </details>
-        <div id="rrDrive"></div>
       </section>
 
       <!-- ══ cache ══ -->
@@ -1272,7 +1285,8 @@ async function loadRemoved() {
   ['rrDup', 'rrCache'].forEach(function (id) { $(id).innerHTML = html; });
   // a drive's page: its own Recently Removed only (the archive's is the one with drive '')
   const mine = drv && r.places.filter(function (p) { return p.drive === (drv.kind === 'archive' ? '' : drv.source); });
-  $('rrDrive').innerHTML = mine && mine.length ? '<div style="margin-top:12px">' + rrHtml(mine) + '</div>' : '';
+  const mineNow = (mine || []).filter(function (p) { return p.files || rrSaid; });      // nothing in it: not shown (0.18.14)
+  $('rrDrive').innerHTML = mineNow.length ? '<div style="margin-top:12px">' + rrHtml(mineNow) + '</div>' : '';
   // and on a drive's Copy page, under Copied: where what was taken off the drive waits, and Delete All frees the room (0.18.13)
   const here = !$('brIn').hidden && dctx && dctx.source ? r.places.filter(function (p) { return p.drive === dctx.source && (p.files || rrSaid); }) : [];
   $('rrBring').innerHTML = here.length ? '<div style="margin-top:14px">' + rrHtml(here) + '</div>' : '';
@@ -2159,8 +2173,7 @@ async function loadDrive(fresh) {
   const prepAt = function (inside) { return arch ? inside : drv.root + (inside ? '/' + inside : ''); };
   $('dvHead').textContent = drv.name; $('title').textContent = drv.name;
   $('dvHead').hidden = $('dvBack').hidden = true;      // said once, by the drive's bar on top (its name, All drives)
-  $('dvSub').textContent = DRV_KIND[drv.kind] + (drv.total ? ' · ' + tb(drv.free) + ' free of ' + tb(drv.total) : '') +
-    (drv.roles && drv.roles.length ? ' · ' + drv.roles.join(' · ') : '');
+  $('dvSub').textContent = DRV_KIND[drv.kind];
   $('dvBack').onclick = function (e) { e.preventDefault(); drv = null; dctx = null; show('overview'); };
   $('dvFolders').innerHTML = '<div class="note">Counting…</div>';
   let r;
@@ -2224,17 +2237,36 @@ async function loadDrive(fresh) {
     (loose ? '<p class="note" style="margin:8px 0 0">And ' + n(loose.n) + ' files loose in ' + esc(where) + '.</p>' : ''));
 
   drawHealth();
-  // what can be done on this drive: each opens the page that does it, set to this drive
   const isSrc = drv.roles && (drv.roles.indexOf('In Search') >= 0 || drv.roles.indexOf('To copy from') >= 0);
-  $('dvActs').innerHTML = autoSwitch(drv, window.lastState).replace('class="more auto"', 'class="auto" style="flex-basis:100%"') +
-    (prepOk ? '<button class="btn quiet" data-dv="describe">Previews and descriptions, in order</button>' : '') +
-    (drv.photos ? '<button class="btn quiet" data-dv="look" title="Rushes looks by itself every night; this looks now">Look now for new photos</button>' : '') +
-    (isSrc && !arch ? '<button class="btn quiet" data-dv="unsource">Remove from Rushes</button>' : '') +
-    (!arch && drv.kind !== 'card' && (window.lastState || {}).can_make_archive !== false && mkOpen !== drv.path ? '<button class="btn quiet" data-mk="' + esc(drv.path) + '">Make this the archive…</button>' : '') +
-    '<div id="dvMk" style="flex-basis:100%">' + (mkSaid ? '<div class="note">' + esc(mkSaid) + '</div>' : '') + mkPanel(drv, (((window.lastState || {}).drives_in || []).find(function (y) { return y.kind === 'archive'; }) || {}).name || (window.lastState || {}).archive_name || 'the archive now') + '</div>';
-  mkBind($('dvActs'), loadDrive);
-
-  $('dvActs').querySelectorAll('[data-auto]').forEach(function (b) { b.onclick = function () { autoSet(drv, b.dataset.on === '1', b); }; });
+  // the card: what it holds, how full, and the one thing worth doing now, when there is one
+  $('dvSub').textContent = DRV_KIND[drv.kind] + ' · ' + n(T.n) + ' file' + (T.n === 1 ? '' : 's') + (T.v ? ' · ' + n(T.v) + ' video' + (T.v === 1 ? '' : 's') : '');
+  const used = drv.total ? Math.min(100, Math.round(100 * (drv.total - drv.free) / drv.total)) : 0, full = used >= 90;
+  $('dvFull').innerHTML = !drv.total ? '' : '<div class="br-track"><i style="width:' + used + '%' + (full ? ';background:var(--bad)' : '') + '"></i></div>' +
+    '<div class="br-facts"><span><b style="color:var(--fg)">' + used + '% full</b> · ' + tb(drv.free) + ' free of ' + tb(drv.total) + '</span>' +
+    '<span>' + (T.v ? pct(T.p, T.v) + '% playable · ' + pct(T.d, T.v) + '% described' : '') + '</span></div>';
+  $('dvNext').innerHTML = !arch && kept && full && top
+    ? '<div class="dv-next"><span>This drive is nearly full. Copy its folders into the archive, then remove them here.</span><button class="btn" type="button" data-dv="copy">Bring in</button></div>' : '';
+  // its everyday settings: a state or a switch, a short button, and a sentence beside each saying what it is
+  const set = function (t, sub, ctl) { return '<div class="row"><span class="t">' + t + '<small>' + sub + '</small></span>' + ctl + '</div>'; };
+  const canAuto = drv.levels && drv.levels.v && (arch || (kept && window.lastState && window.lastState.can_preview_drives));
+  $('dvSet').innerHTML =
+    (arch || kept ? set('In Search', arch ? 'Everything in the archive is found by name.' : 'Its files are found by name, also when it is unplugged.', '<span class="ok">✓</span>') : '') +
+    (canAuto ? set('Playable and described', 'Every folder with videos gets previews and descriptions by itself, so Search finds what is in the picture.' +
+        (autoSaid[drv.path] ? ' <span id="dvAutoSaid">' + esc(autoSaid[drv.path]) + '</span>' : ' <span id="dvAutoSaid"></span>'),
+      '<button type="button" class="sw' + (drv.auto ? ' on' : '') + '" role="switch" aria-checked="' + !!drv.auto + '" aria-label="Playable and described" data-auto="' + esc(drv.path) + '" data-on="' + (drv.auto ? 0 : 1) + '"></button>') : '') +
+    (prepOk ? set('Order of work', 'Which folders get previews and descriptions first.', '<button class="btn quiet" type="button" data-dv="describe">Set order</button>') : '') +
+    (drv.photos ? set('New photos', 'Rushes looks every night by itself.', '<button class="btn quiet" type="button" data-dv="look">Look now</button>') : '');
+  $('dvSetBox').hidden = !$('dvSet').innerHTML;
+  // the rare and the heavy, under ⋯
+  $('dvActs').innerHTML =
+    (isSrc && !arch ? '<button class="btn quiet" type="button" data-dv="unsource">Remove from Rushes</button>' : '') +
+    (!arch && drv.kind !== 'card' && (window.lastState || {}).can_make_archive !== false && mkOpen !== drv.path ? '<button class="btn quiet" type="button" data-mk="' + esc(drv.path) + '">Make this the archive…</button>' : '') +
+    '<button class="btn quiet" type="button" data-dv="count">Count again</button>';
+  $('dvMk').innerHTML = (mkSaid ? '<div class="note" style="margin-top:10px">' + esc(mkSaid) + '</div>' : '') + mkPanel(drv, (((window.lastState || {}).drives_in || []).find(function (y) { return y.kind === 'archive'; }) || {}).name || (window.lastState || {}).archive_name || 'the archive now');
+  mkBind($('dvCard'), loadDrive);
+  $('dvActs').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { $('dvMore').open = false; }); });
+  $('dvSet').querySelectorAll('[data-auto]').forEach(function (b) { b.onclick = function () { autoSet(drv, b.dataset.on === '1', $('dvAutoSaid')); }; });
+  $('dvFoldN').textContent = rows.length + ' folder' + (rows.length === 1 ? '' : 's') + (loose ? ' · ' + n(loose.n) + ' loose file' + (loose.n === 1 ? '' : 's') : '');
   document.querySelectorAll('#pane-drive [data-in]').forEach(function (a) {
     a.onclick = function (e) { e.preventDefault(); drv.in = a.dataset.in; loadDrive(); };
   });

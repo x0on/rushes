@@ -81,8 +81,9 @@ check(str_contains($html, 'data-act="same"') && str_contains($html, 'data-act="s
       'People (0.17.1): one click joins a look-alike, Separate, new groups are said not drawn, children are left out; a folder of photos says photos');
 check(str_contains($html, "['tidy', 'Tidy up'") && str_contains($html, "['dup', 'Duplicates'") && str_contains($html, "['rescue', 'Rescue'") && str_contains($html, "['cache', 'Cache'") && str_contains($html, "['filein', 'File in'"),
       'what left the menu is still on the drive: Tidy up, File in, Rescue, Duplicates, Cache');
-check(str_contains($html, 'class="xtra"') && str_contains($html, 'id="alsoD"') && str_contains($html, 'id="hSw"') && !str_contains($html, 'data-unsource=') && str_contains($html, 'data-dv="unsource"') && str_contains($html, "mkBind($('dvActs')"),
-      'a card has no buttons: the rest of a drive is on hover and on its page (Remove from Rushes, Make this the archive); Also on this Mac and the switches fold');
+check(str_contains($html, 'class="xtra"') && str_contains($html, 'id="alsoD"') && str_contains($html, 'id="hSw"') && !str_contains($html, 'data-unsource=') && str_contains($html, 'data-dv="unsource"') && str_contains($html, "mkBind($('dvCard')") && str_contains($html, 'id="dvMore"') && str_contains($html, 'id="dvSet"') && str_contains($html, 'id="dvNext"')
+      && !str_contains($html, 'Previews and descriptions, in order') && !str_contains($html, 'Look now for new photos'),
+      'a card has no buttons: the rest of a drive is on hover and on its page (0.18.14: a card with one next step, its settings as rows, the rare under a menu; no button is a sentence); Also on this Mac and the switches fold');
 check(str_contains($html, "class=\"fine\"") && !str_contains($html, 'duplicates: the same file twice') && str_contains($html, "icon('health')") === false && str_contains($html, 'class="hico"'),
       'a drive\'s Health lists what needs doing, and says what is fine in one line');
 check(str_contains($html, 'details class="rmenu"') && str_contains($html, 'id="doneTog"') && str_contains($html, 'id="olderGo"') && str_contains($html, 'id="anAdv"')
