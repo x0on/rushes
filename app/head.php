@@ -86,6 +86,24 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
   // row jumped, and the question made a person doubt a press they meant. What can be undone (Recently Removed, a
   // name, a list) needs no question. sure() is kept, always yes, for the pages that call it.
   window.sure = function () { return true; };
+  // A button that starts a job stays grey while that job is going or waiting its turn (0.18.13). Each box used to
+  // grey its own button, and a box drawn again (they are, every few seconds) gave it back: Delete All could be
+  // pressed twice, and the job ran twice. Now it is one rule, here: a button says which job it starts
+  // (data-job="empty", and data-doing="deleting…" for its word meanwhile), a page says which jobs are on
+  // (jobsOn([...])), and every such button on the page is held, however often it is drawn again
+  // (jobsWatch() looks after every redraw). tests/test_job_buttons.js holds both to it.
+  var jobsNow = {};
+  window.lockJobs = function () {
+    var bs = document.querySelectorAll('[data-job]');
+    for (var i = 0; i < bs.length; i++) {
+      var b = bs[i], on = !!jobsNow[b.dataset.job];
+      if (on && !b.dataset.locked) { b.dataset.locked = '1'; b.dataset.was = b.textContent; b.textContent = b.dataset.doing || 'working…'; }
+      if (on) b.disabled = true;
+      else if (b.dataset.locked) { delete b.dataset.locked; b.disabled = false; b.textContent = b.dataset.was; }
+    }
+  };
+  window.jobsOn = function (list) { jobsNow = {}; (list || []).forEach(function (j) { if (j) jobsNow[j] = 1; }); window.lockJobs(); };
+  window.jobsWatch = function () { new MutationObserver(window.lockJobs).observe(document.body, { childList: true, subtree: true }); };
   // What cannot be undone asks, in a box of its own in the middle of the page; the button pressed stays as it is.
   // askFirst({title, body, go, danger}) -> a promise of true (the named button) or false (Cancel, Escape, a click outside).
   window.askFirst = function (o) {

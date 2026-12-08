@@ -1490,6 +1490,8 @@ class Runner:
                 except OSError: there = False
                 if not there:
                     nocopy += 1; self.log(f"  kept {p}: its copy in the archive ({brought[p]}) is not there as it was"); continue
+            elif os.path.basename(p) == ".DS_Store" or os.path.basename(p).startswith("._"):
+                pass                                     # what Finder leaves beside files: nobody's, and it goes
             elif p not in cache and "/_media-cache/" not in p:
                 unknown += 1
                 self.log(f"  kept {p}: no record of where it came from")
@@ -1513,6 +1515,10 @@ class Runner:
         left = sum(len(fs) for _, _, fs in os.walk(h))
         if not left:
             self.removed_at(sfx, 0)                      # empty: no age; anything left keeps its own
+            try: os.rmdir(h)                             # and no empty folder left on the drive to wonder about (0.18.13)
+            except OSError: pass
+        try: free = f"; {os.path.basename(top.rstrip('/')) or top} now has {shutil.disk_usage(top).free / 1e9:,.0f} GB free"
+        except OSError: free = ""
         name = os.path.basename(top.rstrip("/")) or top
         why = ", ".join(t for t in (f"{differ:,} no longer the same as the copy that stays" if differ else "",
                                      f"{unread:,} could not be compared" if unread else "",
@@ -1522,7 +1528,7 @@ class Runner:
         self.say(f"Delete All: {n} files deleted from {h} ({b / 1e9:,.1f} GB)" + (f"; {left:,} kept ({why})" if left else ""))
         self.activity("changed", f"Deleted for good from Recently Removed on {name}: {n:,} {'file' if n == 1 else 'files'}"
                       + (f" ({b / 1e9:,.1f} GB)" if b >= 1e9 else "")
-                      + (f"; {left:,} kept, {why}" if left else ""), who)
+                      + (f"; {left:,} kept, {why}" if left else "") + (free if n else ""), who)
 
     def job(self, action, f):
         a = self.arch()
@@ -1545,7 +1551,7 @@ class Runner:
             if r is None:
                 self.log("  that drive is not plugged in (or not in Setup any more) — nothing was done"); return
             self.empty(*r, who)
-            self.refresh(only="drives" if r[1] else "")   # a drive emptied: the drives are read again, not the whole archive
+            self.refresh(only=(f.get("DRIVE") or "drives") if r[1] else "")   # a drive emptied: that drive is read again, not the whole archive
         elif action in ("plan", "apply", "undo", "verify", "find"):
             # The archive, or one drive kept where it is: each its own plan, moves and holding folder.
             r = self.root(f)
@@ -1605,13 +1611,15 @@ class Runner:
         elif action == "rescue-apply":
             self.rescue_apply(who)
         elif action == "bring-out":
-            n, left, what = self.bring_out()
+            n, left, names = self.bring_out()
+            # the folders by name, the drive said once (0.18.13: "A of T7, B of T7")
+            what = None if names is None else (", ".join(names[:4]) + (f" and {len(names) - 4} more" if len(names) > 4 else "") + " of " + (os.path.basename(getattr(self, "took_off", "").rstrip("/")) or "its drive")) if names else ""
             if what is not None: self.activity("changed", (f"Took {what} off its drive: {n:,} files into its Recently Removed (each is in the archive; Delete All there frees the room)"
                                       + (f"; {left:,} left on the drive: not in the archive as they are there" if left else ""))
                           if n else f"Nothing taken off the drive: {left:,} files are not in the archive as they are on it" if left
                           else "Nothing taken off the drive: the folder or its copy was not there", who)
             # only the drive changed: it is read again, not the whole archive (0.18.11: that took minutes after each folder)
-            if n: self.refresh(only="drives")
+            if n: self.refresh(only=next((d["source"] for d in self.drives() if d["path"].rstrip("/") == getattr(self, "took_off", "").rstrip("/")), "drives"))
         elif action == "bring-back":
             n = self.cache_undo("bring-moves.tsv")
             self.activity("changed", f"Put {n:,} files back on their drive from its Recently Removed", who)
@@ -2255,9 +2263,8 @@ class Runner:
         self.log(f"took {moved} files off their drive" + (f"; {left} left on it" if left else ""))
         try: os.remove(self.p("bring-out.doing"))
         except OSError: pass
-        said = (", ".join(said[:4]) + (f" and {len(said) - 4} more" if len(said) > 4 else "") + " of " + os.path.basename(getattr(self, "took_off", "") or "its drive")) if said else ""
         if os.path.exists(self.p("bring-out.tsv")):          # asked for while this ran: done now, in the same job
-            m, l, s = self.bring_out(); moved += m; left += l; said = ", ".join(x for x in (said, s or "") if x)
+            m, l, more = self.bring_out(); moved += m; left += l; said += more or []
         return moved, left, said
 
     def cache_undo(self, moves="cache-moves.tsv"):
@@ -2319,7 +2326,9 @@ class Runner:
             # so its files stay searchable; one that cannot be read keeps its last list too.
             for d in self.drives():
                 keep = self.drive_list(d)
-                if d["connected"] and (not only or d["source"] == only):
+                # only: one drive (its place in Setup), or "drives" for every one plugged in. 0.18.13: "drives" matched
+                # none, so after a folder left a drive or its Recently Removed was deleted, the drive was not read again
+                if d["connected"] and (not only or only == "drives" or d["source"] == only):
                     try:
                         with open(keep + ".new", "w", encoding="utf-8", errors="surrogateescape") as dl:
                             dn, dodd = walk(d["path"], dl, self.listing(d["name"]))

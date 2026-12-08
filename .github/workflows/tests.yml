@@ -1,13 +1,17 @@
-# Every check Rushes has, on every push and every pull request (tests/all.sh). main takes nothing that fails
+# Every check Rushes has, on every pull request and on main (tests/all.sh). Once each: a push to a branch that
+# has a pull request used to run them twice (0.18.13), and one of the two often sat ten minutes in its setup. main takes nothing that fails
 # (branch protection: the "tests" check is required), and mac/build.py makes no app from a commit that did not pass.
 name: tests
-on: [push, pull_request]
+on:
+  pull_request:
+  push:
+    branches: [main]
 permissions:
   contents: read
 jobs:
   tests:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30   # the setup step alone has taken 18 minutes on a slow day
     steps:
       - uses: actions/checkout@v4
       - name: What the checks need
