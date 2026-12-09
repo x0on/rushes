@@ -141,6 +141,16 @@ if ($dir !== '') {
     $where[] = "files.path >= ? AND files.path < ? AND instr(substr(files.path, ?), '/') = 0";
     array_push($args, $dir . '/', $dir . '0', strlen($dir) + 2);          // '0' is the character after '/'
 }
+// pull=<slug>: the clips of a pull, in the pull's order (0.18.16: choosing a pull shows what is in it, as a search shows what it found)
+$pullId = 0; $pullRoot = '';
+if (($_GET['pull'] ?? '') !== '') {
+    $st = db()->prepare('SELECT id FROM pulls WHERE slug = ?'); $st->bindValue(1, (string)$_GET['pull']);
+    $pullId = (int)($st->execute()->fetchArray(SQLITE3_NUM)[0] ?? 0);
+    if (!$pullId) { echo json_encode(['error' => 'That pull is not here any more.']); exit; }
+    $pullRoot = archive_dir() . '/';
+    $where[] = 'files.path IN (SELECT ? || rel FROM pull_items WHERE pull_id = ?)';
+    array_push($args, $pullRoot, $pullId);
+}
 $in = (string)($_GET['in'] ?? ''); $inAt = -1;
 if ($in !== '') {
     if (!isset(LABEL_SHOWN[$in])) { echo json_encode(['error' => 'unknown section: ' . $in]); exit; }
@@ -158,7 +168,8 @@ $sql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 // Sort by: as found (the folder order for files, best match first for videos), newest, oldest, largest, longest, name
 $sort  = (string)($_GET['sort'] ?? '');
 $order = ['new' => 'files.year IS NULL, files.year DESC, media.recorded DESC, files.path', 'old' => 'files.year IS NULL, files.year, media.recorded, files.path',
-          'big' => 'files.bytes DESC', 'long' => 'media.duration IS NULL, media.duration DESC', 'name' => 'files.name COLLATE NOCASE'][$sort] ?? 'files.path';
+          'big' => 'files.bytes DESC', 'long' => 'media.duration IS NULL, media.duration DESC', 'name' => 'files.name COLLATE NOCASE'][$sort]
+         ?? ($pullId ? '(SELECT pos FROM pull_items pi WHERE pi.pull_id = ' . $pullId . ' AND pi.rel = substr(files.path, ' . (strlen($pullRoot) + 1) . ')), files.path' : 'files.path');
 
 $bind = function (SQLite3Stmt $s, array $a) {
     foreach ($a as $i => $v) $s->bindValue($i + 1, $v);

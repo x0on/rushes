@@ -215,6 +215,14 @@ function search(g) {
     if (!want) return { error: 'unknown section: ' + g.in };
     fil.push(function (r) { return want.indexOf(r.label) >= 0; });
   }
+  // pull=<slug>: the clips of a pull kept in this browser, in the pull's order (search.php does the same from Rushes' own)
+  let pullAt = null;
+  if (g.pull) {
+    let all = {}; try { all = JSON.parse(root.localStorage.getItem('vwPulls') || '{}'); } catch (e) {}
+    if (!all[g.pull]) return { error: 'That pull is not here any more.' };
+    pullAt = new Map(); (all[g.pull].items || []).forEach(function (x, i) { pullAt.set(x.rel, i); });
+    fil.push(function (r) { return pullAt.has(r.path); });
+  }
   // dir=<folder>: what is directly in it, and the folders in it with how many files each holds (search.php, Open folder)
   const dir = String(g.dir || '').replace(/\/+$/, ''); let dirs = null;
   if (dir !== '') {
@@ -256,6 +264,7 @@ function search(g) {
                  long: function (a, b) { return nul(a.duration) - nul(b.duration) || b.duration - a.duration; },
                  name: function (a, b) { return cmp(lowA(base(a.path)), lowA(base(b.path))); } }[sort];
     if (by) found.sort(by);
+    else if (pullAt) found.sort(function (a, b) { return pullAt.get(a.path) - pullAt.get(b.path); });
     found.slice(offset, offset + limit).forEach(function (r) {
       const name = base(r.path), dot = name.lastIndexOf('.'), mine = MBY.get(r.path) || []; let st = null;
       mine.forEach(function (i) { const m = mcols(i, 4); if (m[2] === 'shot' && (st === null || +m[3] < st[1])) st = [m[0], +m[3]]; });

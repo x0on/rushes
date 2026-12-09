@@ -90,6 +90,15 @@ class ViewerPulls(unittest.TestCase):
         self.assertIn("post.action === 'delete'", vw)
 
 
+class PullView(unittest.TestCase):
+    """A pull chosen shows its clips where a search shows what it found (0.18.16); typing goes back to searching."""
+    def test_a_pull_chosen_is_shown(self):
+        js = read("db", "find.php")
+        self.assertIn("showPull(true);", js, "choosing a pull shows it"); self.assertIn("p.set('pull', PULL.slug)", js)
+        self.assertIn("SHOWPULL = false;", js, "typing leaves it"); self.assertIn("'Back to search' : 'Clips'", js, "a button of one to three words")
+        self.assertIn("pull_items WHERE pull_id", read("db", "search.php")); self.assertIn("g.pull", read("db", "viewer.js"))
+
+
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over
     sound, and its shots written into the description of whatever is shown (0.13.58 and before)."""

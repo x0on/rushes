@@ -412,6 +412,8 @@ move, rename), `db/pull-export.php` (the four downloads).
 
 ---
 
+Choosing a pull shows its clips in Search (0.18.16): the page asks `search.php?pull=<slug>`, which keeps only the files in `pull_items` and lists them by `pos`; the Viewer answers the same from the pull kept in its browser (`viewer.js`). **Clips** in the pull's bar shows them again, and typing in the search box goes back to searching.
+
 ### The Viewer
 
 Search for the people who have no Rushes: the rest of a team, on any computer that reaches the archive. It is a
