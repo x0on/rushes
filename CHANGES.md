@@ -3,6 +3,11 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.16
+
+- **A pull you choose shows its clips.** Before, choosing a pull in Search, the Viewer or the Premiere panel showed nothing: the page still said "Start typing", and **Clips** was only a list of file names. Now the pull's clips fill the page as a search's results do, in the pull's order, with the same preview, details and button to take one out. The line on top says which pull and how many.
+- **Back to search** (the Clips button, while the pull is shown) leaves it. So does typing in the search box; the pull stays loaded in the bar, to keep adding to it.
+
 ## 0.18.15 — December 2026
 
 - **A drive's Overview, closer to what was drawn:**

@@ -205,6 +205,17 @@ python3 -c 'import sqlite3, sys; [print("shots=" + r[0]) for r in sqlite3.connec
 # Open folder: a folder's own files and the folders in it, the same from both
 python3 -c 'import sys, urllib.parse as u; a = sys.argv[1]; [print("q=&sort=name&dir=" + u.quote(a + d) + x) for d, x in (("/VIDEOS/Parks/2025/Kite Day", ""), ("/VIDEOS/Parks", ""), ("/VIDEOS", "&kind=video"), ("", ""), ("/VIDEOS/Parks/2025/Kite Day/", "&kind=image"))]' "$A" >> "$R/ask.txt"
 python3 -c 'import sys, urllib.parse as u; [print("q=&sort=name&dir=" + u.quote(sys.argv[1] + d)) for d in ("", "/Old", "/Photos")]' "$D" >> "$R/ask.txt"   # a folder of another place opens as one of the archive
+# 0.18.16: the Viewer shows what is in a pull kept in its browser, in the pull's order (viewer.js search pull=)
+node -e '
+const fs = require("fs"), zlib = require("zlib"), dir = process.argv[1];
+const un = (n, how) => zlib.gunzipSync(Buffer.from(fs.readFileSync(dir + "/" + n + ".js", "utf8").match(/\x27([A-Za-z0-9+\/=]*)\x27\);/)[1], "base64")).toString(how);
+const info = JSON.parse(fs.readFileSync(dir + "/info.js", "utf8").replace(/^RUSHES_INFO\(|\);\s*$/g, ""));
+const files = un("files"), rels = files.split("\n").filter(l => l && l[0] !== "/").slice(0, 3).map(l => l.split("\t")[0]).reverse();
+globalThis.localStorage = { getItem: () => JSON.stringify({ v1: { name: "P", items: rels.map(r => ({ rel: r })) } }) };
+const V = require(process.argv[2]); V.load(Object.assign({}, info, { root: "/x" }), files, un("moments"), un("words", "latin1"));
+const a = V.search({ q: "", pull: "v1" }), b = V.search({ q: "", pull: "gone" });
+if (a.total !== 3 || a.rows.map(r => r.path).join("|") !== rels.map(r => "/x/" + r).join("|") || !/not here/.test(b.error || "")) { console.log(JSON.stringify([a.total, a.rows.map(r => r.path), rels, b]).slice(0, 600)); process.exit(1); }
+' "$A/_rushes/viewer" "$HERE/app/db/viewer.js" && ok "the Viewer shows a pull's clips, in the pull's order; a pull that is gone says so" || no "the Viewer's pull view"
 node "$HERE/tests/viewer_agree.js" "$A/_rushes/viewer" "$U" "$R/Viewer.html" "$HERE/app/db/viewer.js" < "$R/ask.txt" > "$R/agree.txt" 2>&1 \
   && ok "the Viewer answers as Rushes does: $(tail -1 "$R/agree.txt")" || { grep -A8 "^FAIL" "$R/agree.txt" | head -60; tail -12 "$R/agree.txt"; no "the Viewer and Rushes differ: $(tail -1 "$R/agree.txt")"; }
 grep -c "^PASS" "$R/agree.txt" | grep -q "^92$" || no "every question was asked ($(grep -c '^PASS' "$R/agree.txt"))"

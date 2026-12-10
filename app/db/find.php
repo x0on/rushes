@@ -468,6 +468,7 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   <span class="pb-ico"><?= icon('archive') ?></span>
   <span class="pb-t"><b id="pbName"></b><small id="pbMeta"></small></span>
   <a class="btn" id="pbOpen" href="#">Open</a>
+  <button class="ghost" id="pbClips" title="The clips in this pull, shown as a search shows what it found">Clips</button>
   <button class="ghost" id="pbSwitch">Switch</button>
 </div>
 
@@ -701,13 +702,17 @@ async function run(more) {
   rows = [];
   drawActive();
   const words = $('q').value.trim();
-  if (!words && !filtering() && kind === 'all' && !DIR) {
-    total = 0; videos = { count: 0, moments: 0, rows: [] }; $('stat').textContent = 'Start typing.'; SCOPE = {}; drawScope();
+  if (SHOWPULL && !PULL) SHOWPULL = false;
+  document.querySelectorAll('#pbClips, #ppClips').forEach(function (b) { b.setAttribute('aria-pressed', SHOWPULL); b.textContent = SHOWPULL ? 'Back to search' : 'Clips'; });   // the button says where it leads, typing included
+  if (!words && !filtering() && kind === 'all' && !DIR && !SHOWPULL) {
+    total = 0; videos = { count: 0, moments: 0, rows: [] }; SCOPE = {}; drawScope();
+    $('stat').textContent = PULL && IN.size ? 'Start typing, or press Clips to see the ' + IN.size + ' in ' + PULL.name + '.' : 'Start typing.';
     clearSel(); quiet($('inspect')); $('inspect').hidden = true; return draw();
   }
   const p = new URLSearchParams({ q: words, kind: kind, limit: PAGE, offset: offset, byname: 1 });
   FILTERS.forEach(function (f) { const v = Array.isArray(F[f.k]) ? F[f.k].join(',') : F[f.k]; if (v) p.set(f.k, v); });
   if (DIR) { p.set('dir', DIR); p.delete('byname'); if (!F.sort) p.set('sort', 'name'); }     // a folder: its own files, by name as Finder lists them
+  if (SHOWPULL) { p.set('pull', PULL.slug); p.delete('byname'); }        // a pull: what is in it, in its order (0.18.16)
   if (more) p.set('only', 'files'); else asked = p.toString();     // more files: the videos are on the page already
   $('stat').textContent = 'searching…';
 
@@ -741,8 +746,9 @@ async function run(more) {
   else SCOPE[kind] = total + vc;
   drawScope();
   if (!more) clearSel();
+  if (SHOWPULL) $('stat').textContent = 'In ' + PULL.name + ': ' + $('stat').textContent + '. Type to search again.';
   draw();
-  if (!DIR) remember(words);
+  if (!DIR && !SHOWPULL) remember(words);
 }
 
 // One page of what was found. The videos found by what they show fill the first pages; what was found by name
@@ -1661,6 +1667,7 @@ $('recentDd').addEventListener('mousedown', function (e) {
   e.preventDefault(); $('q').value = b.dataset.w; $('recentDd').hidden = true; run();
 });
 $('q').oninput = function () { if (DIR) { DIR = ''; DIRS = []; dirWas = null; }       // typing looks everywhere again: the folder is left
+  SHOWPULL = false;                                                                  // and the pull's own clips are left for what is typed
   drawRecent(); clearTimeout(timer); timer = setTimeout(run, 180); };
 $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { $('recentDd').hidden = true; clearTimeout(timer); run(); } });
 // /db/find.php?q=spring+festival opens with those words already searched, so Ingest
@@ -1671,6 +1678,14 @@ try { const w = new URLSearchParams(location.search).get('q'); if (w) $('q').val
 // The pull being filled lives in Rushes; this browser only remembers which
 // one it is, so clips from several searches — or a phone — land together.
 let PULL = null, IN = new Set();
+// The clips of the pull being filled, shown where a search shows what it found (0.18.16). Before, a pull chosen
+// showed nothing: the page said "Start typing", and Clips was a list of file names. Pressed again, back to searching.
+let SHOWPULL = false;
+function showPull(on) {
+  SHOWPULL = !!on && !!PULL;
+  if (SHOWPULL) { $('q').value = ''; DIR = ''; DIRS = []; }
+  run();
+}
 try { PULL = JSON.parse(store('pull') || 'null'); } catch (e) {}
 function inPull(path) { return IN.has(path.replace(ROOT, '')); }
 async function pullPost(body) {
@@ -1725,6 +1740,7 @@ async function togglePull(paths) {
   try {
     for (const p of paths) await pullPost({ action: 'remove', p: PULL.slug, rel: p.replace(ROOT, '') });
     await refreshPull();
+    if (SHOWPULL) run();
     say((paths.length === 1 ? 'Taken out of ' : paths.length + ' taken out of ') + PULL.name + '. The file' + (paths.length === 1 ? ' stays' : 's stay') + ' in the archive.');
   } catch (e) { say('Not taken out: ' + e.message); await refreshPull().catch(function () {}); }
 }
@@ -1744,6 +1760,7 @@ async function usePull(p) {
   PULL = p; store('pull', JSON.stringify(p)); $('pullDlg').close();
   await refreshPull();
   say('Filling ' + (PULL ? PULL.name : p.name) + '.');
+  showPull(true);
   if (pending) { const x = pending; pending = null; await addToPull(x[0], x[1]); }
   if (PANEL) render('panel');
   if (BIG && $('big').open) { BIG.playing = false; render('big'); }
@@ -1756,6 +1773,7 @@ $('pdCreate').onclick = async function () {
         $('pdName').value = ''; usePull({ slug: j.slug, name: j.name }); }
   catch (e) { $('pdCreate').textContent = 'Did not happen: ' + e.message; }
 };
+$('pbClips').onclick = function () { showPull(!SHOWPULL); };
 $('pbSwitch').onclick = function () { pending = null; openPullDlg(); };
 // The Pulls menu: its own thing, apart from the filters
 $('pBtn').onclick = async function () {
@@ -1823,7 +1841,8 @@ function clipsList(said) {
       || '<div><span>Nothing in this pull yet. The pull button on a picture adds it.</span></div>';
     l.hidden = false;
   }
-  $('ppClips').onclick = function () { if ($('ppList').hidden) clips().catch(function (e) { said(e.message); }); else $('ppList').hidden = true; };
+  if ($('pbClips')) $('pbClips').remove();           // this bar has its own
+  $('ppClips').onclick = function () { showPull(!SHOWPULL); };
   $('ppList').onclick = async function (e) {
     const b = e.target.closest('button[data-rel]'); if (!b || !PULL) return;
     try { await pullPost({ action: 'remove', p: PULL.slug, rel: b.dataset.rel }); await refreshPull(); } catch (x) { said(x.message); }

@@ -12,7 +12,8 @@ mkdir -p "$W" "$A/_rushes" "$A/Parks"
 cp -r "$HERE/app/." "$W/"
 printf '{"name":"Rushes","archive":{"local":"%s","web":"%s"},"helper":{"mode":"built_in"}}\n' "$A" "$W" > "$W/settings.json"
 printf 'clip' > "$A/Parks/a.mov"
-printf '4\t%s\n' "$A/Parks/a.mov" > "$W/manifest.tsv"; echo "$A/Parks/a.mov" > "$W/index.txt"
+mkdir -p "$A/Events"; printf 'clip' > "$A/Events/b.mov"
+printf '4\t%s\n' "$A/Parks/a.mov" "$A/Events/b.mov" > "$W/manifest.tsv"; printf '%s\n' "$A/Parks/a.mov" "$A/Events/b.mov" > "$W/index.txt"
 cat > "$W/ingest-history.tsv" <<'EOF'
 2026-10-05 09:00	copied	/Volumes/CARD A014	12	64000000000	600
 2026-10-05 09:30	copied	/Volumes/EMPTY	0	0	2
@@ -36,6 +37,12 @@ curl -s -b "$R/cj" -d action=add -d "p=$slug" --data-urlencode "path=$A/Parks/a.
 # the pull's page reads this: its clips, where it could be copied to work on (a Mac's Rushes: none here), how a copy goes
 P=$(curl -s -b "$R/cj" "$U/db/pulls.php?p=$slug")
 echo "$P" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["items"]) == 1 and d["places"] == [] and d["copy"] is None, d' && ok "a pull's page: its clips, and nowhere to copy them to where no Mac's Rushes runs" || no "pull page: $P"
+# 0.18.16: Search shows what is in a pull (search.php?pull=), in the pull's order; a pull that is gone says so
+curl -s -b "$R/cj" -d action=add -d "p=$slug" --data-urlencode "path=$A/Events/b.mov" "$U/db/pulls.php" > /dev/null
+curl -s -b "$R/cj" -d action=move -d "p=$slug" -d "rel=Events/b.mov" -d dir=up "$U/db/pulls.php" > /dev/null
+curl -s -b "$R/cj" "$U/db/search.php?q=&pull=$slug" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert [r["name"] for r in d["rows"]] == ["b.mov", "a.mov"] and d["total"] == 2, d' \
+  && case "$(curl -s -b "$R/cj" "$U/db/search.php?q=&pull=nope")" in *'not here any more'*) ok "Search shows a pull's clips, in the pull's order; a pull that is gone says so" ;; *) no "pull gone" ;; esac || no "pull view: $(curl -s -b "$R/cj" "$U/db/search.php?q=&pull=$slug" | head -c 300)"
+curl -s -b "$R/cj" -d action=remove -d "p=$slug" -d "rel=Events/b.mov" "$U/db/pulls.php" > /dev/null
 C=$(curl -s -b "$R/cj" -d action=copy -d "p=$slug" -d to=desktop "$U/db/pulls.php")
 case "$C" in *"done by the Rushes app on a Mac"*) ok "Copy to work on is refused where there is no Mac's Rushes to do it" ;; *) no "copy: $C" ;; esac
 curl -s -b "$R/cj" "$U/db/pull-export.php?p=$slug&fmt=list&base=/Volumes/VIDEO" > /dev/null
