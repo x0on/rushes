@@ -3,6 +3,13 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.17
+
+- **Faces in photos are read from the photo itself.** Before, Rushes looked for faces on a photo's small preview (700 pixels wide), where a face at an event is about 22 pixels wide: too small to tell people apart, so most photos kept no face at all and a search by a person's name missed them. Measured on a real folder of photos: 159 photos gave 60 faces from their previews and 484 from the photos. Photos already looked at are looked at again, in the background, shown in the top bar; a photo whose drive is away waits for it.
+- **A named person collects their own faces.** Naming someone was a reference Rushes hardly used: a new face was compared with the person's *average* face. Now every group of faces is compared with the person's real faces, and one alike enough joins them by itself. Activity says how many were joined and in how many more files. The less alike are offered in People ("Is this …?"), as before. Never a child's group, and never one you separated from that person.
+- **Not …, on the picture.** While Search shows a named person's files, each picture has a button with their name (**Not Ana**). One press takes that file out of their results, and Rushes learns from it: faces like the ones in that file stop joining that person. **Put back**, on the same button, undoes it. The file itself is never touched.
+- A name given, a group joined or a file taken out is acted on within about five minutes, not at the next hourly look.
+
 ## 0.18.16
 
 - **A pull you choose shows its clips.** Before, choosing a pull in Search, the Viewer or the Premiere panel showed nothing: the page still said "Start typing", and **Clips** was only a list of file names. Now the pull's clips fill the page as a search's results do, in the pull's order, with the same preview, details and button to take one out. The line on top says which pull and how many.

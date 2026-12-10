@@ -99,6 +99,16 @@ class PullView(unittest.TestCase):
         self.assertIn("pull_items WHERE pull_id", read("db", "search.php")); self.assertIn("g.pull", read("db", "viewer.js"))
 
 
+class NotThisPerson(unittest.TestCase):
+    """Search takes a wrong file out of a named person's results where it is seen (0.18.17), and puts it back."""
+    def test_the_button_on_the_picture(self):
+        js = read("db", "find.php"); ph = read("db", "people.php")
+        self.assertIn('data-act="notwho"', js); self.assertIn("action: back ? 'isfile' : 'notfile'", js); self.assertIn("'Put back'", js)
+        self.assertIn("a.disabled = true;", js, "grey while it is done")
+        self.assertIn("RUSHES.viewer ? ''", js, "the Viewer cannot change People: no button there")
+        self.assertIn("person_not", ph); self.assertIn("const PEOPLE_AUTO = 0.5;", ph)
+
+
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over
     sound, and its shots written into the description of whatever is shown (0.13.58 and before)."""

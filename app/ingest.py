@@ -3347,7 +3347,14 @@ def faces_pass_due():
     last ran to its end (a folder described since has new stills)."""
     try: last = float((HOME / "faces-checked").read_text())
     except (OSError, ValueError): last = 0.0
-    return time.time() - last > 3600
+    if time.time() - last > 3600: return True
+    # a name given, a group joined or a file said not to be someone (the pages write _faces/named, 0.18.17): the groups
+    # are told again by that person's own faces without waiting the hour; at most every five minutes
+    try:
+        f = (LOCAL_STORE or NAS_STORE) / "_faces"
+        return time.time() - last > 300 and (f / "named").stat().st_mtime > (f / "groups").stat().st_mtime
+    except OSError:
+        return False
 
 
 _faces_beside = [None, False]                   # its thread; whether it may start: only in the helper's own describing lane (describe_lane),

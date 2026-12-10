@@ -592,6 +592,27 @@ touch(analysis_local_dir() . '/_faces/groups', time() + 120); clearstatcache();
 check($u['group']['faces'] === 1 && $door([], ['tab' => 'named'])['groups'][0]['faces'] === 1 && !empty($door($u['undo'])['ok']) && $door([], ['tab' => 'named'])['groups'][0]['faces'] === 2,
       'a face taken out stays out when the helper writes the groups again, and Undo still puts it back');
 
+// ── People, 0.18.17: a named person collects their own; a file said not to be them; what the helper is told ──
+foreach (['people', 'face_same', 'face_out', 'face_unjoin', 'face_auto', 'person_not'] as $t) db()->exec("DELETE FROM $t");
+$groups = json_decode(file_get_contents(analysis_local_dir() . '/_faces/groups'), true);
+$door(['action' => 'name', 'gid' => 0, 'name' => 'Ana Ruiz']);
+$groups['like'] = ['2' => [0, 0.62], '4' => [0, 0.45], '7' => [0, 0.9]]; unset($groups['near']);
+file_put_contents(analysis_local_dir() . '/_faces/groups', json_encode($groups)); touch(analysis_local_dir() . '/_faces/groups', time() + 180); clearstatcache();
+$d = $door([], ['tab' => 'named']); $new = $door(); $told = json_decode((string)file_get_contents(analysis_local_dir() . '/_faces/named'), true);
+check($d['groups'][0]['parts'] === 1 && $d['groups'][0]['faces'] === 4 && array_column($new['groups'], 'gid') === [4] && $new['groups'][0]['maybe'] === [['gid' => 0, 'name' => 'Ana Ruiz']] && $new['counts']['kids'] === 1,
+      'a named person collects their own: a group alike enough to their faces joins them, a less alike one is offered ("Is this …?"), a child\'s never');
+check(str_contains((string)file_get_contents(activity_file()), 'Ana Ruiz: 1 group of faces joined by their likeness') && $told === ['people' => ['0' => [2]], 'not' => []],
+      'the join is said in Activity, and the helper is told who each person\'s groups are');
+$door(['action' => 'separate', 'gid' => 0]); touch(analysis_local_dir() . '/_faces/groups', time() + 240); clearstatcache();
+check($door([], ['tab' => 'named'])['groups'][0]['parts'] === 0 && array_column($door()['groups'], 'gid') === [2, 4], 'a group separated from someone is not joined to them again by likeness');
+$was = $files(['who' => 'Ana Ruiz']); $pth = (string)array_column($door([], ['tab' => 'named'])['groups'][0]['faces_shown'], 'path', 'fp')[$fp];
+$r = $door(['action' => 'notfile', 'name' => 'ana ruiz', 'path' => $pth]); $told = json_decode((string)file_get_contents(analysis_local_dir() . '/_faces/named'), true);
+touch(analysis_local_dir() . '/_faces/groups', time() + 300); clearstatcache();
+check(!empty($r['ok']) && str_starts_with($r['said'], 'Not Ana Ruiz') && $files(['who' => 'Ana Ruiz']) === $was - 1 && $told['not'] === ['0' => [$fp]]
+      && isset($door(['action' => 'notfile', 'name' => 'Nobody', 'path' => $pth])['error']),
+      'Not <name> on a picture: the file is not listed for that person again, also after the helper writes the groups, and the helper is told');
+check(!empty($door(['action' => 'isfile', 'name' => 'Ana Ruiz', 'path' => $pth])['ok']) && $files(['who' => 'Ana Ruiz']) === $was, 'Put back lists it for them again');
+
 // ── a folder of photos (0.17.0): read where it is, on the Describe list by itself, its still images counted ──
 require_once web_dir() . '/db/prepare.php';
 $gal = sys_get_temp_dir() . '/rushes-gallery-' . bin2hex(random_bytes(4)); mkdir("$gal/Events", 0777, true);
