@@ -34,7 +34,7 @@ $p = $st->execute()->fetchArray(SQLITE3_ASSOC);
 if (!$p) stop('There is no pull with that link.');
 
 $root = archive_dir() . '/';
-$st = $db->prepare('SELECT i.rel, i.name, i.bytes FROM pull_items i JOIN files f ON f.path = ? || i.rel
+$st = $db->prepare('SELECT i.rel, i.name, i.bytes FROM pull_items i JOIN files f ON f.path = (CASE WHEN substr(i.rel, 1, 1) = \'/\' THEN i.rel ELSE ? || i.rel END)
                     WHERE i.pull_id = ? ORDER BY i.pos, i.added');
 $st->bindValue(1, $root); $st->bindValue(2, $p['id']);
 $r = $st->execute(); $items = [];
@@ -54,6 +54,7 @@ activity_add('out', "Downloaded the pull “{$p['name']}” " . (['zip' => 'as t
     . (($sz = activity_size((int)array_sum(array_column($items, 'bytes')))) !== '' ? " ($sz)" : ''));
 
 $local = function (string $rel) use ($base, $win): string {
+    if ($rel !== '' && $rel[0] === '/') return $rel;      // on a drive (0.18.18): where the Mac Rushes runs on sees it. ponytail: a PC is not told another place for it
     return $win ? $base . '\\' . str_replace('/', '\\', $rel) : $base . '/' . $rel;
 };
 
@@ -71,7 +72,7 @@ if ($fmt === 'zip') {
     $z = new ZipArchive(); $z->open($tmp, ZipArchive::OVERWRITE);
     $used = [];
     foreach ($items as $it) {
-        $src = $root . $it['rel'];
+        $src = ($it['rel'][0] === '/' ? '' : $root) . $it['rel'];
         if (str_contains($it['rel'], '..') || !is_file($src)) continue;
         $n = $it['name']; $k = 2;
         // two clips called A001_C001.mov from different shoots both go in
@@ -104,8 +105,9 @@ $ledger = $db->prepare('SELECT m.fps, m.duration, m.width, m.height FROM media m
 // by the file's path: a tidy-up moves the descriptions along with the file (moved.php)
 $said = $db->prepare("SELECT kind, start_s, what, on_screen, themes FROM moments WHERE path = ? AND kind IN ('shot', 'speech') ORDER BY start_s");
 $about = function (string $rel) use ($root, $ledger, $said): array {
-    $ledger->bindValue(1, $root . $rel); $m = $ledger->execute()->fetchArray(SQLITE3_ASSOC) ?: []; $ledger->reset();
-    $said->bindValue(1, $root . $rel); $r = $said->execute(); $mo = [];
+    $at = ($rel !== '' && $rel[0] === '/' ? '' : $root) . $rel;
+    $ledger->bindValue(1, $at); $m = $ledger->execute()->fetchArray(SQLITE3_ASSOC) ?: []; $ledger->reset();
+    $said->bindValue(1, $at); $r = $said->execute(); $mo = [];
     while ($row = $r->fetchArray(SQLITE3_ASSOC)) $mo[] = $row;
     $said->reset();
     return [$m, $mo];

@@ -109,6 +109,16 @@ class NotThisPerson(unittest.TestCase):
         self.assertIn("person_not", ph); self.assertIn("const PEOPLE_AUTO = 0.5;", ph)
 
 
+class PullFromDrives(unittest.TestCase):
+    """Any file Search shows goes into a pull, a drive's too (0.18.18); the drive's card says how far faces are read."""
+    def test_a_drives_file_can_be_pulled(self):
+        js = read("db", "find.php")
+        self.assertIn("const pullable = function (p) { return !RUSHES.viewer ||", js, "in Rushes: every file; the Viewer keeps to the archive's")
+        self.assertIn("function inPull(path) { return IN.has(relOf(path)); }", js); self.assertNotIn("replace(ROOT, '') })", js)
+        self.assertIn("is not connected: left out of copies until it is back", read("pull.php"))
+        self.assertIn("lvRow('Faces read'", read("db", "admin.php"))
+
+
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over
     sound, and its shots written into the description of whatever is shown (0.13.58 and before)."""

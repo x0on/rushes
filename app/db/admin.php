@@ -2080,7 +2080,9 @@ function drvLevels(x, brief) {
   return '<div class="lvs">' +
     (brief ? '' : lvRow('Searchable', x.now ? 'listing…' : L.n ? '✓' : '—', x.now ? 50 : L.n ? 100 : 0)) +
     // a folder of photos: what matters is how many of its photos are described (its videos, if any, after)
-    (x.kind === 'photos' ? lvRow('Photos described', L.i ? pct(L.id, L.i) + '%' : 'no photos yet', pct(L.id, L.i)) + (L.v ? lvRow('Videos described', pct(L.d, L.v) + '%', pct(L.d, L.v)) : '') + '</div>' : '') +
+    (x.kind === 'photos' ? lvRow('Photos described', L.i ? pct(L.id, L.i) + '%' : 'no photos yet', pct(L.id, L.i)) + (L.v ? lvRow('Videos described', pct(L.d, L.v) + '%', pct(L.d, L.v)) : '') +
+      // the faces of its described photos, read on the photo itself (0.18.17); the line is there once the helper says how many wait
+      (L.id && x.faces_left != null ? lvRow('Faces read', pct(Math.max(0, L.id - x.faces_left), L.id) + '%', pct(Math.max(0, L.id - x.faces_left), L.id)) : '') + '</div>' : '') +
     (x.kind === 'photos' ? '' :
     lvRow('Playable', L.v ? pct(L.p, L.v) + '%' : 'no videos', pct(L.p, L.v)) +
     lvRow('Described', L.v ? pct(L.d, L.v) + '%' : 'no videos', pct(L.d, L.v)) + '</div>');

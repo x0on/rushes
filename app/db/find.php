@@ -1667,7 +1667,11 @@ function localPath(p) {
       ? mine + '\\' + short(p).replace(/\//g, '\\') : mine + '/' + short(p))
     : p.replace(ARCHIVE, LOCAL);
 }
-const pullable = function (p) { return p.startsWith(ROOT) && !(RUSHES.drives || []).some(function (d) { return p.startsWith(d.path + '/'); }); };
+// What can go into a pull: any file Search shows, a drive's too (0.18.18: a photo in a folder of photos could not).
+// The Viewer keeps to the archive's own: its pulls are requests an editor's Rushes reads by the archive's paths.
+const pullable = function (p) { return !RUSHES.viewer || (p.startsWith(ROOT) && !(RUSHES.drives || []).some(function (d) { return p.startsWith(d.path + '/'); })); };
+// a clip as a pull keeps it: its place inside the archive, or its whole path on a drive
+const relOf = function (p) { return p.startsWith(ROOT) ? p.slice(ROOT.length) : p; };
 
 // ── recent searches: under the search box, kept in this browser only ──────
 function recentList() { try { return JSON.parse(store('recent') || '[]'); } catch (e) { return []; } }
@@ -1708,7 +1712,7 @@ function showPull(on) {
   run();
 }
 try { PULL = JSON.parse(store('pull') || 'null'); } catch (e) {}
-function inPull(path) { return IN.has(path.replace(ROOT, '')); }
+function inPull(path) { return IN.has(relOf(path)); }
 async function pullPost(body) {
   const j = await (await fetch('/db/pulls.php', { method: 'POST', body: new URLSearchParams(body) })).json();
   if (j.error) throw new Error(j.error); return j;
@@ -1759,10 +1763,10 @@ async function togglePull(paths) {
   paths = paths.filter(pullable);
   if (!PULL || !paths.length || !paths.every(inPull)) return addToPull(paths, null);
   try {
-    for (const p of paths) await pullPost({ action: 'remove', p: PULL.slug, rel: p.replace(ROOT, '') });
+    for (const p of paths) await pullPost({ action: 'remove', p: PULL.slug, rel: relOf(p) });
     await refreshPull();
     if (SHOWPULL) run();
-    say((paths.length === 1 ? 'Taken out of ' : paths.length + ' taken out of ') + PULL.name + '. The file' + (paths.length === 1 ? ' stays' : 's stay') + ' in the archive.');
+    say((paths.length === 1 ? 'Taken out of ' : paths.length + ' taken out of ') + PULL.name + '. The file' + (paths.length === 1 ? ' stays' : 's stay') + ' where ' + (paths.length === 1 ? 'it is' : 'they are') + '.');
   } catch (e) { say('Not taken out: ' + e.message); await refreshPull().catch(function () {}); }
 }
 async function pullsList() { return (await (await fetch('/db/pulls.php?list=1&t=' + Date.now())).json()).pulls || []; }
@@ -1858,7 +1862,7 @@ function clipsList(said) {
     const l = $('ppList'); if (!PULL) { l.hidden = true; return; }
     const d = await (await fetch('/db/pulls.php?p=' + enc(PULL.slug) + '&t=' + Date.now())).json();
     l.innerHTML = (d.items || []).map(function (i) {
-      return '<div><span title="' + esc(i.rel) + '">' + esc(i.name) + '</span><small>' + tb(i.bytes) + '</small><button class="ghost" data-rel="' + esc(i.rel) + '" title="Out of this pull; the file stays in the archive">×</button></div>'; }).join('')
+      return '<div><span title="' + esc(i.rel) + '">' + esc(i.name) + '</span><small>' + tb(i.bytes) + '</small><button class="ghost" data-rel="' + esc(i.rel) + '" title="Out of this pull; the file stays where it is">×</button></div>'; }).join('')
       || '<div><span>Nothing in this pull yet. The pull button on a picture adds it.</span></div>';
     l.hidden = false;
   }

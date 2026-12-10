@@ -110,7 +110,8 @@ function people_import(): void {
         $lk->bindValue(1, (int)$gid, SQLITE3_INTEGER); $lk->bindValue(2, (int)$o[0], SQLITE3_INTEGER); $lk->bindValue(3, (float)$o[1], SQLITE3_FLOAT); $lk->execute(); $lk->reset();
     }
     // how far the looking is (0.16.1): files looked at, of how many described
-    foreach (['groups' => $stamp, 'looked' => (int)($g['looked'] ?? 0), 'of' => (int)($g['of'] ?? 0)] as $k => $v) {
+    // and how many photos still wait to have their faces read on the photo itself, by where they are (0.18.18); '' from a helper that does not say
+    foreach (['groups' => $stamp, 'looked' => (int)($g['looked'] ?? 0), 'of' => (int)($g['of'] ?? 0), 'photos_left' => isset($g['photos_left']) ? json_encode($g['photos_left']) : ''] as $k => $v) {
         $st = $db->prepare('INSERT OR REPLACE INTO face_meta (k, v) VALUES (?, ?)'); $st->bindValue(1, $k); $st->bindValue(2, (string)$v); $st->execute();
     }
     $db->exec('COMMIT');
@@ -167,6 +168,16 @@ function people_named_write(): void {
     while ($x = $r->fetchArray(SQLITE3_ASSOC)) if (isset($out['people'][(string)$x['gid']])) $out['not'][(string)$x['gid']][] = $x['fp'];
     $to = dirname($f) . '/named'; $j = json_encode($out);
     if (@file_get_contents($to) !== $j && @file_put_contents("$to.new", $j) !== false) @rename("$to.new", $to);
+}
+
+// How many photos under a folder still wait to have their faces read on the photo itself; null when the helper has
+// not said (one from before 0.18.18). A drive's card says it (state.php).
+function people_photos_left(string $root): ?int {
+    people_import();
+    $j = (string)db()->querySingle("SELECT v FROM face_meta WHERE k = 'photos_left'"); if ($j === '') return null;
+    $n = 0; $root = rtrim($root, '/');
+    foreach ((array)json_decode($j, true) as $top => $c) if (str_starts_with("$top/", "$root/") || str_starts_with("$root/", "$top/")) $n += (int)$c;
+    return $n;
 }
 
 // A group, or the one it was joined to (Same person); a face still counted in it

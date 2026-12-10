@@ -148,7 +148,7 @@ if (($_GET['pull'] ?? '') !== '') {
     $pullId = (int)($st->execute()->fetchArray(SQLITE3_NUM)[0] ?? 0);
     if (!$pullId) { echo json_encode(['error' => 'That pull is not here any more.']); exit; }
     $pullRoot = archive_dir() . '/';
-    $where[] = 'files.path IN (SELECT ? || rel FROM pull_items WHERE pull_id = ?)';
+    $where[] = "files.path IN (SELECT CASE WHEN substr(rel, 1, 1) = '/' THEN rel ELSE ? || rel END FROM pull_items WHERE pull_id = ?)";      // a drive's file is kept whole (pulls.php)
     array_push($args, $pullRoot, $pullId);
 }
 $in = (string)($_GET['in'] ?? ''); $inAt = -1;
@@ -169,7 +169,7 @@ $sql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 $sort  = (string)($_GET['sort'] ?? '');
 $order = ['new' => 'files.year IS NULL, files.year DESC, media.recorded DESC, files.path', 'old' => 'files.year IS NULL, files.year, media.recorded, files.path',
           'big' => 'files.bytes DESC', 'long' => 'media.duration IS NULL, media.duration DESC', 'name' => 'files.name COLLATE NOCASE'][$sort]
-         ?? ($pullId ? '(SELECT pos FROM pull_items pi WHERE pi.pull_id = ' . $pullId . ' AND pi.rel = substr(files.path, ' . (strlen($pullRoot) + 1) . ')), files.path' : 'files.path');
+         ?? ($pullId ? '(SELECT pos FROM pull_items pi WHERE pi.pull_id = ' . $pullId . ' AND pi.rel IN (files.path, substr(files.path, ' . (strlen($pullRoot) + 1) . '))), files.path' : 'files.path');
 
 $bind = function (SQLite3Stmt $s, array $a) {
     foreach ($a as $i => $v) $s->bindValue($i + 1, $v);

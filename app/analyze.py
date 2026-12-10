@@ -1053,19 +1053,24 @@ def faces_pass(store, models):
     todo = [f for f in every if not f.with_suffix(".faces").exists()]
     # photos looked at on their still (before 0.18.17) are looked at again, on the photo: found once, by reading what
     # each file is, and marked when none is left (a photo whose drive is away waits, and the mark with it)
-    mark, again, waits = fdir / "photos-read", [], 0
+    # left: how many of them, by where they are (the first three folders of the path), so a drive's card can say
+    # how far its photos' faces are read (0.18.18); kept with the groups, and counted down as the pass goes
+    mark, again, waits, left = fdir / "photos-read", [], 0, {}
+    top = lambda path: "/".join(str(path).split("/")[:4])
     if not mark.exists():
         for f in every:
             try:
-                if "photo" in json.loads(f.with_suffix(".faces").read_text()) or json.loads(f.read_text()).get("kind") != "image": continue
+                if "photo" in json.loads(f.with_suffix(".faces").read_text()): continue
+                what = json.loads(f.read_text())
+                if what.get("kind") != "image": continue
             except (OSError, ValueError): continue
-            again.append(f)
+            again.append(f); left[top(what.get("file", ""))] = left.get(top(what.get("file", "")), 0) + 1
         todo += again
     again = set(again)
     print(f"{len(todo):,} described file(s) not looked at for faces yet" + (f" ({len(again):,} of them photos, looked at again on the photo itself)" if again else ""), flush=True)
     done = 0; last = time.time(); ended = not todo
     if todo:
-        faces_group(store, len(every))            # what an earlier, stopped pass found is in People at once
+        faces_group(store, len(every), left=left)  # what an earlier, stopped pass found is in People at once
         import base64
         det_f, rec_f = faces_ready(models, lambda line: print(line, flush=True))
         import cv2, numpy as np
@@ -1099,13 +1104,14 @@ def faces_pass(store, models):
             tmp = f.with_suffix(".faces.new")
             tmp.write_text(json.dumps({"v": FACES_V, "faces": faces, **src})); os.replace(tmp, f.with_suffix(".faces"))
             done += 1
+            if f in again and "photo" in src: left[top(what.get("file", ""))] -= 1
             print(f"[{n}/{len(todo)}] {name} — faces: {len(faces)}", flush=True)
             if time.time() - last > FACES_SHOW:    # People fills as it goes, not only when the whole archive is done
-                faces_group(store, len(every)); last = time.time()
+                faces_group(store, len(every), left=left); last = time.time()
         ended = True                               # a stop ends this process before here: the mark is then not written
     if ended and not waits: mark.write_text("")
     if waits and mark.exists(): mark.unlink()      # a new photo whose drive was away: looked for again, with the rest
-    grouped = faces_group(store, len(every), like=True)
+    grouped = faces_group(store, len(every), like=True, left=left)
     print(f"RESULT {json.dumps({'files': done, **grouped})}", flush=True)
     return done
 
@@ -1192,7 +1198,7 @@ def faces_near(cents, groups, near=None, most=4):
     return out
 
 
-def faces_group(store, of=0, like=False):
+def faces_group(store, of=0, like=False, left=None):
     """Every face not in a group yet joins one. A group keeps its number for good (a name given to it in Manage
     stays with it), so groups are only ever added to: nothing already grouped is moved. `of`: how many described
     files there are, kept with the groups so People can say how far the looking is. Files looked at again
@@ -1231,7 +1237,8 @@ def faces_group(store, of=0, like=False):
         except (OSError, ValueError): named = {}
         likes = faces_like(store, groups, named)
     for name, what in (("state", st), ("groups", {"v": FACES_V, "made": int(time.time()), "looked": len(st["done"]), "of": max(of, len(st["done"])),
-                                                   "groups": groups, "near": faces_near(st["cents"], groups), "like": likes})):
+                                                   "groups": groups, "near": faces_near(st["cents"], groups), "like": likes,
+                                                   "photos_left": {k: v for k, v in (was_g.get("photos_left", {}) if left is None else left).items() if v > 0}})):
         tmp = fdir / (name + ".new"); tmp.write_text(json.dumps(what)); os.replace(tmp, fdir / name)
     if again:                                      # only now: what was said while this ran stays for the next time
         try: left = [x for x in (fdir / "again").read_text().split() if x not in again]; (fdir / "again").write_text("".join(x + "\n" for x in left))
@@ -1697,6 +1704,9 @@ def selftest():
             put("c" * 24, [[0, 0, 1, 0.1], [0, 0, 1, 0.2], [0, 0.1, 1, 0]]); (st / "_faces" / "again").write_text("c" * 24 + "\n")
             g1 = faces_group(st, like=True); g = json.loads((st / "_faces" / "groups").read_text())
             assert g1["faces"] == 3 and sum(1 for v in g["groups"].values() for x in v if x[0] == "c" * 24) == 3 and (st / "_faces" / "again").read_text() == "", (g1, g["groups"])
+            # 0.18.18: how many photos still wait to be read on the photo itself is kept with the groups, by where they are
+            faces_group(st, left={"/Volumes/a/b": 2, "/Volumes/a/c": 0}); faces_group(st)
+            assert json.loads((st / "_faces" / "groups").read_text())["photos_left"] == {"/Volumes/a/b": 2}, "kept until a pass says again"
     th = DEFAULT_THEMES
     assert parse_json('Sure! {description: "a", tags: ["x",],}') == {"description": "a", "tags": ["x"]}
     assert parse_json('"ARC", "ARC", "AR') is None

@@ -543,6 +543,7 @@ foreach (drives_seen() as $pd) {
             'now' => $listing !== '' && str_starts_with($listing, $pd['name'] . ' · ') ? 'Listing now · ' . substr($listing, strlen($pd['name'] . ' · ')) : '',
             'files' => $tot['roots'][$root][0] ?? null, 'bytes' => $tot['roots'][$root][1] ?? null];
     if (isset($tot['roots'][$root])) { $one['root'] = $root; $one['levels'] = drive_levels($root)['total']; $one['source'] = (string)$pd['source']; }
+    require_once __DIR__ . '/people.php'; $one['faces_left'] = people_photos_left($root);       // 0.18.18: how far its photos' faces are read
     $drives_in[] = $one;
 }
 usort($drives_in, fn($a, $b) => [$a['kind'] !== 'archive', $a['name']] <=> [$b['kind'] !== 'archive', $b['name']]);
