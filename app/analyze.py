@@ -978,6 +978,11 @@ FACE_TELL = ("face_recognition_sface/face_recognition_sface_2021dec.onnx", "0ba9
 FACE_SURE = 0.85            # how sure the finder must be that it is a face
 FACE_SMALL = 48             # a face narrower than this on the still is too small to tell people apart
 FACE_SAME = 0.45            # how alike a face must be to a group to join it (SFace's own line for "the same person" is 0.363)
+FACE_PHOTO = 2560           # a photo's faces are found on the photo itself, made no larger than this: on its still (700 wide)
+                            # a face at an event is some 22 wide, under FACE_SMALL, and 83% of a folder of photos had no face kept
+                            # (0.18.17, measured on a real one: 159 photos, 60 faces from their stills, 484 from the photos)
+FACE_LIKE = 0.42            # a group this alike to a named person's own faces is told to the pages (faces_like), which join it
+                            # at their own line or offer it
 FACES_V = 1
 FACES_SHOW = 300                                # seconds between two groupings while faces are looked for
 FACE_NEAR = 0.55                                # two groups this alike are offered as one person (measured on a real archive: the same man in two
@@ -1046,8 +1051,19 @@ def faces_pass(store, models):
     store = Path(store); fdir = store / "_faces"
     every = list(store.glob("*/*.json"))
     todo = [f for f in every if not f.with_suffix(".faces").exists()]
-    print(f"{len(todo):,} described file(s) not looked at for faces yet", flush=True)
-    done = 0; last = time.time()
+    # photos looked at on their still (before 0.18.17) are looked at again, on the photo: found once, by reading what
+    # each file is, and marked when none is left (a photo whose drive is away waits, and the mark with it)
+    mark, again, waits = fdir / "photos-read", [], 0
+    if not mark.exists():
+        for f in every:
+            try:
+                if "photo" in json.loads(f.with_suffix(".faces").read_text()) or json.loads(f.read_text()).get("kind") != "image": continue
+            except (OSError, ValueError): continue
+            again.append(f)
+        todo += again
+    again = set(again)
+    print(f"{len(todo):,} described file(s) not looked at for faces yet" + (f" ({len(again):,} of them photos, looked at again on the photo itself)" if again else ""), flush=True)
+    done = 0; last = time.time(); ended = not todo
     if todo:
         faces_group(store, len(every))            # what an earlier, stopped pass found is in People at once
         import base64
@@ -1056,10 +1072,21 @@ def faces_pass(store, models):
         det = cv2.FaceDetectorYN.create(det_f, "", (640, 360), FACE_SURE, 0.3, 200); rec = cv2.FaceRecognizerSF.create(rec_f, "")
         for n, f in enumerate(todo, 1):
             thumbs, faces = f.with_suffix(""), []
-            try: name = Path(json.loads(f.read_text()).get("file", f.name)).name
+            try: what = json.loads(f.read_text())
             except (OSError, ValueError): continue
-            for still in sorted(thumbs.glob("*.jpg"))[:60] if thumbs.is_dir() else []:
-                img = cv2.imread(str(still))
+            name = Path(what.get("file", f.name)).name
+            stills = sorted(thumbs.glob("*.jpg"))[:60] if thumbs.is_dir() else []
+            photo, src = None, {}
+            if what.get("kind") == "image":
+                if os.path.isfile(what.get("file", "")):
+                    photo = photo_read(what["file"]); src = {"photo": int(photo is not None)}       # 0: a kind OpenCV does not open; its still it is
+                else:
+                    waits += 1                    # its drive is away: its still for now, the photo when it is back
+                    if f in again: continue
+            if f in again:                        # said before its faces are written again: a stop between the two loses nothing
+                with open(fdir / "again", "a") as o: o.write(f.stem + "\n")
+            for still in ([stills[0] if stills else Path("0.jpg")] if photo is not None else stills):
+                img = photo if photo is not None else cv2.imread(str(still))
                 if img is None: continue
                 h, w = img.shape[:2]; det.setInputSize((w, h))
                 got = det.detect(img)[1]
@@ -1070,14 +1097,80 @@ def faces_pass(store, models):
                     faces.append([int(still.stem), round(float(b[0]) / w, 4), round(float(b[1]) / h, 4), round(float(b[2]) / w, 4), round(float(b[3]) / h, 4),
                                   round(float(b[14]), 3), int(b[2]), base64.b64encode(e.astype(np.float16).tobytes()).decode()])
             tmp = f.with_suffix(".faces.new")
-            tmp.write_text(json.dumps({"v": FACES_V, "faces": faces})); os.replace(tmp, f.with_suffix(".faces"))
+            tmp.write_text(json.dumps({"v": FACES_V, "faces": faces, **src})); os.replace(tmp, f.with_suffix(".faces"))
             done += 1
             print(f"[{n}/{len(todo)}] {name} — faces: {len(faces)}", flush=True)
             if time.time() - last > FACES_SHOW:    # People fills as it goes, not only when the whole archive is done
                 faces_group(store, len(every)); last = time.time()
-    grouped = faces_group(store, len(every))
+        ended = True                               # a stop ends this process before here: the mark is then not written
+    if ended and not waits: mark.write_text("")
+    if waits and mark.exists(): mark.unlink()      # a new photo whose drive was away: looked for again, with the rest
+    grouped = faces_group(store, len(every), like=True)
     print(f"RESULT {json.dumps({'files': done, **grouped})}", flush=True)
     return done
+
+
+def photo_read(path):
+    """A photo itself, as OpenCV reads it (turned as its camera says), no larger than FACE_PHOTO; None when it cannot
+    be read (its drive is away, or a kind OpenCV does not open: its still is used then)."""
+    import cv2
+    try:
+        if not path or not os.path.isfile(path): return None
+        img = cv2.imread(path, cv2.IMREAD_REDUCED_COLOR_2)           # half size: a 24-megapixel JPEG opens four times faster
+        if img is not None and max(img.shape[:2]) < FACE_PHOTO: img = cv2.imread(path)
+        if img is None: return None
+        h, w = img.shape[:2]; k = FACE_PHOTO / max(h, w)
+        return cv2.resize(img, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA) if k < 1 else img
+    except Exception:
+        return None
+
+
+def faces_like(store, groups, named, least=FACE_LIKE):
+    """Which named person each group not yet theirs looks like, by that person's own faces and not their middle one
+    (0.18.17): a person named has hundreds of real faces (smiling, side-on, in sunglasses), and a new face far from
+    their average is often close to several of those. named: what the pages keep and write beside the groups
+    (_faces/named): {"people": {group: [the groups joined to it]}, "not": {group: [files said not to be them]}}.
+    A group's score for a person: the middle one, over its faces, of how alike each is to its three closest faces
+    of that person. Faces in a file said not to be them count against: a group closer to those is not theirs.
+    -> {group: [person's group, score]} for the best person of each group, when at least `least`.
+    ponytail: reads every .faces each time (a minute or two on an archive); a kept table of vectors if it gets slow."""
+    import base64, numpy as np
+    people = {int(k): {int(k), *map(int, v)} for k, v in (named.get("people") or {}).items()}
+    if not people: return {}
+    owner = {g: r for r, gs in people.items() for g in gs}
+    nots = {int(k): set(v) for k, v in (named.get("not") or {}).items()}
+    at = {}                                                          # (file, still, x) -> the group it is in
+    for g, faces in groups.items():
+        for x in faces: at[(x[0], x[1], round(x[2], 4))] = int(g)
+    vecs, gid, fps = [], [], []
+    for f in sorted(Path(store).glob("*/*.faces")):
+        try: got = json.loads(f.read_text()).get("faces", [])
+        except (OSError, ValueError): continue
+        for x in got:
+            g = at.get((f.stem, x[0], round(x[1], 4)))
+            if g is None: continue
+            vecs.append(np.frombuffer(base64.b64decode(x[7]), dtype=np.float16)); gid.append(g); fps.append(f.stem)
+    if not vecs: return {}
+    M = np.asarray(vecs, dtype=np.float32); M /= np.linalg.norm(M, axis=1, keepdims=True) + 1e-9
+    gid = np.asarray(gid); own = np.asarray([owner.get(int(g), -1) for g in gid])
+    bad = np.asarray([own[i] >= 0 and fps[i] in nots.get(int(own[i]), ()) for i in range(len(gid))])
+    roots = [r for r in people if int(((own == r) & ~bad).sum()) >= 3]      # three real faces at least to be told by
+    loose = np.flatnonzero(own < 0)
+    if not roots or not len(loose): return {}
+    ref = [M[(own == r) & ~bad] for r in roots]; neg = [M[(own == r) & bad] for r in roots]
+    T = np.zeros((len(loose), len(roots)), dtype=np.float32); N = np.zeros_like(T)
+    for a in range(0, len(loose), 2048):                                    # in parts: 2,048 faces against a person's at a time
+        part = M[loose[a:a + 2048]]
+        for j in range(len(roots)):
+            T[a:a + 2048, j] = np.sort(part @ ref[j].T, axis=1)[:, -3:].mean(axis=1)
+            if len(neg[j]): N[a:a + 2048, j] = (part @ neg[j].T).max(axis=1)
+    out, lg = {}, gid[loose]
+    order = np.argsort(lg, kind="stable"); cuts = np.flatnonzero(np.diff(lg[order])) + 1
+    for rows in np.split(order, cuts):
+        sc = np.median(T[rows], axis=0); sc[np.median(N[rows], axis=0) >= sc] = 0     # closer to who they are not
+        j = int(sc.argmax())
+        if sc[j] >= least: out[str(int(lg[rows[0]]))] = [roots[j], round(float(sc[j]), 3)]
+    return out
 
 
 def faces_near(cents, groups, near=None, most=4):
@@ -1099,16 +1192,26 @@ def faces_near(cents, groups, near=None, most=4):
     return out
 
 
-def faces_group(store, of=0):
+def faces_group(store, of=0, like=False):
     """Every face not in a group yet joins one. A group keeps its number for good (a name given to it in Manage
     stays with it), so groups are only ever added to: nothing already grouped is moved. `of`: how many described
-    files there are, kept with the groups so People can say how far the looking is."""
+    files there are, kept with the groups so People can say how far the looking is. Files looked at again
+    (_faces/again: a photo, on the photo itself): the faces its still gave leave their groups, and what the photo
+    gave joins as new. like: also which named person each group looks like (faces_like), at the end of a pass; between, the last
+    answer is kept."""
     import base64
     store = Path(store); fdir = store / "_faces"; fdir.mkdir(exist_ok=True)
     try: st = json.loads((fdir / "state").read_text())
     except (OSError, ValueError): st = {"cents": [], "counts": [], "done": []}
-    try: groups = json.loads((fdir / "groups").read_text()).get("groups", {})
-    except (OSError, ValueError): groups = {}
+    try: was_g = json.loads((fdir / "groups").read_text())
+    except (OSError, ValueError): was_g = {}
+    groups = was_g.get("groups", {})
+    try: again = set((fdir / "again").read_text().split())
+    except OSError: again = set()
+    if again:
+        st["done"] = [x for x in st["done"] if x not in again]
+        for g in groups: groups[g] = [x for x in groups[g] if x[0] not in again]      # a group left empty keeps its number
+    likes = was_g.get("like", {})
     was, new, vecs, qual = set(st["done"]), [], [], []
     for f in sorted(store.glob("*/*.faces")):
         if f.stem in was: continue
@@ -1123,9 +1226,16 @@ def faces_group(store, of=0):
     if new:
         for face, g in zip(new, face_groups(vecs, qual, st["cents"], st["counts"])):
             groups.setdefault(str(g), []).append(face)
+    if like:
+        try: named = json.loads((fdir / "named").read_text())
+        except (OSError, ValueError): named = {}
+        likes = faces_like(store, groups, named)
     for name, what in (("state", st), ("groups", {"v": FACES_V, "made": int(time.time()), "looked": len(st["done"]), "of": max(of, len(st["done"])),
-                                                   "groups": groups, "near": faces_near(st["cents"], groups)})):
+                                                   "groups": groups, "near": faces_near(st["cents"], groups), "like": likes})):
         tmp = fdir / (name + ".new"); tmp.write_text(json.dumps(what)); os.replace(tmp, fdir / name)
+    if again:                                      # only now: what was said while this ran stays for the next time
+        try: left = [x for x in (fdir / "again").read_text().split() if x not in again]; (fdir / "again").write_text("".join(x + "\n" for x in left))
+        except OSError: pass
     return {"faces": len(new), "groups": len(groups)}
 
 
@@ -1564,6 +1674,29 @@ def selftest():
         nr = faces_near([[1.0, 0.0, 0.0], [0.9, 0.44, 0.0], [0.0, 0.0, 1.0], [0.95, 0.31, 0.0]],
                         {"0": [["a"], ["b"]], "1": [["a"], ["c"]], "2": [["a"], ["b"]], "3": [["a"], ["a"]]})
         assert nr == {"0": [[1, 0.898]], "1": [[0, 0.898]]}, f"close groups are offered to each other; one far off, or in one video only, is not: {nr}"
+        # 0.18.17: a group is told by a named person's own faces; a file said not to be them counts against; and a
+        # file looked at again (a photo, on the photo itself) leaves its groups and joins as new
+        import base64, numpy as np
+        with tempfile.TemporaryDirectory() as td:
+            st = Path(td); (st / "aa").mkdir()
+            pack = lambda v: base64.b64encode((np.asarray(v, dtype=np.float32) / np.linalg.norm(v)).astype(np.float16).tobytes()).decode()
+            def put(fp, vs): (st / "aa" / (fp + ".faces")).write_text(json.dumps({"v": 1, "faces": [[0, round(0.1 * i, 4), 0.1, 0.1, 0.1, 0.9, 100, pack(v)] for i, v in enumerate(vs)]}))
+            A = [[1, 0.02 * k, 0, 0] for k in range(4)]
+            put("a" * 24, A); put("b" * 24, [[1, 0.9, 0, 0], [1, 1.0, 0, 0]]); put("c" * 24, [[0, 0, 1, 0]]); put("d" * 24, [[1, 1.3, 0, 0], [1, 1.4, 0, 0], [1, 1.5, 0, 0]])
+            gr = {"0": [["a" * 24, 0, round(0.1 * i, 4)] for i in range(4)], "1": [["b" * 24, 0, 0.0], ["b" * 24, 0, 0.1]], "2": [["c" * 24, 0, 0.0]],
+                  "3": [["d" * 24, 0, round(0.1 * i, 4)] for i in range(3)]}
+            lk = faces_like(st, gr, {"people": {"0": []}})
+            assert set(lk) == {"1", "3"} and lk["1"][0] == 0 and 0.6 < lk["3"][1] < lk["1"][1] < 0.8, f"a group like a named person's own faces is told, one unlike is not: {lk}"
+            assert faces_like(st, gr, {}) == {} and faces_like(st, gr, {"people": {"2": []}}) == {}, "nobody named, or one with under three faces: nothing told"
+            lk = faces_like(st, gr, {"people": {"0": [3]}, "not": {"0": ["d" * 24]}})
+            assert lk == {}, f"a group closer to the faces said not to be them is not theirs: {lk}"
+            (st / "_faces").mkdir(); g0 = faces_group(st)
+            g = json.loads((st / "_faces" / "groups").read_text())
+            assert g0["faces"] == 10 and g["like"] == {}, g0
+            (st / "_faces" / "named").write_text(json.dumps({"people": {next(k for k, v in g["groups"].items() if v[0][0] == "c" * 24): []}}))
+            put("c" * 24, [[0, 0, 1, 0.1], [0, 0, 1, 0.2], [0, 0.1, 1, 0]]); (st / "_faces" / "again").write_text("c" * 24 + "\n")
+            g1 = faces_group(st, like=True); g = json.loads((st / "_faces" / "groups").read_text())
+            assert g1["faces"] == 3 and sum(1 for v in g["groups"].values() for x in v if x[0] == "c" * 24) == 3 and (st / "_faces" / "again").read_text() == "", (g1, g["groups"])
     th = DEFAULT_THEMES
     assert parse_json('Sure! {description: "a", tags: ["x",],}') == {"description": "a", "tags": ["x"]}
     assert parse_json('"ARC", "ARC", "AR') is None

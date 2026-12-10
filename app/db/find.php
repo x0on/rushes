@@ -170,6 +170,9 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   .acts button:hover { background: var(--accent); color: var(--accent-fg) }
   .acts button svg { width: 15px; height: 15px }
   .acts button.in { background: var(--ok); color: #fff }
+  .acts button.txt { width: auto; padding: 0 9px; font: 600 12px var(--font); white-space: nowrap }
+  .frame.notwho img, .frame.notwho video { opacity: .25 }
+  .frame.notwho .acts { display: flex }
   /* where in the video the match is: a line the width of the video, a tick at each moment */
   .chip, .vers { position: absolute; bottom: 8px; display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px;
                  background: rgba(0,0,0,.66); color: #fff; font: 600 11px var(--font) }
@@ -855,10 +858,16 @@ const still = RUSHES.viewer ? VIEWER.still : function (fp, shot) { return 'thumb
 const playUrl = function (p) { return RUSHES.viewer ? VIEWER.play(p) : 'play.php?p=' + encodeURIComponent(p); };
 const versTag = function (n) { return n > 1 ? '<span class="vers">' + ICON.versions + n + '</span>' : ''; };
 
+// Not <name>, on the picture, while Search shows a named person's files (0.18.17): Rushes joins faces to a person
+// by their likeness, so a wrong one is taken out where it is seen. One press; the same button puts it back.
+const notWho = function () {
+  return RUSHES.viewer ? '' : (F.who || []).map(function (n) {
+    return '<button class="txt" data-act="notwho" data-who="' + esc(n) + '" title="This is not ' + esc(n) + ': take this file out of their results. The file itself is untouched.">Not ' + esc(n.split(' ')[0]) + '</button>'; }).join('');
+};
 // Pull and Copy, on the picture itself: one click, without opening anything
 const acts = function (path) {
   return '<span class="acts">' + (pullable(path) ? '<button data-act="pull" class="' + (inPull(path) ? 'in' : '') + '" title="' + (inPull(path) ? 'In the pull: click to take it out' : 'Add to pull') + '">' +
-    (inPull(path) ? '✓' : ICON.pull) + '</button>' : '') + '<button data-act="copy" title="Copy its path">' + ICON.copy + '</button>' +
+    (inPull(path) ? '✓' : ICON.pull) + '</button>' : '') + notWho() + '<button data-act="copy" title="Copy its path">' + ICON.copy + '</button>' +
     '<button data-act="info" title="Properties: what it shows, its shots, its versions, the file" style="font:600 12px var(--font)">i</button></span>';
 };
 // A video found by what it shows: the shot that matches best; the chip says how long the video is
@@ -1113,6 +1122,18 @@ $('out').addEventListener('click', function (e) {
   if (a) {
     const p = a.closest('[data-p]').dataset.p;
     if (a.dataset.act === 'info') { openProps(a.closest('[data-k]')); return; }
+    if (a.dataset.act === 'notwho') {
+      const back = a.dataset.back === '1', fr = a.closest('.frame') || a.closest('[data-p]');
+      a.disabled = true;
+      fetch('people.php', { method: 'POST', body: new URLSearchParams({ action: back ? 'isfile' : 'notfile', name: a.dataset.who, path: p }) })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          a.disabled = false;
+          if (d.error) { say('Not changed: ' + d.error); return; }
+          a.dataset.back = back ? '' : '1'; a.textContent = back ? 'Not ' + a.dataset.who.split(' ')[0] : 'Put back';
+          fr.classList.toggle('notwho', !back); say(d.said);
+        }).catch(function (x) { a.disabled = false; say('Not changed: ' + x.message); });
+      return;
+    }
     if (a.dataset.act === 'play') { playSound(a.closest('[data-p]'), p); return; }
     if (a.dataset.act === 'copy') copyText(localPath(p), function (ok) {
       a.innerHTML = ok ? '✓' : '!'; say(ok ? 'Path copied.' : 'The browser would not copy: press ⌘C'); setTimeout(function () { a.innerHTML = ICON.copy; }, 1600); });

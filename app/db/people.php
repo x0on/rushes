@@ -21,6 +21,7 @@
 //   GET                              the groups to name (?tab=named|discarded for those), a page at a time
 //   POST action=name gid= name=      POST action=discard gid=      POST action=forget gid=
 //   POST action=notthis gid= fp= shot= x=       POST action=putback gid= fp= shot= x=  (its undo)
+//   POST action=notfile name= path=  POST action=isfile name= path=  (Search: Not <name> on a picture, and its undo)
 //   POST action=separate gid=        GET ?count=1  only the counts (the page asks every minute while faces are looked for)
 // Every POST answers with the counts and, when it is still listed, the group as it now is: the page changes that
 // one card and never asks for the whole list again (0.17.1: with 5,000 groups that took four seconds).
@@ -28,6 +29,7 @@
 // Search asks people_where() (search.php: who=, whonot=) and people_names() (its filter's list).
 require_once __DIR__ . '/config.php';
 require_once __DIR__ . '/analysis.php';
+require_once __DIR__ . '/activity.php';
 
 function people_init(): void {
     static $done = false; if ($done) return; $done = true;
@@ -51,6 +53,14 @@ function people_init(): void {
     $db->exec('CREATE TABLE IF NOT EXISTS face_out (fp TEXT, shot INTEGER, x REAL, PRIMARY KEY (fp, shot, x))');
     $db->exec('CREATE TABLE IF NOT EXISTS face_near (gid INTEGER, other INTEGER, sim REAL, PRIMARY KEY (gid, other)) WITHOUT ROWID');   // groups the helper finds close to each other
     $db->exec('CREATE TABLE IF NOT EXISTS face_meta (k TEXT PRIMARY KEY, v TEXT)');
+    // 0.18.17: a named person collects their own. face_like: the person a group looks like, by that person's real
+    // faces (the helper says, analyze.py faces_like); face_auto: the groups joined for it, so they can be told from
+    // the ones a person joined; face_unjoin: a group separated from someone is not joined to them again;
+    // person_not: a file said not to be someone (Search: Not …), by the person's group and the file.
+    $db->exec('CREATE TABLE IF NOT EXISTS face_like (gid INTEGER PRIMARY KEY, root INTEGER, sim REAL)');
+    $db->exec('CREATE TABLE IF NOT EXISTS face_auto (gid INTEGER PRIMARY KEY, into_gid INTEGER, at INTEGER)');
+    $db->exec('CREATE TABLE IF NOT EXISTS face_unjoin (gid INTEGER, root INTEGER, PRIMARY KEY (gid, root)) WITHOUT ROWID');
+    $db->exec('CREATE TABLE IF NOT EXISTS person_not (gid INTEGER, fp TEXT, PRIMARY KEY (gid, fp)) WITHOUT ROWID');
     // what Search asks: which files a named person is in (made again whenever a name or a group changes)
     $db->exec('CREATE TABLE IF NOT EXISTS person_files (name TEXT, path TEXT, PRIMARY KEY (name, path)) WITHOUT ROWID');
 }
@@ -93,12 +103,70 @@ function people_import(): void {
             $nr->bindValue(1, $a, SQLITE3_INTEGER); $nr->bindValue(2, $b, SQLITE3_INTEGER); $nr->bindValue(3, (float)$o[1], SQLITE3_FLOAT); $nr->execute(); $nr->reset();
         }
     }
+    $db->exec('DELETE FROM face_like');
+    $lk = $db->prepare('INSERT OR REPLACE INTO face_like (gid, root, sim) VALUES (?, ?, ?)');
+    foreach ((array)($g['like'] ?? []) as $gid => $o) {
+        if (!is_array($o) || count($o) < 2) continue;
+        $lk->bindValue(1, (int)$gid, SQLITE3_INTEGER); $lk->bindValue(2, (int)$o[0], SQLITE3_INTEGER); $lk->bindValue(3, (float)$o[1], SQLITE3_FLOAT); $lk->execute(); $lk->reset();
+    }
     // how far the looking is (0.16.1): files looked at, of how many described
     foreach (['groups' => $stamp, 'looked' => (int)($g['looked'] ?? 0), 'of' => (int)($g['of'] ?? 0)] as $k => $v) {
         $st = $db->prepare('INSERT OR REPLACE INTO face_meta (k, v) VALUES (?, ?)'); $st->bindValue(1, $k); $st->bindValue(2, (string)$v); $st->execute();
     }
     $db->exec('COMMIT');
+    people_auto();
     people_files();
+}
+
+// How alike a group must be to a named person's own faces to join them by itself. Measured on a real archive
+// (0.18.17, 83,000 faces, 29 people named): of 42 groups a person had joined by hand, 40 were 0.50 or more alike
+// to the rest of their person; no named person's group was over 0.48 alike to another named person.
+const PEOPLE_AUTO = 0.5;
+
+// A named person collects their own (0.18.17): every group the helper finds alike enough to that person's real
+// faces joins them, as if named the same. Never a child's group, one discarded or named, or one separated from
+// that person before. The less alike are offered on the page ("Is this …?"), as close groups always were.
+// Said in Activity, a line per person. -> how many groups were joined
+function people_auto(): int {
+    people_init(); $db = db();
+    $r = $db->query("SELECT l.gid, COALESCE((SELECT into_gid FROM face_same j WHERE j.gid = l.root), l.root) root, p.name
+                     FROM face_like l JOIN people p ON p.state = 'named' AND p.gid = COALESCE((SELECT into_gid FROM face_same j WHERE j.gid = l.root), l.root)
+                     WHERE l.sim >= " . PEOPLE_AUTO . " AND l.gid NOT IN (SELECT gid FROM face_same) AND l.gid NOT IN (SELECT gid FROM people)
+                     AND NOT EXISTS (SELECT 1 FROM face_unjoin u WHERE u.gid = l.gid AND u.root IN (l.root, p.gid))
+                     AND l.gid NOT IN (SELECT t.g FROM " . PEOPLE_T . " WHERE " . PEOPLE_CHILD . ")");
+    $by = [];
+    while ($x = $r->fetchArray(SQLITE3_ASSOC)) $by[$x['name']][] = [(int)$x['gid'], (int)$x['root']];
+    if (!$by) return 0;
+    $n = 0; $db->exec('BEGIN');
+    foreach ($by as $name => $list) {
+        $files = (int)$db->querySingle('SELECT COUNT(DISTINCT fp) FROM face_seen WHERE out = 0 AND eg = ' . $list[0][1]);
+        foreach ($list as [$gid, $into]) {
+            if ($gid === $into) continue;
+            $db->exec("UPDATE face_same SET into_gid = $into WHERE into_gid = $gid");
+            $db->exec("INSERT OR REPLACE INTO face_same (gid, into_gid) VALUES ($gid, $into)");
+            $db->exec("UPDATE face_seen SET eg = $into WHERE eg = $gid");
+            $db->exec("INSERT OR REPLACE INTO face_auto (gid, into_gid, at) VALUES ($gid, $into, " . time() . ')');
+            $n++;
+        }
+        $more = (int)$db->querySingle('SELECT COUNT(DISTINCT fp) FROM face_seen WHERE out = 0 AND eg = ' . $list[0][1]) - $files;
+        activity_add('people', "$name: " . count($list) . (count($list) === 1 ? ' group' : ' groups') . ' of faces joined by their likeness to the ones named, in '
+            . number_format($more) . ' more ' . ($more === 1 ? 'file' : 'files') . '. In Search, Not ' . explode(' ', $name)[0] . ' on a picture takes a wrong one out.', 'Rushes');
+    }
+    $db->exec('COMMIT');
+    return $n;
+}
+
+// What the helper is told of the people named (beside its groups, _faces/named): each person's groups, and the
+// files said not to be them. Written only when it changed: the helper tells the groups again when it is newer.
+function people_named_write(): void {
+    $f = people_groups_file(); if ($f === '') return;
+    $db = db(); $out = ['people' => [], 'not' => []];
+    $r = $db->query("SELECT p.gid, (SELECT group_concat(j.gid) FROM face_same j WHERE j.into_gid = p.gid) subs FROM people p WHERE p.state = 'named' ORDER BY p.gid");
+    while ($x = $r->fetchArray(SQLITE3_ASSOC)) { $subs = array_map('intval', array_filter(explode(',', (string)$x['subs']), 'strlen')); sort($subs); $out['people'][(string)$x['gid']] = $subs; }
+    $r = $db->query('SELECT gid, fp FROM person_not ORDER BY gid, fp');
+    while ($x = $r->fetchArray(SQLITE3_ASSOC)) if (isset($out['people'][(string)$x['gid']])) $out['not'][(string)$x['gid']][] = $x['fp'];
+    $to = dirname($f) . '/named'; $j = json_encode($out);
+    if (@file_get_contents($to) !== $j && @file_put_contents("$to.new", $j) !== false) @rename("$to.new", $to);
 }
 
 // A group, or the one it was joined to (Same person); a face still counted in it
@@ -117,8 +185,10 @@ function people_files(): void {
     $db->exec("INSERT OR IGNORE INTO person_files (name, path)
                SELECT DISTINCT p.name, m.path FROM face_seen s JOIN people p ON p.gid = s.eg AND p.state = 'named'
                JOIN moments m ON m.fp = s.fp WHERE s.out = 0
+               AND NOT EXISTS (SELECT 1 FROM person_not n WHERE n.gid = s.eg AND n.fp = s.fp)
                AND s.eg NOT IN (SELECT t.g FROM " . PEOPLE_T . " WHERE " . PEOPLE_CHILD . ")");
     $db->exec('COMMIT');
+    people_named_write();
 }
 
 // The names Search can offer, each with how many files it is in
@@ -150,7 +220,8 @@ function people_rows(string $where, string $order = 't.g', int $limit = 1, int $
                           (SELECT m.start_s FROM moments m WHERE m.fp = s.fp AND m.kind = 'shot' AND m.shot = s.shot LIMIT 1) start
                           FROM face_seen s WHERE s.eg = ? AND s.out = 0 GROUP BY s.fp ORDER BY sc DESC LIMIT 14");
     // close to a named person: through any of the groups joined into either
-    $near = $db->prepare("SELECT p.gid, p.name, MAX(n.sim) sim FROM face_near n
+    // or by their own faces, under the line that joins by itself (face_like, 0.18.17)
+    $near = $db->prepare("SELECT p.gid, p.name, MAX(n.sim) sim FROM (SELECT gid, other, sim FROM face_near UNION ALL SELECT gid, root, sim FROM face_like) n
                           JOIN people p ON p.state = 'named' AND p.gid = COALESCE((SELECT into_gid FROM face_same j WHERE j.gid = n.other), n.other)
                           WHERE n.gid IN (SELECT gid FROM face_same WHERE into_gid = ?1 UNION ALL SELECT ?1) AND p.gid != ?1
                           GROUP BY p.gid ORDER BY sim DESC LIMIT 2");
@@ -190,7 +261,22 @@ function people_door(): array {
     $root = function (int $gid) use ($db): int { $v = $db->querySingle('SELECT into_gid FROM face_same WHERE gid = ' . $gid); return $v === null ? $gid : (int)$v; };
 
     if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-        $act = (string)($_POST['action'] ?? ''); $gid = $root((int)($_POST['gid'] ?? -1));
+        $act = (string)($_POST['action'] ?? '');
+        // Search: Not <name> on a picture (0.18.17). The file is not listed for that person again, however its faces are
+        // grouped later, and the helper learns from it (people_named_write). isfile puts it back.
+        if ($act === 'notfile' || $act === 'isfile') {
+            $st = $db->prepare("SELECT gid, name FROM people WHERE state = 'named' AND name = ? COLLATE NOCASE"); $st->bindValue(1, trim((string)($_POST['name'] ?? '')));
+            $who = $st->execute()->fetchArray(SQLITE3_ASSOC);
+            $st = $db->prepare('SELECT fp FROM moments WHERE path = ? LIMIT 1'); $st->bindValue(1, (string)($_POST['path'] ?? ''));
+            $fp = (string)($st->execute()->fetchArray(SQLITE3_NUM)[0] ?? '');
+            if (!$who || $fp === '') { http_response_code(404); return ['error' => 'That person or that file is not here any more.']; }
+            $st = $db->prepare($act === 'notfile' ? 'INSERT OR IGNORE INTO person_not (gid, fp) VALUES (?, ?)' : 'DELETE FROM person_not WHERE gid = ? AND fp = ?');
+            $st->bindValue(1, (int)$who['gid'], SQLITE3_INTEGER); $st->bindValue(2, $fp); $st->execute();
+            people_files();
+            return ['ok' => true, 'said' => $act === 'notfile' ? "Not {$who['name']}: this file is not listed for them any more. The file itself is untouched."
+                                                               : "Put back: this file is listed for {$who['name']} again."];
+        }
+        $gid = $root((int)($_POST['gid'] ?? -1));
         if ($db->querySingle('SELECT COUNT(*) FROM face_seen s WHERE s.eg = ' . $gid) == 0) { http_response_code(404); return ['error' => 'That group is not there any more.']; }
         // what every action answers with: the counts, the names, and the group as it now is
         $done = function (string $said, array $more = [], ?int $show = null) use ($gid) {
@@ -215,6 +301,7 @@ function people_door(): array {
                 $db->exec("UPDATE face_same SET into_gid = $into WHERE into_gid = $gid");
                 $db->exec("INSERT OR REPLACE INTO face_same (gid, into_gid) VALUES ($gid, $into)");
                 $db->exec("UPDATE face_seen SET eg = $into WHERE eg = $gid");
+                $db->exec("UPDATE OR IGNORE person_not SET gid = $into WHERE gid = $gid");
                 $db->exec("DELETE FROM people WHERE gid = $gid");
                 $db->exec('COMMIT');
                 return $done("Joined to {$has['name']}: the two groups are one person now.", ['joined' => $into] + $also($into), $into);
@@ -234,6 +321,8 @@ function people_door(): array {
             $n = (int)$db->querySingle("SELECT COUNT(*) FROM face_same WHERE into_gid = $gid");
             if (!$n) { http_response_code(400); return ['error' => 'Nothing was joined into this one.']; }
             $db->exec('BEGIN');
+            $db->exec("INSERT OR IGNORE INTO face_unjoin (gid, root) SELECT gid, into_gid FROM face_same WHERE into_gid = $gid");     // not joined to them again by likeness
+            $db->exec("DELETE FROM face_auto WHERE into_gid = $gid");
             $db->exec("UPDATE face_seen SET eg = gid WHERE eg = $gid AND gid != $gid");
             $db->exec("DELETE FROM face_same WHERE into_gid = $gid");
             $db->exec('COMMIT');
