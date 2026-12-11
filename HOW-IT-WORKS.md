@@ -1344,6 +1344,8 @@ between two stills is not seen, so look before you publish. The Viewer does not 
 
 ---
 
+A named person has a page (0.18.19, `people.php?person=`): the group that was named and each group joined to it (`face_seen.gid` under one `eg`), and the groups that may be them (`face_like` under the line, `face_near`). **Remove group** is `action=unjoin`: the group is its own again and goes into `face_unjoin`; the × on a face is `notthis`; **Add** is naming the group the same.
+
 Since 0.18.17 a photo's faces are found on the photo itself (`analyze.py` `photo_read`, no larger than 2,560 pixels), not on its still; a `.faces` file written that way says `"photo": 1`, and photos looked at before are looked at again until `_faces/photos-read` is written. The pages write `_faces/named` beside the groups (`people_named_write`): each named person's groups and the files said not to be them. The helper answers in the groups file with `like`: for each group, the named person whose own faces it is most alike (`faces_like`: the middle one, over the group's faces, of the likeness to that person's three closest faces). On reading it, `people_auto` joins a group at 0.50 or more (`PEOPLE_AUTO`), remembers it in `face_auto`, and says so in Activity; under that it is offered. `face_unjoin` keeps what Separate took apart from being joined again. **Not …** in Search is `person_not` (the person's group, the file): `people_files` leaves that file out however its faces are grouped later.
 
 ### Places: where the footage was shot

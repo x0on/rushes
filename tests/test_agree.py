@@ -119,6 +119,17 @@ class PullFromDrives(unittest.TestCase):
         self.assertIn("lvRow('Faces read'", read("db", "admin.php"))
 
 
+class PersonPage(unittest.TestCase):
+    """A named person opens as one page (0.18.19): what is not them is taken out there; the unnamed list is compact."""
+    def test_the_page_and_its_actions(self):
+        js = read("db", "admin.php")
+        for need in ('data-act="open"', "people.php?person=", "data-act=\"unjoin\"", "data-act=\"notface\"", "data-act=\"add\"", "function ppShut()"):
+            self.assertIn(need, js)
+        self.assertIn("b.disabled = true; b.dataset.was = b.textContent;", js, "a button on the page is grey while it is done")
+        self.assertIn("new: 'Unnamed '", js); self.assertNotIn("'To name '", js, "not a list of things to do")
+        self.assertIn(".pp.small:not(.all) .face:nth-child(n+9) { display: none }", js)
+
+
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over
     sound, and its shots written into the description of whatever is shown (0.13.58 and before)."""

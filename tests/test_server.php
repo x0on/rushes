@@ -612,6 +612,17 @@ check(!empty($r['ok']) && str_starts_with($r['said'], 'Not Ana Ruiz') && $files(
       && isset($door(['action' => 'notfile', 'name' => 'Nobody', 'path' => $pth])['error']),
       'Not <name> on a picture: the file is not listed for that person again, also after the helper writes the groups, and the helper is told');
 check(!empty($door(['action' => 'isfile', 'name' => 'Ana Ruiz', 'path' => $pth])['ok']) && $files(['who' => 'Ana Ruiz']) === $was, 'Put back lists it for them again');
+// 0.18.19: a person's page: their groups (the one named, then the joined), the groups that may be them, and one group out
+$door(['action' => 'name', 'gid' => 2, 'name' => 'Ana Ruiz']);
+$pg = $door([], ['person' => 2]);
+check(($pg['person']['name'] ?? '') === 'Ana Ruiz' && $pg['total'] === 2 && array_column($pg['sections'], 'gid') === [0, 2] && $pg['sections'][0]['first'] && !$pg['sections'][1]['auto']
+      && count($pg['sections'][1]['faces_shown']) >= 1 && array_column($pg['maybe'], 'gid') === [4] && isset($door([], ['person' => 4])['error']),
+      'a person\'s page: the group that was named, each group joined to it, and the groups that may be them too; nobody unnamed has one');
+$u = $door(['action' => 'unjoin', 'gid' => 2]); $pg = $door([], ['person' => 0]);
+check(!empty($u['ok']) && str_starts_with($u['said'], 'Taken out of Ana Ruiz') && $u['undo'] === ['action' => 'name', 'gid' => 2, 'name' => 'Ana Ruiz'] && $pg['total'] === 1
+      && !in_array(2, array_column($pg['maybe'], 'gid'), true) && isset($door(['action' => 'unjoin', 'gid' => 2])['error']),
+      'Remove group on a person\'s page: the group is on its own again, is not offered for them again, and can be undone');
+
 // 0.18.18: a drive's card says how far its photos' faces are read, from what the helper says is left
 $none = people_photos_left('/Volumes/A/Gallery');
 $groups['photos_left'] = ['/Volumes/A/Gallery' => 5, '/Volumes/A/VIDEOS' => 2, '/Volumes/T7/DRONE' => 1];

@@ -3,6 +3,12 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.19
+
+- **A page per person.** In People, **Open** on a named person shows everything under that name on one page, by the group it came in with: the group you named, then each group joined to it, by you or by Rushes. **Remove group** takes a whole wrong group out in one press; the **×** on a face takes out that one face. Both can be undone, and a group removed is not joined to that person again. Before, checking what Rushes had joined to someone meant going through the long list one group at a time.
+- **Maybe also**, at the foot of that page: the groups that look like this person but not enough for Rushes to join by itself. **Add** joins one. So a person is completed from their own page, not by hunting through every unnamed group.
+- **Unnamed**, not "To name": most unnamed groups are passers-by, and a group with no name does nothing and is never in Search. The count is no longer shown in the menu as work waiting. The list is compact: eight small faces a row, the rest on asking, about three times as many groups a screen.
+
 ## 0.18.18
 
 - **Any file in Search can go into a pull**, a photo in a folder of photos and a file on a drive too. Before, a pull took only files inside the archive, so **Add to pull** was missing on everything Rushes reads where it is. The file stays on its drive; the pull says which drive it is on. **Copy to work on**, the list of where the clips are and the files for Premiere, Final Cut and Resolve take it from there. A clip whose drive is not connected is marked and left out of a copy until the drive is back. In the Viewer a pull still keeps to the archive's own files.
