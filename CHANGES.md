@@ -3,6 +3,18 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.21
+
+One word for one thing.
+
+- **Preview**, everywhere. The small copy of a video that plays in Search was a "proxy" in Describe and Setup, a "preview" in the top bar and "a light copy" in between. It is a preview on every page now; "playable" stays for what a video is once it has one.
+- **Rushes**, where pages said "the archive machine": it meant the computer Rushes itself runs on, which makes the previews. The **helper** is the part that copies and describes, and is called only that.
+- **Organize, catalog:** one spelling.
+- **The shelf** is one thing, the folder the departments live in. A department's own folder is no longer called a shelf too.
+- **Buttons of one to three words on every page**, not only in Manage: Setup, Search, Rescue, Reorganize and a pull's page. The check that reads every button now reads every page.
+- **The number on a drive's tab says what it counts** when the mouse rests on it ("58,531 files not in a job folder yet").
+- A new check reads what every page shows and fails on a word Rushes does not use, so the old ones do not come back.
+
 ## 0.18.20
 
 One look for everything of a kind.

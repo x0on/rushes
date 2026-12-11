@@ -1323,16 +1323,16 @@ function render(where) {
     ? '<audio controls preload="none" src="' + asIs(r.path) + '" style="width:100%"></audio><p class="pv-note">Plays the file itself (the original stays where it is).</p>'
     : (r.away ? '<p class="pv-tag" title="The preview is kept on the archive; the full-quality original stays on its drive">Preview · the original is on ' + esc(r.drive) + ', not plugged in</p>' : '') +
       '<div class="pv" data-pv>' + pic + (!st.playing && canPlay ? '<span class="go">▶</span>' : '') + '</div>' +
-      (canPlay ? '<p class="pv-note" data-pvn>' + (st.playing ? 'Loading its proxy from the archive…' : 'Click to play' + (t ? ' from ' + tcode(t) : '') + '.') + '</p>'
-       : noProxy ? '<p class="pv-note" data-pvn>' + (st.making ? '<span class="spin"></span> Making its proxy on this Mac… it plays here as soon as it is ready.'
-                   : 'No proxy yet, so it cannot play here. ' + (RUSHES.mac && pullable(r.path) ? '<button class="plain" data-do="proxy" style="padding:0;color:var(--accent-text);font-weight:600">Make its proxy now</button>'
-                   : RUSHES.viewer ? '' : 'Proxies are made in Manage → Describe.')) + '</p>' : '') +
+      (canPlay ? '<p class="pv-note" data-pvn>' + (st.playing ? 'Loading its preview from the archive…' : 'Click to play' + (t ? ' from ' + tcode(t) : '') + '.') + '</p>'
+       : noProxy ? '<p class="pv-note" data-pvn>' + (st.making ? '<span class="spin"></span> Making its preview on this Mac… it plays here as soon as it is ready.'
+                   : 'No preview yet, so it cannot play here. ' + (RUSHES.mac && pullable(r.path) ? '<button class="plain" data-do="proxy" style="padding:0;color:var(--accent-text);font-weight:600">Make preview</button>'
+                   : RUSHES.viewer ? '' : 'Previews are made in Manage → Describe.')) + '</p>' : '') +
       // The Viewer: how to take a copy away. A page opened from a folder may not save a file itself (the browser
       // plays it instead), so the browser's own player does it: a right click on the video has "Save video as…",
       // and its ⋮ menu has Download. Said where it is needed, by a button and in the right-click menu.
       (!RUSHES.viewer ? ''
        // a browser that can be allowed to read the archive (Chrome, Edge) saves real copies: the preview, or the original, as the person chooses
-       : DLV.can ? '<p class="pv-dl">' + (DLV.preview(r.path) ? '<button class="dlb" data-do="dlp" title="The light copy that plays here: an MP4 any computer opens">Download preview · MP4</button>' : '') +
+       : DLV.can ? '<p class="pv-dl">' + (DLV.preview(r.path) ? '<button class="dlb" data-do="dlp" title="The preview that plays here: an MP4 any computer opens">Download preview</button>' : '') +
            '<button class="dlb" data-do="dlo" title="The file itself, as it is in the archive">Download original · ' + esc((r.ext || (r.name || '').split('.').pop() || '').toUpperCase()) + (r.bytes ? ' · ' + tb(r.bytes) : '') + '</button></p>'
        : canPlay ? '<p class="pv-dl"><button class="dlb" data-do="dl">Download this preview…</button><span data-dln></span></p>'
        : picture ? '<p class="pv-dl">To save this picture: right-click it, then <b>Save image as…</b></p>'
@@ -1352,7 +1352,7 @@ function render(where) {
   quiet(box); box.hidden = false; box.innerHTML = html;
   wire(box, st, where);
   const pv = box.querySelector('[data-pv]');
-  if (keep && pv && canPlay) { pv.innerHTML = ''; pv.onclick = null; pv.appendChild(keep); const n = box.querySelector('[data-pvn]'); if (n) n.textContent = 'Playing its proxy (the original stays where it is).'; }
+  if (keep && pv && canPlay) { pv.innerHTML = ''; pv.onclick = null; pv.appendChild(keep); const n = box.querySelector('[data-pvn]'); if (n) n.textContent = 'Playing its preview (the original stays where it is).'; }
   else { if (keep) quiet({ querySelectorAll: function () { return [keep]; } }); if (st.playing && canPlay) startVideo(box, r.path, t, st); }
 }
 function head(r, big) {
@@ -1414,7 +1414,7 @@ function details(r, cur) {
       (r.recorded ? kv('Recorded', esc(recorded(r.recorded)) + ' <small style="display:inline;text-transform:none;letter-spacing:0">(the camera\'s clock)</small>', true) : '') +
       kv('Camera', esc(r.camera)) + kv('Timecode', esc([r.timecode, r.reel ? 'reel ' + r.reel : ''].filter(Boolean).join(' · '))) +
       kv('Copies', copiesText(r.copies), true) +
-      (r.proxy_at ? kv('Plays from', 'its proxy (downloads and pulls use the original)', true) : '') +
+      (r.proxy_at ? kv('Plays from', 'its preview (downloads and pulls use the original)', true) : '') +
       (r.drive ? kv('Drive', esc(r.drive) + (r.away ? ' &mdash; <b>not plugged in</b>: plug it in to open this file' : ' (plugged in)'), true) : '') +
       kv('Where it lives', esc(short(r.path)), true) +
     '</div></details>';
@@ -1427,8 +1427,8 @@ function startVideo(box, path, t, st) {
   quiet(pv); pv.onclick = null;                      // the picture started it; from here the player's own controls do (a click on Pause is not "play")
   pv.innerHTML = '<video controls autoplay playsinline' + (soundOn() ? '' : ' muted') + (was ? ' poster="' + esc(was.getAttribute('src')) + '"' : '') + ' src="' + esc(playUrl(path)) + (t ? '#t=' + t : '') + '"></video>';
   const v = pv.querySelector('video'); keepSound(v);
-  v.onloadeddata = function () { if (note) note.textContent = 'Playing its proxy' + (t ? ' from ' + tcode(t) : '') + ' (the original stays where it is).'; };
-  v.onerror = function () { if (note) note.textContent = 'No proxy to play yet. Proxies are made in Manage → Describe.'; };
+  v.onloadeddata = function () { if (note) note.textContent = 'Playing its preview' + (t ? ' from ' + tcode(t) : '') + ' (the original stays where it is).'; };
+  v.onerror = function () { if (note) note.textContent = 'No preview to play yet. Previews are made in Manage → Describe.'; };
   // the description and the strip follow what is on screen as it plays
   if (st && st.shots.length) v.ontimeupdate = function () {
     if (!v.isConnected) { quiet({ querySelectorAll: function () { return [v]; } }); return; }   // off the page: silent
@@ -1484,7 +1484,7 @@ const DLV = (function () {
       const d = show('Allow downloads',
         '<p>To save files to your computer, your browser needs your permission to read the archive. This is asked once on this computer.</p>' +
         '<p>In the next window, select the folder named <b>' + esc(rootName()) + '</b> (the one that holds this Viewer) and press <b>Select folder</b>.</p>' +
-        '<div class="vw-go"><button class="btn" data-x="choose">Choose the archive folder</button><button class="ghost" data-x="later">Not now</button><span class="dls" role="status"></span></div>');
+        '<div class="vw-go"><button class="btn" data-x="choose">Choose folder</button><button class="ghost" data-x="later">Not now</button><span class="dls" role="status"></span></div>');
       const said = d.querySelector('.dls');
       d.querySelector('[data-x="later"]').onclick = d.querySelector('[data-x="close"]').onclick = function () { d.close(); done(false); };
       d.querySelector('[data-x="choose"]').onclick = async function () {
@@ -1535,7 +1535,7 @@ const DLV = (function () {
       const d = show('Download “' + pullName + '”', '<p>' + items.length + ' clip' + (items.length === 1 ? '' : 's') + '. Which copies do you want?</p>' +
         '<label class="pick"><input type="radio" name="dlk" value="preview"' + (withPv ? ' checked' : ' disabled') + '> <b>Previews</b><small>Light MP4s any computer opens. ' + withPv + ' of ' + items.length + ' have one' + (withPv < items.length ? '; the others are saved as the original' : '') + '.</small></label>' +
         '<label class="pick"><input type="radio" name="dlk" value="original"' + (withPv ? '' : ' checked') + '> <b>Originals</b><small>The files themselves, as they are in the archive · ' + tb(bytes) + ' in all.</small></label>' +
-        '<div class="vw-go"><button class="btn" data-x="go">Choose where to save…</button><span class="dls"></span></div>');
+        '<div class="vw-go"><button class="btn" data-x="go">Choose where…</button><span class="dls"></span></div>');
       d.querySelector('[data-x="close"]').onclick = function () { d.close(); ok(''); };
       d.querySelector('[data-x="go"]').onclick = function () { ok(d.querySelector('input[name="dlk"]:checked').value); };
     });
@@ -1586,14 +1586,14 @@ function wire(box, st, where) {
       let j;
       try { j = await (await fetch('proxy-one.php', { method: 'POST', body: new URLSearchParams({ p: r.path }) })).json(); }
       catch (e) { j = { error: 'Rushes did not answer (' + e.message + ')' }; }
-      if (j.error) { say('Did not start: ' + j.error); b.disabled = false; b.textContent = 'Make its proxy now'; return; }
-      st.making = true; say('Its proxy is being made on this Mac.'); render(where);
+      if (j.error) { say('Did not start: ' + j.error); b.disabled = false; b.textContent = 'Make preview'; return; }
+      st.making = true; say('Its preview is being made on this Mac.'); render(where);
       const until = Date.now() + 20 * 60 * 1000;
       const look = async function () {
         if (!st.making) return;
         try { const d = await getJSON({ p: r.path, limit: 1 }); const x = d.rows[0];
-              if (x && (x.proxy_at || x.asis === '1')) { KNOWN[x.path] = x; st.row = x; st.making = false; say('Its proxy is ready.'); render(where); return; } } catch (e) {}
-        if (Date.now() > until) { st.making = false; say('Its proxy is taking long: Manage → Describe shows what the proxy maker is doing.'); render(where); return; }
+              if (x && (x.proxy_at || x.asis === '1')) { KNOWN[x.path] = x; st.row = x; st.making = false; say('Its preview is ready.'); render(where); return; } } catch (e) {}
+        if (Date.now() > until) { st.making = false; say('Its preview is taking long: Manage → Describe shows what the preview maker is doing.'); render(where); return; }
         setTimeout(look, 8000);
       };
       setTimeout(look, 8000);
@@ -1605,7 +1605,7 @@ function wire(box, st, where) {
   });
   // the picture is the player: a click plays it there, from the shot shown
   const pv = box.querySelector('[data-pv]');
-  if (pv && !st.playing && box.querySelector('.go')) pv.onclick = function () { st.playing = true; const n = box.querySelector('[data-pvn]'); if (n) n.textContent = 'Loading its proxy from the archive…';
+  if (pv && !st.playing && box.querySelector('.go')) pv.onclick = function () { st.playing = true; const n = box.querySelector('[data-pvn]'); if (n) n.textContent = 'Loading its preview from the archive…';
     startVideo(box, r.path, (shotAt(st) && shotAt(st).kind === 'shot') ? +shotAt(st).start_s : st.t, st); };
   // a shot of the video: shown, and played from there if it is playing
   box.querySelectorAll('[data-shot]').forEach(function (b) {
@@ -1843,7 +1843,7 @@ function pasteRequest() {
       const b = this; b.disabled = true; $('rqSaid').textContent = 'Reading…';
       try {
         const j = await pullPost({ action: 'request', text: $('rqText').value });
-        const miss = j.missing.length ? ' ' + j.missing.length + ' not found in the catalogue: ' + j.missing.join(', ') + '.' : '';
+        const miss = j.missing.length ? ' ' + j.missing.length + ' not found in the catalog: ' + j.missing.join(', ') + '.' : '';
         $('rqText').value = ''; pending = null;
         if (miss) { $('rqSaid').textContent = '✓ ' + j.name + ': ' + j.n + ' clip' + (j.n === 1 ? '' : 's') + '.' + miss; }
         else d.close();
@@ -2022,10 +2022,10 @@ if (RUSHES.premiere) (function () {
 // email: the editor's Rushes reads it (Pulls → Paste a request) and makes the pull, to copy and import as any other.
 if (RUSHES.viewer) (function () {
   const q = $('q'), ph = q.placeholder, bar = $('pullbar');
-  q.disabled = true; q.placeholder = 'Reading the catalogue…';
+  q.disabled = true; q.placeholder = 'Reading the catalog…';
   $('kind').querySelectorAll('option[value="audio"], option[value="project"]').forEach(function (o) { o.remove(); }); drawScope();
   const brand = document.querySelector('.topbar .brand'); if (brand) brand.removeAttribute('href');
-  VIEWER.missing = function (what) { q.placeholder = 'The catalogue is not beside this page'; $('stat').textContent = 'This page reads its lists from _rushes/viewer, beside it on the archive, and "' + what + '" is not there. Open the Viewer from the archive itself, not a copy of it.'; };
+  VIEWER.missing = function (what) { q.placeholder = 'The catalog is not beside this page'; $('stat').textContent = 'This page reads its lists from _rushes/viewer, beside it on the archive, and "' + what + '" is not there. Open the Viewer from the archive itself, not a copy of it.'; };
   VIEWER.ready.then(function (info) {
     q.disabled = false; q.placeholder = ph; q.focus();
     const d = new Date((info.catalogue || info.made) * 1000);
@@ -2033,7 +2033,7 @@ if (RUSHES.viewer) (function () {
       ' · ' + (+info.files).toLocaleString() + ' videos and pictures</span>');
     run();
   });
-  bar.insertAdjacentHTML('beforeend', '<button class="ghost" id="ppClips" title="The clips in this pull">Clips</button>' + (DLV.can ? '<button class="ghost" id="vwDlAll" title="Save every clip of this pull to a folder you choose">Download all…</button>' : '') + '<button class="btn" id="vwSend">Send to an editor…</button><div class="dd" id="ppList" hidden></div>');
+  bar.insertAdjacentHTML('beforeend', '<button class="ghost" id="ppClips" title="The clips in this pull">Clips</button>' + (DLV.can ? '<button class="ghost" id="vwDlAll" title="Save every clip of this pull to a folder you choose">Download all…</button>' : '') + '<button class="btn" id="vwSend">Send to editor…</button><div class="dd" id="ppList" hidden></div>');
   if ($('vwDlAll')) $('vwDlAll').onclick = async function () {
     if (!PULL) return;
     const d = await (await fetch('/db/pulls.php?p=' + encodeURIComponent(PULL.slug))).json();

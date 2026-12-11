@@ -40,7 +40,7 @@ check($r && str_contains($r['title'], 'rebuilding its disks: 23.4% done, about 8
 $r = raid_said("md1 : active raid5 sdh3[8] sda3[0]\n      54613148160 blocks [8/7] [UUUUUU_U]\n" . $sys13);
 check($r && $r['title'] === 'A disk is missing from the NAS (md1)', 'a data array missing a disk is said');
 check(raid_said("md1 : active raid5 sdh3[8] sda3[0]\n      54613148160 blocks [8/8] [UUUUUUUU]\n" . $sys13) === null, 'a healthy one says nothing, and the system arrays\' empty slots are not a missing disk');
-check(count($s['repeats'] ?? []) === 5 && $s['repeats'][0][0] === 'The runner on the archive machine', 'Overview lists what runs by itself (rule 5)');
+check(count($s['repeats'] ?? []) === 5 && $s['repeats'][0][0] === 'The runner on the computer Rushes runs on', 'Overview lists what runs by itself (rule 5)');
 check($s['copy']['phase'] === 'copying' && $s['copy']['rate'] === 100 && $s['copy']['file'] === 'A001.MXF', 'live helper detail comes through');
 check($s['transfer'] && $s['transfer']['folders'] === 1, 'the saved transfer comes through beside it');
 check($s['recent'] === [], 'Activity (with people\'s names) is not handed to anyone who is not signed in');

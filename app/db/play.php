@@ -37,7 +37,7 @@ if ($one && isset(AS_IS[strtolower((string)$one['ext'])])) {
 $st = db()->prepare('SELECT f.path, m.asis FROM files f JOIN media m ON m.file_id = f.id WHERE f.path = ? AND m.proxy_at');
 $st->bindValue(1, $path);
 $row = $st->execute()->fetchArray(SQLITE3_ASSOC);
-if (!$row) nope(404, 'No proxy for this file yet.');
+if (!$row) nope(404, 'No preview for this file yet.');
 
 // the archive's own under PROXIES; a kept drive's on the archive too (_rushes/previews), so it plays unplugged
 $proxy = preview_of($row['path']);
@@ -49,7 +49,7 @@ if ($real === false && $row['asis'] === '1') {                 // the original p
     $real = realpath($row['path']);
     $top = $drive ? realpath(kept_drive_of($row['path'])['root']) : realpath($root);
     if ($real === false || !$top || !str_starts_with($real, $top . '/') || !is_file($real)) nope(404, 'The file is not there (is its drive plugged in?).');
-} elseif ($real === false || !$home || !str_starts_with($real, $home . '/') || !is_file($real)) nope(404, 'The proxy is not on the archive.');
+} elseif ($real === false || !$home || !str_starts_with($real, $home . '/') || !is_file($real)) nope(404, 'The preview is not on the archive.');
 
 send:
 $size = filesize($real);

@@ -142,9 +142,11 @@ class SameLook(unittest.TestCase):
     def test_no_button_is_a_sentence(self):
         """A button is one to three words; what it does is said beside it or in its title. Every button written
         out in Manage is read; the few that carry a name or a number are made in script and are not."""
-        import re
-        long = [t for t in re.findall(r"<button\b[^>]*>([^<>{}$'+]{3,80})</button>", read("db", "admin.php"))
-                if len(re.sub(r"&\w+;|[→›‹▸…]", " ", t).split()) > 3]
+        import re, glob, os
+        long = []                                     # every page (0.18.21; Manage only, before)
+        for f in sorted(glob.glob(os.path.join(APP, "*.php")) + glob.glob(os.path.join(APP, "db", "*.php"))):
+            long += [os.path.basename(f) + ": " + t for t in re.findall(r"<button\b[^>]*>([^<>{}$'+]{3,80})</button>", open(f, encoding="utf-8").read())
+                     if len(re.sub(r"&\w+;|[→›‹▸▶…]", " ", t).split()) > 3]
         self.assertEqual(long, [], "a button is not an explanation")
 
 

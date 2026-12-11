@@ -102,7 +102,7 @@ $aname  = $S['archive']['label'] ?? 'Archive';
 <div class="app"><main class="work"><div class="ing">
   <div class="ing-h"><h1>Bring in a shoot</h1></div>
   <div class="card" style="max-width:620px">
-    <h2><span>First /</span> Set up how the archive is organised</h2>
+    <h2><span>First /</span> Set up how the archive is organized</h2>
     <p class="note" style="margin:0 0 14px;font-size:13.5px">Before the first shoot comes in, Rushes needs
       your list of <?= htmlspecialchars(strtolower(shelf_word(true))) ?> &mdash; the shelves every shoot goes on &mdash;
       and which folder in the archive they live in<?= !shelf_chosen() && departments() ? ' (the list is there; the folder is not chosen yet)' : '' ?>. It takes a couple of minutes,
@@ -298,7 +298,7 @@ function paintSource() {
     // Built in: the archive machine starts it by itself; on a Mac it is Rushes Helper.
     $('srcMeta').innerHTML = 'Cards plugged into ' + esc(where) + ' show up here once it is. ' +
       (HELPER.external ? 'Open Rushes Helper on ' + esc(where) + ' and check “Run in the background” is on (Setup → 04 Helper has the details).'
-                       : 'The archive machine starts it again by itself within a minute; if it does not, see Setup → 04 Helper.');
+                       : 'Rushes starts it again by itself within a minute; if it does not, see Setup → 04 Helper.');
     paintDays(); return canStart();
   }
   if (!list.length) {

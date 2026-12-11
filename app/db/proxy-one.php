@@ -18,11 +18,11 @@ $st = db()->prepare("SELECT path FROM files WHERE path = ? AND kind = 'video'");
 $st->bindValue(1, $path);
 if (!$st->execute()->fetchArray()) $no(404, 'Not a video Rushes knows.');
 $root = rtrim(archive_dir(), '/');
-if (!str_starts_with($path, "$root/")) $no(400, 'Only videos in the archive have proxies.');
+if (!str_starts_with($path, "$root/")) $no(400, 'Only videos in the archive have previews.');
 $rel = substr($path, strlen($root) + 1);
 if (in_array('..', explode('/', $rel), true) || preg_match('/[\t\r\n\0]/', $rel)) $no(400, 'Not a path Rushes can ask for.');   // any other name is asked for as it is (runner.py rel_folder)
 $q = web_dir() . '/queue';
 if (!is_dir($q)) @mkdir($q, 0777, true);
 if (@file_put_contents("$q/" . date('Ymd-His') . '-one.job', "ACTION=proxy-build\nQUERY=$rel\n") === false)
-    $no(500, 'Could not ask the archive machine: its queue folder is not writable.');
+    $no(500, 'Could not ask Rushes: its queue folder is not writable.');
 echo json_encode(['ok' => 'asked', 'file' => basename($path)]);

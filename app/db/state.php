@@ -92,8 +92,8 @@ $JOB_WORDS = [
     'apply' => 'Removing duplicate copies', 'undo' => 'Putting copies back', 'verify' => 'Checking removed copies',
     'empty' => 'Deleting Recently Removed', 'holding' => 'Measuring Recently Removed', 'df' => 'Measuring free space',
     'cacheclean' => 'Moving cache files aside', 'cache-undo' => 'Putting cache files back', 'bring-out' => 'Taking a folder that was brought in off its drive', 'bring-back' => 'Putting files back on their drive',
-    'proxy-plan' => 'Counting videos without proxies', 'proxy-build' => 'Making proxies', 'proxy-remake' => 'Making proxies again',
-    'proxy-stop' => 'Stopping proxies', 'proxy-test' => 'Testing proxy quality', 'gpu-test' => 'Testing the video chip',
+    'proxy-plan' => 'Counting videos without previews', 'proxy-build' => 'Making previews', 'proxy-remake' => 'Making previews again',
+    'proxy-stop' => 'Stopping previews', 'proxy-test' => 'Testing preview quality', 'gpu-test' => 'Testing the video chip',
     'organize-undo' => 'Undoing the old layout', 'rescue-scan' => 'Looking for broken files', 'rescue-apply' => 'Rescuing broken files', 'reset-breaker' => 'Trying the archive again',
 ];
 $jobWords = fn(string $j) => $JOB_WORDS[$j] ?? ucfirst(str_replace('-', ' ', $j));
@@ -392,7 +392,7 @@ $exposed = array_filter(array_map('trim', @file("$WEB/exposed.txt") ?: []));
 if ($exposed)
     $c[] = ['level' => 'bad', 'title' => 'Anyone on your network can download ' . implode(', ', $exposed),
         'body' => 'This machine\'s web server ignores the .htaccess file that forbids it. '
-            . (array_intersect($exposed, ['rushes.sqlite', 'db-copy.sqlite']) ? 'The database is the whole catalogue: every path, description and pull. ' : '')
+            . (array_intersect($exposed, ['rushes.sqlite', 'db-copy.sqlite']) ? 'The database is the whole catalog: every path, description and pull. ' : '')
             . 'Turn on .htaccess in the web server\'s settings, or move the database out of the Web folder: INSTALL.md → Keeping the database private.'];
 if (is_readable("$WEB/db-damaged.txt"))
     $c[] = ['level' => 'bad', 'title' => 'The database did not pass its daily check',
@@ -430,7 +430,7 @@ if ($sw = scripts_waiting()) {
 // The QNAP's scratch space (/tmp) is small and shared with the system.
 if (preg_match('/(\d+)%/', (string)@file_get_contents("$WEB/tmp-disk.txt"), $tm) && (int)$tm[1] >= 80)
     $c[] = ['level' => 'warn', 'title' => 'The system scratch space is ' . $tm[1] . '% full',
-        'body' => 'That is /tmp on the archive machine, not the archive. Rushes does not keep anything there, but the system does; if it fills, odd errors follow.',
+        'body' => 'That is /tmp on the computer Rushes runs on, not the archive. Rushes does not keep anything there, but the system does; if it fills, odd errors follow.',
         'act' => null];
 
 // How many copies each file has (the helper looks once a week; copies.php).
@@ -473,7 +473,7 @@ function tb(int $b): string {
 // last did its work, and whether it stopped. Read from files on Web only.
 $hv = helper_volumes();
 $repeats = [
-    [on_mac() ? 'The minute\'s work, inside the Rushes app' : 'The runner on the archive machine', 'every minute; does nothing when there is nothing to do'
+    [on_mac() ? 'The minute\'s work, inside the Rushes app' : 'The runner on the computer Rushes runs on', 'every minute; does nothing when there is nothing to do'
         . (($ld = explode("\t", trim((string)@file_get_contents("$WEB/load.txt")))) && count($ld) === 3
            ? " · last turn {$ld[2]} s, machine load {$ld[1]} (1, 5, 15 min)" : ''), $alive,
         $stopped ? 'stopped — nothing runs until Start' : ($runner_ok ? 'ok' : 'bad'),

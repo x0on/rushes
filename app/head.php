@@ -138,13 +138,14 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
   // ── a drive: everything Rushes can do to it, in one place (its page, its bar, its right-click menu) ──
   var DRV_SVG = <?= json_encode(['archive' => icon('archive', 1.6), 'nas' => icon('server', 1.6), 'drive' => icon('drive', 1.6), 'card' => icon('card', 1.6), 'photos' => icon('project', 1.6)]) ?>;      // photos: as on its card (0.18.20: the menu showed a drive)
   window.driveIcon = function (x) { return DRV_SVG[x.kind] || DRV_SVG.drive; };
-  window.driveKind = function (x) { return { archive: 'the archive', nas: 'network share (NAS)', drive: 'drive plugged in', card: 'card', photos: 'folder of photos' }[x.kind] || ''; };
+  window.driveKind = function (x) { return { archive: 'the archive', nas: 'network share', drive: 'drive plugged in', card: 'card', photos: 'folder of photos' }[x.kind] || ''; };
   // [id, words, where, how many want you]: only what can be done to this drive
   window.driveTabs = function (x, s) {
     var r = encodeURIComponent(x.root || x.path), arch = x.kind === 'archive', h = (s && s.health) || {};
     var t = [['overview', 'Overview', '/db/admin.php#drive=' + r, 0], ['tidy', 'Tidy up', '/structure.php?drive=' + r + '#tidy', 0]];
-    if (arch) t.push(['filein', 'File in', '/structure.php#filein', x.levels && x.levels.wait ? x.levels.wait.n : 0],
-                     ['rescue', 'Rescue', '/rescue.php', h.broken || 0]);
+    // the number on a tab says what it counts (0.18.21: a bare 58,531 said nothing)
+    if (arch) t.push(['filein', 'File in', '/structure.php#filein', x.levels && x.levels.wait ? x.levels.wait.n : 0, 'files not in a job folder yet'],
+                     ['rescue', 'Rescue', '/rescue.php', h.broken || 0, 'broken files']);
     t.push(['dup', 'Duplicates', '/db/admin.php#dup=' + r, 0]);
     if (arch) t.push(['cache', 'Cache', '/db/admin.php#cache', 0]);
     t.push(['copy', arch ? 'Back up' : 'Copy', '/db/admin.php#copy=' + r, 0]);
@@ -170,7 +171,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
       var x = window.driveOf(s, el._db.root); if (!x) return; tab = el._db.tab;
       var e = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
       el.innerHTML = '<div class="dbar"><span class="dn">' + window.driveIcon(x) + e(x.name) + ' <small>' + e(window.driveKind(x)) + '</small></span><nav>' +
-        window.driveTabs(x, s).map(function (t) { return '<a href="' + t[2] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] + (t[3] ? '<b>' + t[3].toLocaleString() + '</b>' : '') + '</a>'; }).join('') +
+        window.driveTabs(x, s).map(function (t) { return '<a href="' + t[2] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] + (t[3] ? '<b title="' + t[3].toLocaleString() + ' ' + (t[4] || '') + '">' + t[3].toLocaleString() + '</b>' : '') + '</a>'; }).join('') +
         '</nav><a class="back" href="/db/admin.php#overview">All drives</a></div>';
     };
     if (window.topState) draw(window.topState);
@@ -253,7 +254,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
   <?= $m('Activity', '/db/admin.php#activity', 'activity') ?><?= $m('Setup', '/setup.php') ?>
   <div class="mnav-foot">
     <button type="button" id="mTheme">Light or dark</button>
-    <button type="button" id="mWho" onclick="document.getElementById('hMenu').click(); document.getElementById('hWho').click()">Your name, for Activity</button>
+    <button type="button" id="mWho" onclick="document.getElementById('hMenu').click(); document.getElementById('hWho').click()" title="Your name, so Activity can say who did what">Your name</button>
     <form method="post" action="/db/admin.php"><button name="_signout" value="1" type="submit">Sign out</button></form>
   </div>
 </nav>
