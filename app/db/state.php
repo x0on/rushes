@@ -525,7 +525,8 @@ foreach ($hv['vols'] as $dv) {
             'roles' => array_values(array_unique($droles)), 'now' => $dnow,
             'files' => $tot['roots'][$root][0] ?? null, 'bytes' => $tot['roots'][$root][1] ?? null];
     // the card's three levels, and the drive's page (db/drive.php): only for what Search covers
-    if (isset($tot['roots'][$root])) { $one['root'] = $root; $one['levels'] = drive_levels($root)['total']; $one['source'] = $seenSrc[$root] ?? ''; }
+    if (isset($tot['roots'][$root])) { $one['root'] = $root; $one['levels'] = drive_levels($root)['total']; $one['source'] = $seenSrc[$root] ?? '';
+                                       require_once __DIR__ . '/people.php'; $one['faces_left'] = people_photos_left($root); }      // 0.18.20: on every card, as on a folder of photos'
     // its switch: kept playable and described by itself (prepare.php, prepare_auto), and the folders left out of that
     if (isset($one['levels'])) {
         require_once __DIR__ . '/prepare.php';

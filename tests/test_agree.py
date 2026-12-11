@@ -116,7 +116,7 @@ class PullFromDrives(unittest.TestCase):
         self.assertIn("const pullable = function (p) { return !RUSHES.viewer ||", js, "in Rushes: every file; the Viewer keeps to the archive's")
         self.assertIn("function inPull(path) { return IN.has(relOf(path)); }", js); self.assertNotIn("replace(ROOT, '') })", js)
         self.assertIn("is not connected: left out of copies until it is back", read("pull.php"))
-        self.assertIn("lvRow('Faces read'", read("db", "admin.php"))
+        self.assertIn("lvHas('Faces read'", read("db", "admin.php"))
 
 
 class PersonPage(unittest.TestCase):
@@ -128,6 +128,24 @@ class PersonPage(unittest.TestCase):
         self.assertIn("b.disabled = true; b.dataset.was = b.textContent;", js, "a button on the page is grey while it is done")
         self.assertIn("new: 'Unnamed '", js); self.assertNotIn("'To name '", js, "not a list of things to do")
         self.assertIn(".pp.small:not(.all) .face:nth-child(n+9) { display: none }", js)
+
+
+class SameLook(unittest.TestCase):
+    """One look for every drive, and buttons of one to three words (0.18.20)."""
+    def test_every_card_has_the_same_lines(self):
+        js = read("db", "admin.php")
+        self.assertIn("lvHas('Videos playable', L.p, L.v) + lvHas('Videos described', L.d, L.v) + lvHas('Photos described', L.id, L.i)", js)
+        self.assertNotIn("x.kind === 'photos' ? lvRow(", js, "no card has lines of its own")
+        self.assertNotIn("waiting to be filed", js); self.assertIn("files not in a job folder yet", js)
+        self.assertIn("'photos' => icon('project', 1.6)", read("head.php"), "the menu shows a folder of photos as its card does")
+
+    def test_no_button_is_a_sentence(self):
+        """A button is one to three words; what it does is said beside it or in its title. Every button written
+        out in Manage is read; the few that carry a name or a number are made in script and are not."""
+        import re
+        long = [t for t in re.findall(r"<button\b[^>]*>([^<>{}$'+]{3,80})</button>", read("db", "admin.php"))
+                if len(re.sub(r"&\w+;|[→›‹▸…]", " ", t).split()) > 3]
+        self.assertEqual(long, [], "a button is not an explanation")
 
 
 class Players(unittest.TestCase):

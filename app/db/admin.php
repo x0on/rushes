@@ -119,9 +119,9 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .hctl details[open] > summary { margin-bottom: 2px }
   .drv-c.open { cursor: pointer } .drv-c.open:hover { border-color: var(--muted) }
   .lvs { margin-top: 8px; display: grid; gap: 3px }
-  .lv { display: grid; grid-template-columns: 74px 1fr 64px; gap: 8px; align-items: center; font-size: 11.5px; color: var(--muted) }
+  .lv { display: grid; grid-template-columns: 112px 1fr 48px; white-space: nowrap; gap: 8px; align-items: center; font-size: 11.5px; color: var(--muted) }
   .lv i { height: 4px; border-radius: 2px; background: var(--raised); overflow: hidden } .lv i b { display: block; height: 100%; background: var(--ok) }
-  .lv em { font-style: normal; text-align: right; color: var(--fg) }
+  .lv em { font-style: normal; text-align: right; color: var(--fg) } .lv.off em { color: var(--muted) }
   .drv-c .more { font-size: 11.5px; color: var(--muted); margin-top: 6px }
   .hl > div { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; align-items: center; padding: 9px 14px; border-top: 1px solid var(--line-soft); font-size: 13px }
   .hico { width: 17px; height: 17px; align-self: center; color: var(--ok) } .hico svg { width: 17px; height: 17px; display: block }
@@ -364,7 +364,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
           <details class="panel" style="margin-top:14px" id="brDoneBox" hidden>
             <summary style="padding:10px 14px;cursor:pointer"><b id="brDoneSum">Copied</b> <span class="note" id="brDoneHint"></span></summary>
             <div id="brDone"></div>
-            <div class="btns" style="padding:10px 14px" id="brBackRow" hidden><button class="btn quiet" id="brBack" type="button" data-job="bring-back" data-doing="putting back…">Put back what was taken off the drive</button><span class="note" id="brBackSaid"></span></div>
+            <div class="btns" style="padding:10px 14px" id="brBackRow" hidden><button class="btn quiet" id="brBack" type="button" data-job="bring-back" data-doing="putting back…" title="Put back on the drive what Remove from the drive took off it">Put back</button><span class="note" id="brBackSaid"></span></div>
           </details>
           <div id="rrBring"></div>
         </div>
@@ -725,7 +725,7 @@ foreach (watchers() as $k => $w) {
     <div class="panel" id="relink" style="margin-top:14px"><header><b>Edit projects after a tidy-up</b><?= $tip('A tidy-up moves footage, so a project that used it opens with "media offline". Choose the project here and Rushes points every clip at where the tidy-up put it, from the record of every move. You get a copy, "name (relinked)"; the file you chose is not changed. It is read on this computer: only the file paths written in it are sent to Rushes, never the project. — Premiere: the project itself (.prproj). Final Cut Pro: export the library or event as XML (.fcpxml), relink it here, and import the copy. DaVinci Resolve: export the timeline as FCPXML or as XML, relink it here, and import the copy.') ?></header><div style="padding:14px">
       <p class="note" style="margin:0 0 10px;color:var(--fg)">Points a project&rsquo;s clips at where a tidy-up put them. You get a copy; the file you chose is not changed.</p>
       <div class="btns">
-        <button class="btn" type="button" id="rlGo">Choose a project or an XML&hellip;</button>
+        <button class="btn" type="button" id="rlGo" title="A Premiere project, or an XML from Final Cut or Resolve">Choose file&hellip;</button>
         <input type="file" id="rlPick" accept=".prproj,.fcpxml,.xml" hidden>
       </div>
       <p class="note" id="rlSaid" style="margin:10px 0 0"></p>
@@ -953,7 +953,7 @@ async function loadPlaces() {
   $('plNamed').innerHTML = d.named.map(function (x) {
     return '<div class="br-row"><span class="nm"><b>' + esc(x.name) + '</b> <small>' + num(x.n) + ' file' + (x.n === 1 ? '' : 's') + (x.spots > 1 ? ' · ' + x.spots + ' spots' : '') + '</small></span>' +
       '<a class="btn quiet" href="find.php?q=' + encodeURIComponent(x.name) + '">Find in Search</a>' +
-      '<button class="btn quiet" type="button" data-forget="' + esc(x.name) + '">Take the name off</button></div>'; }).join('');
+      '<button class="btn quiet" type="button" data-forget="' + esc(x.name) + '" title="The spot has no name again, and is not in Search by it. The footage is untouched">Remove name</button></div>'; }).join('');
   $('plSum').textContent = d.spots.length ? d.spots.length + (d.spots.length === 300 ? '+' : '') + ' spot' + (d.spots.length === 1 ? '' : 's') : '';
   $('plSpots').innerHTML = d.spots.length ? d.spots.map(function (x, i) {
     return '<div class="br-row" style="align-items:flex-start">' +
@@ -2082,7 +2082,7 @@ function jobPanel(j, r) {
       return '<div class="row"><span class="nm">' + esc(x.when) + ' · ' + esc(kinds[x.kind] || x.kind) +
         '<small>' + (x.files ? x.files.toLocaleString() + ' copied, ' + tb(x.bytes) : '') + (x.note ? (x.files ? ' · ' : '') + esc(x.note) : '') + '</small></span></div>'; }).join('') + '</details>' : '') +
     '<div class="btns"><button class="btn" type="button" data-now="' + esc(j.id) + '" data-to="' + esc(to) + '"' + (j.due ? ' disabled' : '') + '>' + (arch ? 'Back up now' : 'Copy again now') + '</button>' +
-    '<button class="btn quiet" type="button" data-off="' + esc(j.id) + '" data-to="' + esc(to) + '">' + (arch ? 'Turn off' : 'Take off the list') + '</button></div></div></div>';
+    '<button class="btn quiet" type="button" data-off="' + esc(j.id) + '" data-to="' + esc(to) + '">' + (arch ? 'Turn off' : 'Remove') + '</button></div></div></div>';
 }
 async function cpAsk(action, extra, btn, what, was) {
   was = String(was).replace(/^Sure\? /, '');
@@ -2141,9 +2141,14 @@ $('cpGo').onclick = function () {
 // Overview → Drives: an icon for what each is (the archive, a NAS share, a drive, a card), how full,
 // and what Rushes does with it, so plugging one in shows at once
 const DRV_ICON = <?= json_encode(['archive' => icon('archive', 1.6), 'nas' => icon('server', 1.6), 'drive' => icon('drive', 1.6), 'card' => icon('card', 1.6), 'photos' => icon('project', 1.6)]) ?>;
-const DRV_KIND = { archive: 'the archive', nas: 'network share (NAS)', drive: 'drive plugged in', card: 'card', photos: 'folder of photos' };
+const DRV_KIND = { archive: 'the archive', nas: 'network share', drive: 'drive plugged in', card: 'card', photos: 'folder of photos' };
+// Under a drive's name, the same two things on every card (0.18.20): what it is, and what Rushes does with it
+function drvHow(x) {
+  return DRV_KIND[x.kind] + ' · ' + (x.kind === 'archive' ? 'everything is kept here' : x.kind === 'photos' ? 'read where it is, every night'
+    : x.roles.indexOf('In Search') >= 0 ? 'read where it is' : x.roles.indexOf('To copy from') >= 0 ? 'copied into the archive' : 'not used yet');
+}
 function drvMeter(x) {
-  if (!x.total) return '<div class="sp">' + (x.kind === 'photos' ? 'read where it is · looked at every night' : x.kind === 'nas' ? 'size not reported by the share' : 'size not reported') + '</div>';
+  if (!x.total) return '<div class="sp">' + (x.kind === 'photos' ? 'a folder: it has no size of its own' : x.kind === 'nas' ? 'size not reported by the share' : 'size not reported') + '</div>';
   const used = Math.round((x.total - x.free) / x.total * 100);
   return '<div class="meter"><i class="' + (used >= 90 ? 'full' : used >= 80 ? 'hot' : '') + '" style="width:' + used + '%"></i></div>' +
     '<div class="sp">' + tb(x.free) + ' free of ' + tb(x.total) + (used >= 80 ? ' · ' + used + '% full' : '') + '</div>';
@@ -2155,17 +2160,18 @@ const pct = function (a, b) { return b ? (a >= b ? 100 : Math.floor(a / b * 100)
 function lvRow(lab, val, p) {
   return '<div class="lv"><span>' + lab + '</span><i><b style="width:' + p + '%"></b></i><em>' + val + '</em></div>';
 }
+function lvHas(lab, part, all) { return all ? lvRow(lab, pct(part, all) + '%', pct(part, all)) : lvRow(lab, 'none', 0).replace('class="lv"', 'class="lv off"'); }
 function drvLevels(x, brief) {
   const L = x.levels; if (!L) return '';
   return '<div class="lvs">' +
     (brief ? '' : lvRow('Searchable', x.now ? 'listing…' : L.n ? '✓' : '—', x.now ? 50 : L.n ? 100 : 0)) +
     // a folder of photos: what matters is how many of its photos are described (its videos, if any, after)
-    (x.kind === 'photos' ? lvRow('Photos described', L.i ? pct(L.id, L.i) + '%' : 'no photos yet', pct(L.id, L.i)) + (L.v ? lvRow('Videos described', pct(L.d, L.v) + '%', pct(L.d, L.v)) : '') +
-      // the faces of its described photos, read on the photo itself (0.18.17); the line is there once the helper says how many wait
-      (L.id && x.faces_left != null ? lvRow('Faces read', pct(Math.max(0, L.id - x.faces_left), L.id) + '%', pct(Math.max(0, L.id - x.faces_left), L.id)) : '') + '</div>' : '') +
-    (x.kind === 'photos' ? '' :
-    lvRow('Playable', L.v ? pct(L.p, L.v) + '%' : 'no videos', pct(L.p, L.v)) +
-    lvRow('Described', L.v ? pct(L.d, L.v) + '%' : 'no videos', pct(L.d, L.v)) + '</div>');
+    // The same four lines on every card, in the same order (0.18.20): the archive showed two, for videos only, and a
+    // folder of photos three others, so no two cards could be read side by side. A kind the drive has none of says "none".
+    // Faces: of the files described, how many have had their faces read (a photo's on the photo itself, 0.18.17; a
+    // video's as it is described); said once the helper tells how many photos wait.
+    lvHas('Videos playable', L.p, L.v) + lvHas('Videos described', L.d, L.v) + lvHas('Photos described', L.id, L.i) +
+    (x.faces_left == null ? '' : lvHas('Faces read', Math.max(0, (L.d || 0) + (L.id || 0) - x.faces_left), (L.d || 0) + (L.id || 0))) + '</div>';
 }
 // ── the drive's switch: keep it playable and described by itself (analyze.php, action auto) ──
 // On, every folder of the drive that has videos goes on the list by itself, folders made later too. Off until
@@ -2177,7 +2183,7 @@ function autoSwitch(x, d) {
   const said = autoSaid[x.path] ? '<div class="note" style="margin-top:4px">' + esc(autoSaid[x.path]) + '</div>' : '';
   return '<div class="more auto">' + (x.auto
     ? '<span class="ok" style="color:var(--ok)">✓ Kept playable and described</span> · <button class="lnk" type="button" data-auto="' + esc(x.path) + '" data-on="0">Turn off</button>'
-    : '<button class="btn quiet" type="button" data-auto="' + esc(x.path) + '" data-on="1">Keep playable and described</button>') + said + '</div>';
+    : '<button class="btn quiet" type="button" data-auto="' + esc(x.path) + '" data-on="1" title="Rushes keeps everything on it playable and described by itself, as files arrive">Keep described</button>') + said + '</div>';
 }
 async function autoSet(x, on, b) {
   if (!x) return;
@@ -2201,7 +2207,7 @@ function openDrive(x) {
   if (!x) return;
   drv = Object.assign({}, x, { in: '' }); dctx = drv; drvOffered = null; drvPrep = null; show('drive'); window.scrollTo(0, 0);
 }
-// The drive's health: what is running on it (with Stop), broken files, files waiting to be filed, editing cache,
+// The drive's health: what is running on it (with Stop), broken files, files not in a job folder yet, editing cache,
 // Recently Removed, duplicates; each a line with its count and the place it is looked after.
 function drawHealth() {
   if (!drv || !window.lastState) return;
@@ -2221,7 +2227,7 @@ function drawHealth() {
     if (!h.looked) html += row('warn', '?', 'broken files: not looked for yet', '/rescue.php', 'Look');
     else if (h.broken) html += row('bad', n(h.broken), 'broken files (' + n(h.sure) + ' ready to rescue) · looked ' + esc(whenWords(h.looked)), '/rescue.php', 'Rescue');
     else fine.push('no broken files (looked ' + esc(whenWords(h.looked)) + ')');
-    if (w && w.n) html += row('warn', n(w.n), 'files waiting to be filed · ' + tb(w.b), '/structure.php#filein', 'File in'); else fine.push('nothing waiting to be filed');
+    if (w && w.n) html += row('warn', n(w.n), 'files not in a job folder yet · ' + tb(w.b), '/structure.php#filein', 'File in'); else fine.push('every file is in a job folder');
     if (h.junk && h.junk.n) html += row('warn', n(h.junk.n), 'editing cache files · ' + tb(h.junk.b) + ', rebuilt by the editing software by itself', '/db/admin.php#cache=' + r, 'Cache'); else fine.push('no editing cache');
     if (h.hold) html += row('warn', tb(h.hold), 'in Recently Removed · space comes back with Delete All', '/db/admin.php#cache=' + r, 'Recently Removed'); else fine.push('Recently Removed is empty');
   }
@@ -2298,7 +2304,7 @@ async function loadDrive(fresh) {
     if (out) return '<span class="dim">left out</span> · <button class="lnk" data-dv="out" data-on="0" data-f="' + esc(rel) + '">Put back</button>';
     if (on === 'yes') return '<span class="dim">on the list</span> · <button class="lnk" data-dv="first" data-f="' + esc(rel) + '">Do this first</button>' + leave;
     if (on === 'part') return '<span class="dim">partly on the list</span>';
-    return '<button class="lnk" data-dv="prep" data-f="' + esc(rel) + '">Make previews and descriptions</button>' + leave;
+    return '<button class="lnk" data-dv="prep" data-f="' + esc(rel) + '" title="Makes previews of its videos and describes them, once">Describe it</button>' + leave;
   };
   const where = top ? drv.name : drv.in;
   const keptHere = !kept ? '' : prepOk ? ' Its previews are kept on the archive, so they play even when this drive is unplugged; nothing is written on the drive.'
@@ -2310,7 +2316,7 @@ async function loadDrive(fresh) {
     lv('Playable', T.v ? pct(T.p, T.v) + '%' : 'No videos', pct(T.p, T.v),
       T.v ? n(T.p) + ' of ' + n(T.v) + ' videos' : 'Nothing here to make previews of.',
       'A video is playable when it plays in Search: a light preview of it was made, or it plays as it is.' + keptHere,
-      prepOk && (!top || !arch) && (T.v > T.p || T.v > T.d) ? '<button class="btn quiet" data-dv="prep" data-f="' + esc(prepAt(drv.in)) + '">Make previews and descriptions</button>'
+      prepOk && (!top || !arch) && (T.v > T.p || T.v > T.d) ? '<button class="btn quiet" data-dv="prep" data-f="' + esc(prepAt(drv.in)) + '" title="Makes previews of its videos and describes them, once">Describe it</button>'
         : arch && T.v > T.p ? '<p>Pick folders below: each goes on the list, previews first, then descriptions.</p>' : '') +
     lv('Described', T.v ? pct(T.d, T.v) + '%' : 'No videos', pct(T.d, T.v),
       T.v ? n(T.d) + ' of ' + n(T.v) + ' videos' : 'Nothing here to describe.',
@@ -2325,7 +2331,7 @@ async function loadDrive(fresh) {
     return ' / ' + (i === all.length - 1 ? '<b>' + esc(part) + '</b>' : '<a href="#" data-in="' + esc(all.slice(0, i + 1).join('/')) + '">' + esc(part) + '</a>');
   }).join('');
   const rows = r.folders.filter(function (f) { return f.name !== ''; }), loose = r.folders.find(function (f) { return f.name === ''; });
-  $('dvFolders').innerHTML = (w && w.n ? '<div class="banner warn" style="margin:0 0 10px"><div class="txt"><b>' + n(w.n) + ' files waiting to be filed · ' + tb(w.b) +
+  $('dvFolders').innerHTML = (w && w.n ? '<div class="banner warn" style="margin:0 0 10px"><div class="txt"><b>' + n(w.n) + ' files not in a job folder yet · ' + tb(w.b) +
       '</b><br>Copied in, not on the archive\'s shelf yet. Tidy up shows where each folder goes, and moves nothing until you say so.</div>' +
       '<a class="btn" href="/structure.php">Tidy up</a></div>' : '') +
     (!rows.length ? '<div class="note">' + (loose ? n(loose.n) + ' files, no folders.' : 'Nothing in Search here.') + '</div>' :
@@ -2334,7 +2340,7 @@ async function loadDrive(fresh) {
       const path = (drv.in ? drv.in + '/' : '') + f.name;
       const bar = function (a) { return f.v ? pct(a, f.v) + '%<span class="pc"><b style="width:' + pct(a, f.v) + '%"></b></span>' : '<span class="dim">—</span>'; };
       return '<tr' + (f.is === 'waiting' ? ' class="wait"' : '') + '><td><a href="#" data-in="' + esc(path) + '">' + esc(f.name) + '</a>' +
-          (f.is === 'waiting' ? ' <small>waiting to be filed</small>' : '') + '</td>' +
+          (f.is === 'waiting' ? ' <small>not in a job folder yet</small>' : '') + '</td>' +
         '<td class="n">' + n(f.n) + '</td><td class="n">' + tb(f.b) + '</td><td class="n">' + bar(f.p) + '</td><td class="n">' + bar(f.d) + '</td>' +
         '<td class="n">' + folderActs(prepAt(path), prepOk && f.v && (f.p < f.v || f.d < f.v)) + '</td></tr>';
     }).join('') + '</tbody></table>' +
@@ -2371,7 +2377,7 @@ async function loadDrive(fresh) {
   // the rare and the heavy, under ⋯
   $('dvActs').innerHTML =
     (isSrc && !arch ? '<button class="btn quiet" type="button" data-job="reindex" data-doing="reading…" data-dv="look">Read again</button>' : '') +
-    (!arch && drv.kind !== 'card' && (window.lastState || {}).can_make_archive !== false && mkOpen !== drv.path ? '<button class="btn quiet" type="button" data-mk="' + esc(drv.path) + '">Make this the archive…</button>' : '');
+    (!arch && drv.kind !== 'card' && (window.lastState || {}).can_make_archive !== false && mkOpen !== drv.path ? '<button class="btn quiet" type="button" data-mk="' + esc(drv.path) + '">Make the archive…</button>' : '');
   $('dvMore').hidden = !$('dvActs').innerHTML;
   $('dvMk').innerHTML = (mkSaid ? '<div class="note" style="margin-top:10px">' + esc(mkSaid) + '</div>' : '') + mkPanel(drv, (((window.lastState || {}).drives_in || []).find(function (y) { return y.kind === 'archive'; }) || {}).name || (window.lastState || {}).archive_name || 'the archive now');
   mkBind($('dvCard'), loadDrive);
@@ -2501,24 +2507,24 @@ function drawDrives(d) {
     '<div class="drvs">' + ins.map(function (x) {
       const own = x.roles.indexOf('In Search') >= 0 || x.roles.indexOf('To copy from') >= 0;
       return '<div class="drv-c' + (x.kind === 'archive' ? ' arch' : '') + (x.levels ? ' open" data-open="' + esc(x.path) + '" title="Open ' + esc(x.name) : '') + '"><div class="top">' + DRV_ICON[x.kind] +
-        '<div style="min-width:0"><b>' + esc(x.name) + '</b><div class="kind">' + DRV_KIND[x.kind] + '</div></div></div>' +
+        '<div style="min-width:0"><b>' + esc(x.name) + '</b><div class="kind">' + drvHow(x) + '</div></div></div>' +
         drvMeter(x) +
         (x.now ? '<div class="lnow"><span class="spin" style="margin-right:6px"></span>' + esc(x.now) + '</div>' : '') +
         drvLevels(x, true) +
-        (x.levels && x.levels.wait && x.levels.wait.n ? '<div class="more"><span class="bad" style="color:var(--warn)">' + x.levels.wait.n.toLocaleString() + ' files waiting to be filed' +
-          (x.kind === 'archive' && d.copy && !d.copy.stale && d.copy.phase === 'tidying' ? ' · being filed now' : '') + '</span></div>' : '') +
+        (x.levels && x.levels.wait && x.levels.wait.n ? '<div class="more"><a class="bad" style="color:var(--warn)" href="/structure.php#filein" title="In the archive, but not in a department, year and job folder. File in puts them there">' + x.levels.wait.n.toLocaleString() + ' files not in a job folder yet' +
+          (x.kind === 'archive' && d.copy && !d.copy.stale && d.copy.phase === 'tidying' ? ' · being filed now' : '') + '</a></div>' : '') +
         // on hover, the rest: all of it is on the drive's page too (a phone has no hover)
         '<div class="xtra">' +
           (x.files != null && (x.kind === 'archive' || x.roles.indexOf('In Search') >= 0)
             ? '<div>' + (x.files ? x.files.toLocaleString() + ' files in Search · ' + tb(x.bytes) : x.now ? 'Being listed' : 'Not in Search yet') + '</div>' : '') +
           '<div class="roles">' + x.roles.map(function (r) {
             // Not connected: Rushes asks macOS to connect it again by itself; a click asks now
-            return r === 'Not connected' ? '<button type="button" class="conn" data-conn="' + esc(x.path) + '" title="Rushes tries to connect it again by itself every minute. Click to try now.">Not connected · connect</button>' : '<span>' + esc(r) + '</span>'; }).join('') + '</div>' +
+            return r === 'Not connected' ? '<button type="button" class="conn" data-conn="' + esc(x.path) + '" title="Rushes tries to connect it again by itself every minute. Click to try now.">Connect now</button>' : '<span>' + esc(r) + '</span>'; }).join('') + '</div>' +
           (connSaid[x.path] ? '<div class="sp" role="status">' + esc(connSaid[x.path]) + '</div>' : '') +
           (x.levels && x.levels.i ? '<div>' + x.levels.i.toLocaleString() + ' photos · ' + x.levels.id.toLocaleString() + ' described</div>' : '') +
           (x.levels && x.levels.v ? '<div>' + x.levels.v.toLocaleString() + ' videos' + (x.auto ? ' · kept playable and described' : '') + '</div>' : '') +
           '<div class="go">Click to open · right click for what can be done</div></div>' +
-        (x.roles.indexOf('To copy from') >= 0 ? '<div class="acts"><button class="lnk" data-how="in_place" data-src="' + esc(x.path) + '" title="Kept where it is: nothing is copied or moved">Add to Rushes, where it is</button></div>' : '') +
+        (x.roles.indexOf('To copy from') >= 0 ? '<div class="acts"><button class="lnk" data-how="in_place" data-src="' + esc(x.path) + '" title="Kept where it is: nothing is copied or moved">Add to Search</button></div>' : '') +
         mkPanel(x, archNow) +
         '</div>';
     }).join('') + '</div>' +
@@ -2530,8 +2536,8 @@ function drawDrives(d) {
           // asked for each drive, not once for all: kept where it is, copied in, or the archive itself
           (x.kind === 'card' ? '<span class="note">use Ingest</span>'
             : '<button class="btn quiet" data-addsrc="' + esc(x.path) + '" data-name="' + esc(x.name) + '" data-size="' + (x.total ? esc(tb(x.total - x.free)) : '') + '" title="Kept where it is: nothing is copied or moved">Add to Rushes</button>' +
-              '<button class="btn quiet" data-copyfrom="' + esc(x.path) + '">Copy into the archive…</button>' +
-              (canMk && mkOpen !== x.path ? '<button class="btn quiet" data-mk="' + esc(x.path) + '">Make it the archive…</button>' : '')) +
+              '<button class="btn quiet" data-copyfrom="' + esc(x.path) + '" title="Copy folders from it into the archive. Nothing is removed from the drive">Bring in…</button>' +
+              (canMk && mkOpen !== x.path ? '<button class="btn quiet" data-mk="' + esc(x.path) + '">Make the archive…</button>' : '')) +
           mkPanel(x, archNow) + '</div>';
       }).join('') + '</details>' : '') +
     // A folder of photos (0.17.0): one folder of a drive or share, read where it is
@@ -2605,7 +2611,8 @@ function drawTiles(d) {
   // one answer for both parts of Rushes: its own jobs (d.running) and the helper's work (helperNow), as the top bar
   // the one list (state.php happening), every lane; the helper's copy has its own box below, so it is left out here
   const L = (d.happening || []).filter(function (x) { return !(x.lane === 'helper' && pane === 'overview' && !liveFor(d.transfer, d.copy)); });
-  $('ovNow').innerHTML = L.length ? L.map(function (x) { return '<div><span class="spin" style="margin-right:6px"></span><b>' + esc(x.what) + '</b>' + (x.detail ? ' · ' + esc(x.detail) : '') +
+  // one thing running is in the top bar already, word for word: here only when there are several, or nothing (0.18.20)
+  $('ovNow').innerHTML = L.length === 1 && (d.happening || []).length === 1 ? '' : L.length ? L.map(function (x) { return '<div><span class="spin" style="margin-right:6px"></span><b>' + esc(x.what) + '</b>' + (x.detail ? ' · ' + esc(x.detail) : '') +
         (x.page ? ' · <a href="' + esc(x.page) + '">open</a>' : '') + '</div>'; }).join('')
     : (d.happening || []).length ? ''
     : 'Nothing running' + (d.backup && d.backup.at ? ' · last backup ' + esc(whenWords(d.backup.at)) + (d.backup.late ? ' (late)' : ' ✓') : '') + '.';
@@ -3018,7 +3025,7 @@ function drawProxies(p) {
     : p.state === 'stopped'
       ? 'Stopped from Manage at ' + n(p.done) + ' of ' + n(p.total) + ' · ' + n(p.ok) + ' made. Start now (in the list above) carries on from there.'
     : p.state === 'done'
-      ? '✓ Finished · ' + n(p.ok - (+p.asis || 0)) + ' made' + (+p.asis ? ' · ' + n(p.asis) + ' light enough to play as they are (no copy needed)' : '') + ' · ' + n(p.failed) + ' failed' + (+p.later ? ' · ' + n(p.later) + ' were still arriving: they are made by themselves on a run two hours later' : '')
+      ? '✓ Finished · ' + n(p.ok - (+p.asis || 0)) + ' made' + (+p.asis ? ' · ' + n(p.asis) + ' light enough to play as they are (no copy needed)' : '') + (+p.failed ? ' · ' + n(p.failed) + ' could not be made (each is listed under its folder, with the reason)' : '') + (+p.later ? ' · ' + n(p.later) + ' were still being copied: tried again by themselves in two hours' : '')
     : esc(p.state || '');
 }
 // Stop proxies: a runner job, asked twice on the button.
@@ -3071,7 +3078,7 @@ function drawDescribeTools(h) {
           : d.phase === 'measuring' ? (d.test ? d.test.charAt(0).toUpperCase() + d.test.slice(1) : 'The fingerprint test') + ' is running: ' + (d.note || '') + ' — describing carries on after it'
           : d.note ? d.note.charAt(0).toUpperCase() + d.note.slice(1)
           : 'On: folders on the list below are described as soon as their proxies are made') + '</small></div>' +
-        '<a class="btn quiet" href="#overview" data-go-overview>On/off is on Overview →</a>' +
+        '<a class="btn quiet" href="#overview" data-go-overview title="Describing is turned on and off on Overview">Go to Overview</a>' +
         '<span class="ok" style="white-space:nowrap">✓ AI ready<span class="infotip" tabindex="0" data-tip="' + esc('On ' + h.label + '. Vision model ' + an.model + ', speech ' +
           (an.speech ? an.speech.split('/').pop() : 'off') + '. Both run on that Mac itself; nothing is sent anywhere.') + '">i</span></span></div>' +
       '<div class="airow"><button class="sw' + (h.describe_night ? ' on' : '') + '" role="switch" aria-checked="' + !!h.describe_night +
@@ -3079,9 +3086,9 @@ function drawDescribeTools(h) {
         '<div class="t">Only at night<small>' + (h.describe_night ? '10 pm to 7 am: the Mac is free during the day'
           : 'Off: any time there is something to describe') + '</small></div></div>' +
       '<details id="anAdv"' + (advOpen || d.phase === 'measuring' || d.phase === 'measured' || d.phase === 'measure-failed' ? ' open' : '') + '><summary class="note" style="cursor:pointer;padding:8px 0 2px">Advanced: two tests of this Mac</summary>' +
-      testRow('fp-measure', 'the fingerprint test', 'Measure fingerprints (a test)',
+      testRow('fp-measure', 'the fingerprint test', 'Test fingerprints',
         'How fast this Mac turns stills into fingerprints, and how many piles the long takes make, on up to 500 stills already described. Describing steps aside for it, then carries on; nothing is changed. The result stays in Activity.') +
-      testRow('ways-measure', 'the describing test', 'Compare ways of describing (a test)',
+      testRow('ways-measure', 'the describing test', 'Compare descriptions',
         'About 10 clips already described (short ones and long takes), described three ways and timed: as now (pictures from the original, plus the composition), with pictures from the preview, and from the preview with a shorter answer. About 10 to 60 minutes; describing steps aside, then carries on. Pause stops the test (press it again after). The descriptions go side by side in _rushes/tests on the archive, to judge by eye; nothing described is changed.') +
       '</details>'
     : an.nochip ? 'Describing needs a Mac with an Apple chip; <b>' + esc(h.label) + '</b> has an Intel one.'
@@ -3335,7 +3342,7 @@ function drawPrepare(rows, a) {
           ? '<button class="btn quiet" data-l="retry" title="Only what is missing: proxies not made, files not described">Try again</button>'
         // Start on this one now: what runs for other folders steps aside, keeping what is done, and carries on after
         : !doneRow(r) && r.describe.step !== 'describing' && !(r.proxies.step === 'making') && ['waiting', 'stopped', 'done', 'again', 'skipped'].includes(r.proxies.step)
-          ? '<button class="btn" data-l="first" title="Proxies being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start on this one now</button>' : '');
+          ? '<button class="btn" data-l="first" title="Proxies being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start now</button>' : '');
       const more = (i > 0 ? '<button data-l="up">Move up</button>' : '') +
         (i < rows.length - 1 ? '<button data-l="down">Move down</button>' : '') +
         (r.proxies.step === 'done' && r.describe.step !== 'describing' ? '<button data-l="remake" title="Throw its proxies away and make them again with the setting in use">Remake proxies</button>' : '') +
@@ -3343,7 +3350,7 @@ function drawPrepare(rows, a) {
           : ['waiting', 'stopped', 'making'].includes(r.proxies.step) && r.describe.step !== 'done' ? '<button data-l="nopreview" title="Describe it from the originals: no previews are made (the ones already made are used). Slower to describe, and it will not play in Search">Describe without previews</button>' : '') +
         (r.describe.step === 'done' && r.describe.files ? '<button data-l="again" title="Adds what the files described with an older version lack: the composition (read from the stills already saved) and, for the oldest, moments inside long takes. Only those; the rest are kept">Describe again</button>' : '') +
         (r.describe.step === 'done' && r.describe.files ? '<button data-x="export" title="One JSON: every clip with its duration, and each shot\'s start and end with what was described">Export descriptions</button>' : '') +
-        '<button data-l="forget">Take off the list</button>';
+        '<button data-l="forget" title="Off this list; nothing is deleted">Remove</button>';
       const tools = main + '<details class="rmenu"' + (menuOpen === r.folder ? ' open' : '') + '><summary title="More for this folder" aria-label="More for ' + esc(r.folder) + '">⋯</summary><div>' + more + '</div></details>';
       const fails = openFails[r.folder] && (r.failures || []).length
         ? '<tr><td></td><td colspan="5"><div style="border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:2px 0 8px">' +

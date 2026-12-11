@@ -74,7 +74,7 @@ check(str_contains($html, 'id="ppDlg"') && str_contains($html, 'Play from here')
       'People (0.16.1): a face opens its whole still and plays the video there; Not this person has an Undo; the page fills while the helper looks');
 check(str_contains($html, 'id="addPh"') && str_contains($html, "action: 'folder'") && str_contains($html, 'data-dv="look"') && str_contains($html, "photos: 'folder of photos'"),
       'Overview (0.17.0): Add a folder of photos, its own kind of card, and Look now on its page');
-check(str_contains($html, 'data-conn="') && str_contains($html, "action: 'connect'") && str_contains($html, 'Not connected · connect'),
+check(str_contains($html, 'data-conn="') && str_contains($html, "action: 'connect'") && str_contains($html, '>Connect now</button>'),
       'Overview (0.17.2): Not connected is a button that asks macOS to connect the share now');
 check(str_contains($html, 'data-act="same"') && str_contains($html, 'data-act="separate"') && str_contains($html, 'id="ppNew"') && str_contains($html, "people.php?count=1") && str_contains($html, 'left out: children')
       && str_contains($html, "' photos · '") && str_contains($html, "'Photos described'"),
@@ -87,7 +87,7 @@ check(str_contains($html, 'class="xtra"') && str_contains($html, 'id="alsoD"') &
 check(str_contains($html, "class=\"fine\"") && !str_contains($html, 'duplicates: the same file twice') && str_contains($html, "icon('health')") === false && str_contains($html, 'class="hico"'),
       'a drive\'s Health lists what needs doing, and says what is fine in one line');
 check(str_contains($html, 'details class="rmenu"') && str_contains($html, 'id="doneTog"') && str_contains($html, 'id="olderGo"') && str_contains($html, 'id="anAdv"')
-      && str_contains($html, '<button data-l="forget">Take off the list</button>') && str_contains($html, 'data-l="again"') && str_contains($html, 'data-x="export"') && str_contains($html, 'data-l="remake"'),
+      && str_contains($html, '<button data-l="forget" title="Off this list; nothing is deleted">Remove</button>') && str_contains($html, 'data-l="again"') && str_contains($html, 'data-x="export"') && str_contains($html, 'data-l="remake"'),
       'Describe: one button on a row and the rest in its menu, finished folders folded, the older-version note once, the tests under Advanced; nothing a folder could do is gone');
 check(str_contains($html, 'class="needs"') && str_contains($html, 'class="detbox"') && str_contains($html, "px(r) + '</div>'") && str_contains($html, "ds(r.describe, r) + '</div></div>") && str_contains($html, 'readSaid + chg')
       && str_contains($html, "(doneRow(r) && needs.length ? '' : where)"),

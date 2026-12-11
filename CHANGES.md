@@ -3,6 +3,18 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.20
+
+One look for everything of a kind.
+
+- **Every drive's card shows the same four lines, in the same order:** Videos playable, Videos described, Photos described, Faces read. Before, the archive showed two lines that counted videos only, and a folder of photos showed three others, so two cards could not be read side by side and the archive's photos were not counted anywhere. A kind a drive has none of says "none".
+- **Under every drive's name, the same two things:** what it is, and what Rushes does with it ("the archive · everything is kept here", "drive plugged in · read where it is").
+- **"Files not in a job folder yet"**, where a card said "files waiting to be filed": they are in the archive and in Search, but not in a department, year and job folder. The line now opens File in.
+- **A folder of photos has the same icon** in the side menu as on its card.
+- **Buttons are one to three words**; what each does is said in its title. Put back, Go to Overview, Test fingerprints, Compare descriptions, Choose file…, Remove, Remove name, Keep described, Describe it, Make the archive…, Connect now, Add to Search, Bring in…, Start now. A check now reads every button written in Manage and fails on a longer one.
+- **Overview does not repeat the top bar:** with one thing running, it is said once, in the top bar. Overview lists what is running when there are several, and says so when there is nothing.
+- **Describe:** "35 could not be made (each is listed under its folder, with the reason) · 6 were still being copied: tried again by themselves in two hours", where it said "35 failed · 6 were still arriving: they are made by themselves on a run two hours later".
+
 ## 0.18.19
 
 - **A page per person.** In People, **Open** on a named person shows everything under that name on one page, by the group it came in with: the group you named, then each group joined to it, by you or by Rushes. **Remove group** takes a whole wrong group out in one press; the **×** on a face takes out that one face. Both can be undone, and a group removed is not joined to that person again. Before, checking what Rushes had joined to someone meant going through the long list one group at a time.
