@@ -22,7 +22,8 @@
 //   POST action=name gid= name=      POST action=discard gid=      POST action=forget gid=
 //   POST action=notthis gid= fp= shot= x=       POST action=putback gid= fp= shot= x=  (its undo)
 //   POST action=notfile name= path=  POST action=isfile name= path=  (Search: Not <name> on a picture, and its undo)
-//   POST action=separate gid=        GET ?count=1  only the counts (the page asks every minute while faces are looked for)
+//   POST action=separate gid=        GET ?count=1
+//   GET ?person=<gid>[&offset=]      POST action=unjoin gid=<a group joined to someone>   (a person's page, 0.18.19)  only the counts (the page asks every minute while faces are looked for)
 // Every POST answers with the counts and, when it is still listed, the group as it now is: the page changes that
 // one card and never asks for the whole list again (0.17.1: with 5,000 groups that took four seconds).
 //
@@ -287,6 +288,24 @@ function people_door(): array {
             return ['ok' => true, 'said' => $act === 'notfile' ? "Not {$who['name']}: this file is not listed for them any more. The file itself is untouched."
                                                                : "Put back: this file is listed for {$who['name']} again."];
         }
+        // A person's page (0.18.19): one of the groups joined to them is taken out again, and not joined to them again
+        // by likeness. Its undo is naming it the same, as any group is joined by hand.
+        if ($act === 'unjoin') {
+            $sub = (int)($_POST['gid'] ?? -1); $into = $db->querySingle("SELECT into_gid FROM face_same WHERE gid = $sub");
+            if ($into === null) { http_response_code(400); return ['error' => 'That group is not joined to anyone.']; }
+            $into = (int)$into; $name = (string)$db->querySingle("SELECT name FROM people WHERE gid = $into");
+            $n = (int)$db->querySingle("SELECT COUNT(*) FROM face_seen WHERE gid = $sub AND eg = $into AND out = 0");
+            $db->exec('BEGIN');
+            $db->exec("INSERT OR IGNORE INTO face_unjoin (gid, root) VALUES ($sub, $into)");
+            $db->exec("DELETE FROM face_auto WHERE gid = $sub");
+            $db->exec("UPDATE face_seen SET eg = gid WHERE gid = $sub AND eg = $into");
+            $db->exec("DELETE FROM face_same WHERE gid = $sub");
+            $db->exec('COMMIT');
+            people_files();
+            return ['ok' => true, 'said' => "Taken out of $name: that group of " . number_format($n) . ($n === 1 ? ' face is' : ' faces is') . ' on its own again, and Rushes will not join it to them again.',
+                    'counts' => people_counts(), 'names' => array_column(people_names(), 'name'), 'person' => people_rows("t.g = $into")[0] ?? null,
+                    'undo' => $name !== '' ? ['action' => 'name', 'gid' => $sub, 'name' => $name] : null];
+        }
         $gid = $root((int)($_POST['gid'] ?? -1));
         if ($db->querySingle('SELECT COUNT(*) FROM face_seen s WHERE s.eg = ' . $gid) == 0) { http_response_code(404); return ['error' => 'That group is not there any more.']; }
         // what every action answers with: the counts, the names, and the group as it now is
@@ -360,6 +379,31 @@ function people_door(): array {
     }
 
     if (isset($_GET['count'])) return ['counts' => people_counts()];
+    // A person's page (0.18.19): everything under one name, by the group it came in with: the one that was named, then
+    // each group joined to it (auto: by Rushes, for its likeness), the largest first. And the groups that may be them
+    // too: alike to their faces but under the line that joins by itself, or close to one of their groups.
+    if (isset($_GET['person'])) {
+        $g = $root((int)$_GET['person']); $me = people_rows("t.g = $g AND p.state = 'named'")[0] ?? null;
+        if (!$me) { http_response_code(404); return ['error' => 'That person is not named any more.']; }
+        $limit = 30; $offset = max(0, (int)($_GET['offset'] ?? 0)); $sections = [];
+        $r = $db->query("SELECT s.gid, COUNT(*) faces, COUNT(DISTINCT s.fp) videos, EXISTS (SELECT 1 FROM face_auto a WHERE a.gid = s.gid) auto
+                         FROM face_seen s WHERE s.eg = $g AND s.out = 0 GROUP BY s.gid ORDER BY (s.gid = $g) DESC, faces DESC, s.gid LIMIT $limit OFFSET $offset");
+        $pick = $db->prepare("SELECT s.fp, s.shot, s.x, s.y, s.w, s.h, MAX(s.score) sc, (SELECT m.path FROM moments m WHERE m.fp = s.fp LIMIT 1) path,
+                              (SELECT m.start_s FROM moments m WHERE m.fp = s.fp AND m.kind = 'shot' AND m.shot = s.shot LIMIT 1) start
+                              FROM face_seen s WHERE s.eg = $g AND s.gid = ? AND s.out = 0 GROUP BY s.fp ORDER BY sc DESC LIMIT 48");
+        while ($x = $r->fetchArray(SQLITE3_ASSOC)) {
+            $x['auto'] = (bool)$x['auto']; $x['first'] = (int)$x['gid'] === $g;
+            $pick->bindValue(1, (int)$x['gid'], SQLITE3_INTEGER); $f = $pick->execute(); $x['faces_shown'] = [];
+            while ($y = $f->fetchArray(SQLITE3_ASSOC)) { unset($y['sc']); $x['faces_shown'][] = $y; }
+            $pick->reset(); $sections[] = $x;
+        }
+        $maybe = $offset ? [] : people_rows('p.gid IS NULL AND NOT (' . PEOPLE_CHILD . ") AND NOT EXISTS (SELECT 1 FROM face_unjoin u WHERE u.gid = t.g AND u.root = $g) AND t.g IN (
+            SELECT COALESCE((SELECT into_gid FROM face_same j WHERE j.gid = n.other), n.other) FROM face_near n WHERE n.gid IN (SELECT gid FROM face_same WHERE into_gid = $g UNION ALL SELECT $g)
+            UNION SELECT l.gid FROM face_like l WHERE COALESCE((SELECT into_gid FROM face_same j WHERE j.gid = l.root), l.root) = $g)",
+            '(SELECT sim FROM face_like l WHERE l.gid = t.g) DESC, t.videos DESC, t.g', 40);
+        return ['person' => $me, 'sections' => $sections, 'offset' => $offset,
+                'total' => (int)$db->querySingle("SELECT COUNT(DISTINCT gid) FROM face_seen WHERE eg = $g AND out = 0"), 'maybe' => $maybe];
+    }
     // The list: groups in more than one video, the ones in most videos first; never one left out as a child
     $tab = (string)($_GET['tab'] ?? ''); $tab = in_array($tab, ['named', 'discarded'], true) ? $tab : 'new';
     $limit = 40; $offset = max(0, (int)($_GET['offset'] ?? 0));
