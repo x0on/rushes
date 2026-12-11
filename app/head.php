@@ -136,7 +136,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
     document.querySelectorAll('[data-fold="' + which + '"]').forEach(function (b) { b.textContent = b.dataset[on ? 'on' : 'off']; b.title = b.dataset['t' + (on ? 'on' : 'off')]; });
   };
   // ── a drive: everything Rushes can do to it, in one place (its page, its bar, its right-click menu) ──
-  var DRV_SVG = <?= json_encode(['archive' => icon('archive', 1.6), 'nas' => icon('server', 1.6), 'drive' => icon('drive', 1.6), 'card' => icon('card', 1.6)]) ?>;
+  var DRV_SVG = <?= json_encode(['archive' => icon('archive', 1.6), 'nas' => icon('server', 1.6), 'drive' => icon('drive', 1.6), 'card' => icon('card', 1.6), 'photos' => icon('project', 1.6)]) ?>;      // photos: as on its card (0.18.20: the menu showed a drive)
   window.driveIcon = function (x) { return DRV_SVG[x.kind] || DRV_SVG.drive; };
   window.driveKind = function (x) { return { archive: 'the archive', nas: 'network share (NAS)', drive: 'drive plugged in', card: 'card', photos: 'folder of photos' }[x.kind] || ''; };
   // [id, words, where, how many want you]: only what can be done to this drive
