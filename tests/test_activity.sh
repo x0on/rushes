@@ -43,6 +43,18 @@ curl -s -b "$R/cj" -d action=move -d "p=$slug" -d "rel=Events/b.mov" -d dir=up "
 curl -s -b "$R/cj" "$U/db/search.php?q=&pull=$slug" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert [r["name"] for r in d["rows"]] == ["b.mov", "a.mov"] and d["total"] == 2, d' \
   && case "$(curl -s -b "$R/cj" "$U/db/search.php?q=&pull=nope")" in *'not here any more'*) ok "Search shows a pull's clips, in the pull's order; a pull that is gone says so" ;; *) no "pull gone" ;; esac || no "pull view: $(curl -s -b "$R/cj" "$U/db/search.php?q=&pull=$slug" | head -c 300)"
 curl -s -b "$R/cj" -d action=remove -d "p=$slug" -d "rel=Events/b.mov" "$U/db/pulls.php" > /dev/null
+# 0.18.18: a file on a drive Rushes reads where it is (a photo in a folder of photos) goes into a pull too, kept by its
+# whole path: listed with its drive, shown by Search with the pull, and written as it is in the list of where clips are
+mkdir -p "$R/Gallery/Events"; printf 'photo' > "$R/Gallery/Events/p.jpg"
+"$PHP" -r '$d = new SQLite3($argv[1]); $d->exec("INSERT INTO files (path, name, ext, kind, bytes) VALUES (\x27" . $argv[2] . "\x27, \x27p.jpg\x27, \x27jpg\x27, \x27image\x27, 5)");' "$W/rushes.sqlite" "$R/Gallery/Events/p.jpg" || no "the test could not add a drive file"
+G=$(curl -s -b "$R/cj" -d action=add -d "p=$slug" --data-urlencode "path=$R/Gallery/Events/p.jpg" "$U/db/pulls.php")
+B=$(curl -s -b "$R/cj" -d action=add -d "p=$slug" --data-urlencode "path=$R/Gallery/Events/nothing.jpg" "$U/db/pulls.php")
+curl -s -b "$R/cj" "$U/db/pulls.php?p=$slug" | python3 -c 'import json,sys; d=json.load(sys.stdin); i=d["items"]; assert [x["rel"] for x in i] == ["Parks/a.mov", sys.argv[1]] and i[1]["here"] and i[1]["drive"] and "drive" not in i[0], d' "$R/Gallery/Events/p.jpg" \
+  && curl -s -b "$R/cj" "$U/db/search.php?q=&pull=$slug" | python3 -c 'import json,sys; d=json.load(sys.stdin); assert [r["name"] for r in d["rows"]] == ["a.mov", "p.jpg"], d' \
+  && case "$G|$B" in *'"ok"'*'|'*'does not know'*) ok "a file on a drive goes into a pull, kept by its whole path; one Search does not know is refused" ;; *) no "drive file in a pull: $G | $B" ;; esac || no "drive file in a pull: $(curl -s -b "$R/cj" "$U/db/pulls.php?p=$slug" | head -c 400)"
+L=$(curl -s -b "$R/cj" "$U/db/pull-export.php?p=$slug&fmt=list&base=/Volumes/X")
+case "$L" in *"/Volumes/X/Parks/a.mov"*"$R/Gallery/Events/p.jpg"*) ok "the list of where a pull's clips are: the archive's under where this computer sees it, a drive's as it is" ;; *) no "list: $L" ;; esac
+curl -s -b "$R/cj" -d action=remove -d "p=$slug" --data-urlencode "rel=$R/Gallery/Events/p.jpg" "$U/db/pulls.php" > /dev/null
 C=$(curl -s -b "$R/cj" -d action=copy -d "p=$slug" -d to=desktop "$U/db/pulls.php")
 case "$C" in *"done by the Rushes app on a Mac"*) ok "Copy to work on is refused where there is no Mac's Rushes to do it" ;; *) no "copy: $C" ;; esac
 curl -s -b "$R/cj" "$U/db/pull-export.php?p=$slug&fmt=list&base=/Volumes/VIDEO" > /dev/null

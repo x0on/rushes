@@ -3,6 +3,11 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.18
+
+- **Any file in Search can go into a pull**, a photo in a folder of photos and a file on a drive too. Before, a pull took only files inside the archive, so **Add to pull** was missing on everything Rushes reads where it is. The file stays on its drive; the pull says which drive it is on. **Copy to work on**, the list of where the clips are and the files for Premiere, Final Cut and Resolve take it from there. A clip whose drive is not connected is marked and left out of a copy until the drive is back. In the Viewer a pull still keeps to the archive's own files.
+- **Faces read**, on a folder of photos' card: how far the faces of its described photos are read on the photos themselves (0.18.17). Described and faces read are two steps; the card showed only the first.
+
 ## 0.18.17
 
 - **Faces in photos are read from the photo itself.** Before, Rushes looked for faces on a photo's small preview (700 pixels wide), where a face at an event is about 22 pixels wide: too small to tell people apart, so most photos kept no face at all and a search by a person's name missed them. Measured on a real folder of photos: 159 photos gave 60 faces from their previews and 484 from the photos. Photos already looked at are looked at again, in the background, shown in the top bar; a photo whose drive is away waits for it.

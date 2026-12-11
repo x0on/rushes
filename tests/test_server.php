@@ -612,6 +612,12 @@ check(!empty($r['ok']) && str_starts_with($r['said'], 'Not Ana Ruiz') && $files(
       && isset($door(['action' => 'notfile', 'name' => 'Nobody', 'path' => $pth])['error']),
       'Not <name> on a picture: the file is not listed for that person again, also after the helper writes the groups, and the helper is told');
 check(!empty($door(['action' => 'isfile', 'name' => 'Ana Ruiz', 'path' => $pth])['ok']) && $files(['who' => 'Ana Ruiz']) === $was, 'Put back lists it for them again');
+// 0.18.18: a drive's card says how far its photos' faces are read, from what the helper says is left
+$none = people_photos_left('/Volumes/A/Gallery');
+$groups['photos_left'] = ['/Volumes/A/Gallery' => 5, '/Volumes/A/VIDEOS' => 2, '/Volumes/T7/DRONE' => 1];
+file_put_contents(analysis_local_dir() . '/_faces/groups', json_encode($groups)); touch(analysis_local_dir() . '/_faces/groups', time() + 360); clearstatcache();
+check($none === null && people_photos_left('/Volumes/A/Gallery') === 5 && people_photos_left('/Volumes/T7') === 1 && people_photos_left('/Volumes/B') === 0,
+      'how many photos of a drive still wait for their faces: nothing said by an older helper, else counted under the drive\'s folder');
 
 // ── a folder of photos (0.17.0): read where it is, on the Describe list by itself, its still images counted ──
 require_once web_dir() . '/db/prepare.php';

@@ -151,8 +151,10 @@ async function show() {
       cmdHTML(location.origin + '/pull.php?p=' + p.slug) + '</div>' +
 
     '<div class="card"><h2><span>02 /</span> The clips</h2>' + (items.length ? items.map(function (it, i) {
-      const trail = it.rel.split('/').slice(0, -1).join('  ›  ');
-      return '<div class="it' + (it.here ? '' : ' gone') + '" data-rel="' + esc(it.rel) + '">' +
+      // on a drive (0.18.18): which one, and said when this Mac does not see it now
+      const trail = it.drive ? (it.away ? it.drive + ' is not connected: left out of copies until it is back' : 'on ' + it.drive + '  ›  ' + it.rel.split('/').slice(-3, -1).join('  ›  '))
+                             : it.rel.split('/').slice(0, -1).join('  ›  ');
+      return '<div class="it' + (it.here && !it.away ? '' : ' gone') + '" data-rel=""' + esc(it.rel) + '">' +
         '<span class="th">' + (ICON[it.kind] || ICON.file) + '</span>' +
         '<span class="nm"><b>' + esc(it.name) + '</b><small>' + (it.here ? esc(trail) : 'no longer in the archive — left out of downloads') + '</small></span>' +
         '<span class="sz">' + tb(it.bytes) + '</span>' +

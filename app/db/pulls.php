@@ -39,6 +39,10 @@ function pull_by_slug(string $slug) {
 function touch_pull(int $id) { db()->exec('UPDATE pulls SET updated = ' . time() . ' WHERE id = ' . $id); }
 
 $root = archive_dir() . '/';
+// Where a clip is. A file in the archive is kept by its place inside it (rel), so a pull follows the archive
+// wherever a computer sees it; a file on a drive Rushes reads where it is (a folder of photos, a drive in Search:
+// 0.18.18) is kept by its whole path, which starts with a slash.
+const PULL_PATH = "(CASE WHEN substr(i.rel, 1, 1) = '/' THEN i.rel ELSE ? || i.rel END)";
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     if (isset($_GET['list'])) {
@@ -62,11 +66,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     $p = pull_by_slug((string)($_GET['p'] ?? ''));
     if (!$p) bail(404, 'There is no pull with that link.');
     $st = $db->prepare('SELECT i.rel, i.name, i.kind, i.bytes, f.path IS NOT NULL AS here
-                        FROM pull_items i LEFT JOIN files f ON f.path = ? || i.rel
+                        FROM pull_items i LEFT JOIN files f ON f.path = ' . PULL_PATH . '
                         WHERE i.pull_id = ? ORDER BY i.pos, i.added');
     $st->bindValue(1, $root); $st->bindValue(2, $p['id']);
     $r = $st->execute(); $items = [];
-    while ($x = $r->fetchArray(SQLITE3_ASSOC)) { $x['here'] = (bool)$x['here']; $items[] = $x; }
+    while ($x = $r->fetchArray(SQLITE3_ASSOC)) {
+        $x['here'] = (bool)$x['here'];
+        // on a drive: which one, and whether this Mac sees it now (a drive carried away is said, not a clip lost)
+        if (str_starts_with($x['rel'], '/')) {
+            $x['drive'] = 'a drive';
+            foreach (array_merge(array_map(fn($d) => ['path' => $d['path'], 'label' => $d['name'] ?? ''], drives_seen()), (array)(settings()['sources'] ?? [])) as $s)
+                if (!empty($s['path']) && str_starts_with($x['rel'], rtrim($s['path'], '/') . '/')) $x['drive'] = (string)(($s['label'] ?? '') ?: basename($s['path']));
+            $x['away'] = can_preview_drives() && !is_file($x['rel']);
+        }
+        $items[] = $x;
+    }
     // how a copy asked for is going (runner.py writes it)
     $copy = json_decode((string)@file_get_contents(web_dir() . '/pull-copy-' . $p['slug'] . '.json'), true) ?: null;
     out(['pull' => $p, 'items' => $items, 'places' => $places, 'copy' => $copy]);
@@ -141,8 +155,8 @@ if ($act === 'add') {
     $st = $db->prepare('SELECT name, kind, bytes FROM files WHERE path = ?');
     $st->bindValue(1, $path);
     $f = $st->execute()->fetchArray(SQLITE3_ASSOC);
-    if (!$f || !str_starts_with($path, $root)) bail(400, 'Search does not know that file.');
-    $rel = substr($path, strlen($root));
+    if (!$f) bail(400, 'Search does not know that file.');
+    $rel = str_starts_with($path, $root) ? substr($path, strlen($root)) : $path;
     $pos = (int)$db->querySingle('SELECT COALESCE(MAX(pos),0) + 1 FROM pull_items WHERE pull_id = ' . (int)$p['id']);
     $st = $db->prepare('INSERT OR IGNORE INTO pull_items (pull_id, rel, name, kind, bytes, pos, added) VALUES (?,?,?,?,?,?,?)');
     foreach ([$p['id'], $rel, $f['name'], $f['kind'], $f['bytes'], $pos, time()] as $i => $v) $st->bindValue($i + 1, $v);
@@ -180,9 +194,9 @@ if ($act === 'add') {
     $to = (string)($_POST['to'] ?? ''); $ok = $to === 'desktop';
     foreach ((helper_volumes()['vols'] ?? []) as $v) if ($v['path'] === $to && empty($v['archive']) && empty($v['card'])) $ok = true;
     if (!$ok) bail(400, 'Pick one of the drives this Mac sees now.');
-    $st = $db->prepare('SELECT i.rel, i.bytes FROM pull_items i JOIN files f ON f.path = ? || i.rel WHERE i.pull_id = ? ORDER BY i.pos, i.added');
+    $st = $db->prepare('SELECT i.rel, i.bytes FROM pull_items i JOIN files f ON f.path = ' . PULL_PATH . ' WHERE i.pull_id = ? ORDER BY i.pos, i.added');
     $st->bindValue(1, $root); $st->bindValue(2, $p['id']); $r = $st->execute(); $list = ''; $n = 0; $b = 0;
-    while ($x = $r->fetchArray(SQLITE3_ASSOC)) { if (strpbrk($x['rel'], "\n\r\t") === false) { $list .= $root . $x['rel'] . "\n"; $n++; $b += (int)$x['bytes']; } }
+    while ($x = $r->fetchArray(SQLITE3_ASSOC)) { if (strpbrk($x['rel'], "\n\r\t") === false) { $list .= ($x['rel'][0] === '/' ? '' : $root) . $x['rel'] . "\n"; $n++; $b += (int)$x['bytes']; } }
     if (!$n) bail(400, 'This pull has no clips that are in the archive.');
     $folder = trim(preg_replace('/[^\p{L}\p{N} ._-]+/u', ' ', $p['name'])) ?: $slug;
     if (@file_put_contents(web_dir() . "/pull-copy-$slug.txt", $list) === false
