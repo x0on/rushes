@@ -164,11 +164,11 @@ if ($fmt === 'fcpxml') {
         }
         $clips .= "      </asset-clip>\n";
     }
-    if (!$clips) stop('None of these clips has a proxy yet, so their length and frame rate are not known. Use the Premiere file, or make proxies first (Manage → Describe).');
+    if (!$clips) stop('None of these clips has a preview yet, so their length and frame rate are not known. Use the Premiere file, or make previews first (Manage → Describe).');
     header('Content-Type: application/xml; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . $file . '.fcpxml"');
     echo "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!DOCTYPE fcpxml>\n<fcpxml version=\"1.8\">\n";
-    if ($left) echo '  <!-- Left out (no proxy yet, so length and frame rate are not known): ' . $x(implode(', ', $left)) . " -->\n";
+    if ($left) echo '  <!-- Left out (no preview yet, so length and frame rate are not known): ' . $x(implode(', ', $left)) . " -->\n";
     echo "  <resources>\n$res  </resources>\n  <library>\n    <event name=\"" . $x($p['name']) . "\">\n$clips    </event>\n  </library>\n</fcpxml>\n";
 } else {
 

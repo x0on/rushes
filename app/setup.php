@@ -427,12 +427,12 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
 
       <!-- ══ 01 the decision everything else follows ══ -->
       <details class="grp sec" id="shape"<?= $is('shape') ? ' open' : '' ?><?= $done(isset($s['organise']['shape'])) ?>>
-        <summary><h2><span><?= $num() ?> /</span> How media is organised<?= $tip('What Rushes does with a drive unless you say otherwise. Each drive is asked on its own when you add it (Overview), and can be changed in 03.') ?><?= $here_('shape') ?></h2>
+        <summary><h2><span><?= $num() ?> /</span> How media is organized<?= $tip('What Rushes does with a drive unless you say otherwise. Each drive is asked on its own when you add it (Overview), and can be changed in 03.') ?><?= $here_('shape') ?></h2>
           <span class="val"><?= $shape === 'in_place' ? 'Left on its own drives' : 'Brought to one place' ?></span>
           <span class="chg">Change</span></summary>
         <div class="pick">
           <label class="opt"><input type="radio" name="shape" value="one_place" <?= $shape !== 'in_place' ? 'checked' : '' ?>>
-            <b>Bring everything to one place<?= $tip('Media is copied into this archive and organised on its shelves. One drive to back up, one place to look.') ?></b>
+            <b>Bring everything to one place<?= $tip('Media is copied into this archive and filed there. One drive to back up, one place to look.') ?></b>
             <small>Copied into this archive.</small></label>
           <label class="opt"><input type="radio" name="shape" value="in_place" <?= $shape === 'in_place' ? 'checked' : '' ?>>
             <b>Leave media on its own drives<?= $tip('The drives in 03 keep their files where they are. Rushes lists each one, searches across all of them at once (an unplugged drive too, and says which to plug in), and lists a drive again whenever it comes back.') ?></b>
@@ -525,7 +525,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
            Its controls belong to their own forms (form="pK", "pL", "pP", declared after this
            page's form): saving the plan never saves, or needs, the rest of Setup. -->
       <details class="grp sec" id="plan"<?= $planOpen ? ' open' : '' ?><?= $done(shelf_chosen() && (bool)$rows) ?>>
-        <summary><h2><span><?= $num() ?> /</span> Archive structure<?= $tip('One shape for the archive: a shelf per ' . $one . ', and inside it every shoot filed by year and date. Ingest files every new card straight into it. Saving it moves nothing; Reorganize moves older folders into it.') ?><?= $here_('plan') ?></h2>
+        <summary><h2><span><?= $num() ?> /</span> Archive structure<?= $tip('One shape for the archive: a folder per ' . $one . ', and inside it every shoot filed by year and date. Ingest files every new card straight into it. Saving it moves nothing; Reorganize moves older folders into it.') ?><?= $here_('plan') ?></h2>
           <span class="val"><?= !shelf_chosen() ? '<b class="amber">Not set yet: Ingest waits for this</b>'
               : $e(count($rows) . ' ' . (count($rows) === 1 ? $one : $many) . ', in ' . (shelf_is_top() ? ($s['archive']['label'] ?? 'the archive') . ' itself' : shelf_name())) ?></span>
           <span class="chg">Change</span></summary>
@@ -586,7 +586,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
         <details class="sub" id="plan-list"<?= (shelf_chosen() && !$rows) || $pSaid === 'ok' || (str_starts_with((string)$pSaid, 'check')) || $pBad ? ' open' : '' ?>>
         <summary><b>Your <?= $e($many) ?></b><span class="val"><?= $rows ? $e(count($rows) . ' ' . (count($rows) === 1 ? $one : $many)) : 'None yet' ?></span></summary>
         <?php if (!$rows): ?>
-          <p class="note" style="margin:0 0 10px">Every shoot goes on one of these shelves, and Ingest offers exactly this list &mdash;
+          <p class="note" style="margin:0 0 10px">Every shoot goes into one of these folders, and Ingest offers exactly this list &mdash;
              nothing else, and no &ldquo;Others&rdquo;. Paste them one per line. Rushes suggests
              which folder you already have for each one; you check it before anything is saved.</p>
           <textarea form="pL" name="list" placeholder="Parks &amp; Recreation&#10;Police Department&#10;Public Works Department&#10;…"></textarea>
@@ -594,7 +594,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
             <button form="pL" class="btn" type="submit">Suggest folders</button>
             <span class="note">Saves nothing yet.</span></div>
         <?php else: ?>
-          <p class="note" style="margin:0 0 10px">Every shoot goes on one of these shelves, and Ingest offers exactly this list.
+          <p class="note" style="margin:0 0 10px">Every shoot goes into one of these folders, and Ingest offers exactly this list.
              A linked folder is used as it is &mdash; nothing is renamed, so no Premiere project breaks.
              This only links each one to a folder already in <?= $e($shelfShown) ?>: what is inside the folders,
              Reorganize finds and files.</p>
@@ -669,7 +669,7 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
           Their files are not in Search: to search a drive where it is, choose “each drive keeps its files” in 01.</p><?php endif; ?>
 
         <div class="btns" style="margin-top:14px">
-          <button type="button" class="btn quiet tab-i" id="addOpen"><?= icon('plus', 2) ?> Add a drive or folder</button>
+          <button type="button" class="btn quiet tab-i" id="addOpen"><?= icon('plus', 2) ?> Add a drive</button>
         </div>
         <input type="hidden" name="add_src" id="addSrc">
         <input type="hidden" name="add_label" id="addLabel">
@@ -1104,10 +1104,10 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
         <p class="note" style="margin:0 0 10px">What Rushes knows, in open formats, to keep or to move to
           another program. Downloaded to this computer; nothing on the archive changes.</p>
         <div class="btns" id="exports">
-          <a class="btn quiet" href="/db/export.php?what=files" download>Every file, and what it is (CSV)</a>
-          <a class="btn quiet" href="/db/export.php?what=moments" download>What describing found (CSV)</a>
+          <a class="btn quiet" href="/db/export.php?what=files" download title="Every file Rushes knows, and what it is">Every file (CSV)</a>
+          <a class="btn quiet" href="/db/export.php?what=moments" download title="What describing found in each shot">Descriptions (CSV)</a>
           <a class="btn quiet" href="/db/export.php?what=pulls" download>Every pull (JSON)</a>
-          <a class="btn quiet" href="/db/export.php?what=copies" download>Where else each file exists (CSV)</a>
+          <a class="btn quiet" href="/db/export.php?what=copies" download title="Where else each file exists: its other copies">Other copies (CSV)</a>
         </div>
         <p class="note" style="margin:10px 0 0">Already open files on the archive, readable without Rushes:
           the descriptions (<code>_rushes/analysis</code>, JSON), the record of every copy and move
@@ -1121,12 +1121,12 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
           <span class="val">Run a job by hand &mdash; for when something looks wrong</span>
           <span class="chg">Open</span></summary>
         <div class="btns" id="toolBtns">
-          <?php foreach ([['manifest', 'Rebuild the file list', 'Write down every file and its size, then rebuild search. A few minutes.'],
+          <?php foreach ([['manifest', 'Rebuild file list', 'Write down every file and its size, then rebuild search. A few minutes.'],
                           ['import', 'Rebuild search', 'Rebuild search from the file list. Seconds to minutes.'],
                           ['verify', 'Check Recently Removed', 'Check every file in Recently Removed still has a twin in the archive. Moves nothing.'],
                           ['df', 'Measure free space', ''],
-                          ['proxy-plan', 'Plan proxies (changes nothing)', 'Count the videos that have no proxy yet, and how much there is to read. Makes nothing.'],
-                          ['gpu-test', 'Test the video chip (changes nothing, about a minute)', 'Measure what the video chip can do: test encodes and one real clip. Writes a report; makes no video files.']] as [$k, $l, $ask]): ?>
+                          ['proxy-plan', 'Plan previews', 'Count the videos that have no preview yet, and how much there is to read. Makes nothing.'],
+                          ['gpu-test', 'Test video chip', 'Measure what the video chip can do: test encodes and one real clip. About a minute. Writes a report; makes no video files.']] as [$k, $l, $ask]): ?>
             <button class="btn quiet" type="button" data-t="<?= $k ?>" data-ask="<?= $e($ask) ?>"><?= $e($l) ?></button>
           <?php endforeach; ?>
         </div>
@@ -1138,8 +1138,8 @@ $shelfShown = !shelf_chosen() ? '(the folder you choose above)' : (shelf_is_top(
     (function () {
       var $ = function (i) { return document.getElementById(i); };
       var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
-      var TOOL = {manifest: 'Rebuild the file list', import: 'Rebuild search', verify: 'Check Recently Removed', df: 'Measure free space',
-        'proxy-plan': 'Plan proxies', 'proxy-build': 'Make proxies', 'gpu-test': 'Test the video chip', 'proxy-test': 'Test proxy settings', scan: 'Find duplicates'};
+      var TOOL = {manifest: 'Rebuild file list', import: 'Rebuild search', verify: 'Check Recently Removed', df: 'Measure free space',
+        'proxy-plan': 'Plan previews', 'proxy-build': 'Make previews', 'gpu-test': 'Test the video chip', 'proxy-test': 'Test preview settings', scan: 'Find duplicates'};
       // Each download says so on itself, then goes back.
       document.querySelectorAll('#exports a').forEach(function (a) {
         a.addEventListener('click', function () { var was = a.textContent; a.textContent = 'Downloading ✓';

@@ -165,16 +165,16 @@ async function show() {
 
     '<div class="card"><h2><span>03 /</span> Download it for this computer</h2>' +
       '<p class="note" style="margin:0 0 10px">The file points at the originals on the archive, written the way <b>this</b> computer reaches them. Nothing is copied.</p>' +
-      '<div class="seg"><button class="ghost" data-os="mac">This is a Mac</button><button class="ghost" data-os="pc">This is a PC</button>' +
+      '<div class="seg"><button class="ghost" data-os="mac" title="This computer is a Mac">Mac</button><button class="ghost" data-os="pc" title="This computer is a PC">PC</button>' +
         '<button class="ghost" data-os="other">Something else</button></div>' +
       '<input type="text" id="base" aria-label="Where this computer sees the archive">' +
       '<div class="dl"><button class="btn" data-f="premiere">For Premiere (XML)</button>' +
-        '<button class="btn quiet" data-f="fcpxml">For Final Cut or Resolve (FCPXML)</button>' +
+        '<button class="btn quiet" data-f="fcpxml" title="An FCPXML file, for Final Cut Pro or DaVinci Resolve">Final Cut, Resolve</button>' +
         '<button class="btn quiet" data-f="list">List of paths</button>' +
         '<button class="btn quiet" data-f="zip"' + (total > 1073741824 ? ' disabled title="Over 1 GB — use the Premiere file or the list; they point at the originals"' : '') + '>The files (zip)</button></div>' +
       '<p class="note" id="dlNote" style="margin:10px 0 0">Premiere opens the XML with File → Import, as a bin of clips. ' +
         'Final Cut opens the FCPXML with File → Import → XML, and DaVinci Resolve with File → Import → Timeline; ' +
-        'clips that have no proxy yet are left out of it (their length is not known yet).' +
+        'clips that have no preview yet are left out of it (their length is not known yet).' +
         (total > 1073741824 ? ' The zip is for small sets of stills; this pull is ' + tb(total) + '.' : '') + '</p></div>' +
 
     // Copy to work on (0.14): the clips themselves, copied to a faster drive than the archive. Only on the Mac Rushes runs on.

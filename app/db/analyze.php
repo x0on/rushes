@@ -136,7 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $q = web_dir() . '/queue';
         if (!is_dir($q)) @mkdir($q, 0777, true);
         if (@file_put_contents("$q/" . date('Ymd-His') . '-start.job', "ACTION=proxy-build\nQUERY=$rel\n") === false)
-            bail(500, 'Could not ask the archive machine — is its queue folder writable?');
+            bail(500, 'Could not ask Rushes — is its queue folder writable?');
         out(['ok' => 'start', 'folder' => $rel]);
     }
     // Start on this one now: it goes to the top of the list. Proxies being made for another folder stop
@@ -200,14 +200,14 @@ QUERY=
     // made, or while describing is reading them.
     if (($_POST['action'] ?? '') === 'remake') {
         if (!isset(prepare_list()[$rel])) bail(400, "“{$rel}” is not on the list.");
-        if (proxy_alive()) bail(409, 'Proxies are being made right now — press Stop proxies first, or wait until they are done.');
+        if (proxy_alive()) bail(409, 'Previews are being made right now — press Stop previews first, or wait until they are done.');
         $d = describing_now();
         if ($d && str_ends_with(rtrim($d['source'] ?? '', '/'), '/' . $rel))
-            bail(409, 'The helper is describing ' . $rel . ' now, from these proxies. Remake them when it is done, or pause describing first.');
+            bail(409, 'The helper is describing ' . $rel . ' now, from these previews. Remake them when it is done, or pause describing first.');
         $q = web_dir() . '/queue';
         if (!is_dir($q)) @mkdir($q, 0777, true);
         if (@file_put_contents("$q/" . date('Ymd-His') . '-remake.job', "ACTION=proxy-remake\nQUERY=$rel\n") === false)
-            bail(500, 'Could not ask the archive machine — is its queue folder writable?');
+            bail(500, 'Could not ask Rushes — is its queue folder writable?');
         @unlink(web_dir() . '/prepare-plan.json');          // its plan is out of date the moment they go
         out(['ok' => 'remake', 'folder' => $rel]);
     }

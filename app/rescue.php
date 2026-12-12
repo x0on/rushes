@@ -56,7 +56,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
       <span class="sub">Broken copies in the archive, and good ones brought back. <?= $tip('Rushes reads the first bytes of every clip and sidecar in the archive: an empty clip, one too small to be a clip, or one with another file’s data inside (as a damaged disk or a broken copy leaves them) is broken. For each, it says where it came from and looks for a good copy: where it was copied from, or a file of the same name elsewhere in Search, on the archive or a drive. Looking changes nothing. Rescue replaces only what you tick: the good copy is copied in and read back byte for byte, and the broken one goes to Recently Removed.') ?></span></div>
 
     <div class="rbar">
-      <button class="btn" type="button" id="rLook">Look for broken files</button>
+      <button class="btn" type="button" id="rLook">Find broken files</button>
       <span class="note" id="rSaid"></span>
     </div>
     <!-- a server that only answers over SSH (a NAS whose sharing is off): its files listed, looked at, read from -->
@@ -68,7 +68,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
           <input type="text" id="sName" placeholder="Name, e.g. QNAP" style="width:140px">
           <input type="text" id="sHost" placeholder="user@address, as after ssh" style="width:230px">
           <input type="text" id="sPath" placeholder="/share/VIDEO" style="width:180px">
-          <button class="btn quiet" type="button" id="sAdd">Add and list its files</button>
+          <button class="btn quiet" type="button" id="sAdd" title="Adds the drive and lists its files">Add and list</button>
         </div>
       </div>
     </details>

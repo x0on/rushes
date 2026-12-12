@@ -110,7 +110,7 @@ check '[ "$(call GET "{\"p\":\"$ROOT/archive/Library/K/a.MXF\"}" "{}" db/play.ph
 check '[ "$(RANGE=bytes=3-5 call GET "{\"p\":\"$ROOT/archive/Library/K/a.MXF\"}" "{}" db/play.php)" = 345 ]' 'in pieces, as the player asks (a jump reads from there)'
 check 'call GET "{\"p\":\"$ROOT/archive/x.txt\"}" "{}" db/play.php | grep -q "not on the archive" && ! call GET "{\"p\":\"$ROOT/archive/x.txt\"}" "{}" db/play.php | grep -q secret' \
       'only a proxy can be played, never another file'
-check 'call GET "{\"p\":\"/etc/passwd\"}" "{}" db/play.php | grep -q "No proxy"' 'a path the catalogue does not know plays nothing'
+check 'call GET "{\"p\":\"/etc/passwd\"}" "{}" db/play.php | grep -q "No preview"' 'a path the catalogue does not know plays nothing'
 
 # editors' computers: a Watcher pairs with its own code, named in Setup, and can only send its own projects' files
 check 'SIGNED=1 call POST "{}" "{\"action\":\"start\",\"role\":\"watcher\"}" db/pair.php | grep -q "Give the editor"' 'an editor'"'"'s computer is named before its code is made'

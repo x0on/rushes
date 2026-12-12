@@ -185,7 +185,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       <div class="views" role="tablist">
         <button type="button" role="tab" data-view="drag">File in <?= $tipR('Folders that are not organized yet, filed into a ' . strtolower($one) . ': Rushes suggests where each goes, you check, and Move files them all, under their year. For a copy, where each file goes is read from where it came from. Nothing moves until you press Move; every move is recorded so Premiere projects can be relinked, and a tidy-up can be put back.') ?></button>
         <button type="button" role="tab" data-view="tidy">Tidy up <?= $tipR('The archive as Finder shows it: drag to move, right-click to rename, make a folder or move to Recently Removed. Each change happens at once, is recorded, and Undo puts it back. Nothing is copied: a move inside the archive is a rename on the drive.') ?></button>
-        <button type="button" role="tab" data-view="list">File in, as a list <?= $tipR('The same as File in, worked out for every folder at once, as a list to tick.') ?></button>
+        <button type="button" role="tab" data-view="list">As a list <?= $tipR('The same as File in, worked out for every folder at once, as a list to tick.') ?></button>
       </div>
       <div id="tWait" class="banner warn" hidden><div class="txt"></div></div>
 
@@ -225,7 +225,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       </div>
 
       <div id="listView" hidden>
-      <div id="tList"><p class="note" style="margin:0">Looking at what is outside the shelf &hellip;</p></div>
+      <div id="tList"><p class="note" style="margin:0">Looking at what is not in a job folder yet &hellip;</p></div>
       <div id="tGo" class="btns" style="margin-top:14px" hidden>
         <button class="btn" type="button" id="tAsk"></button>
         <span class="note" id="tSum"></span>
@@ -562,7 +562,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
             ? (!d.files && !d.dirs && d.full ? kv('Files', 'Empty folder: nothing inside')
                 : kv('Files', (d.full ? '' : 'at least ') + d.files.toLocaleString() + ' file' + (d.files === 1 ? '' : 's') + (d.files ? ' · ' + (d.full ? '' : 'at least ') + size(d.bytes) : '') +
                      (d.dirs ? ' <small>in ' + d.dirs.toLocaleString() + ' folder' + (d.dirs === 1 ? '' : 's') + '</small>' : ''))) +
-              (d.full && d.files > d.known ? kv('Search', (d.files - d.known).toLocaleString() + ' of these are not in Search yet <small>(moved here in Finder, or new): Setup → Jobs and tools → Rebuild the file list</small>', 'warn') : '') +
+              (d.full && d.files > d.known ? kv('Search', (d.files - d.known).toLocaleString() + ' of these are not in Search yet <small>(moved here in Finder, or new): Setup → Jobs and tools → Rebuild file list</small>', 'warn') : '') +
               (d.zero ? kv('Empty files', (d.zero_clips ? '<span class="bad">' + d.zero_clips.toLocaleString() + ' clip' + (d.zero_clips === 1 ? '' : 's') + ' with zero bytes</span> <small>(broken: a copy that never got its data)</small>' : '') +
                   (d.zero - d.zero_clips ? (d.zero_clips ? '<br>' : '') + (d.zero - d.zero_clips).toLocaleString() + ' other file' + (d.zero - d.zero_clips === 1 ? '' : 's') + ' with zero bytes <small>(often a card’s or a program’s markers: harmless)</small>' : '') +
                   '<details class="fi-e"><summary>Show where</summary>' + d.empty.map(function (e) { return '<div>' + esc(e) + '</div>'; }).join('') +
@@ -575,7 +575,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
               kv('Codec', m.codec ? esc(String(m.codec).toUpperCase()) : '') + kv('Camera', m.camera ? esc(m.camera) : '') +
               kv('Timecode', m.timecode ? esc(m.timecode) + (m.reel ? ' · reel ' + esc(m.reel) : '') : '')) +
             kv('Modified', when(d.modified)) + kv('Created', d.created ? when(d.created) + ' <small>(often the day it was copied here)</small>' : '') +
-            (!d.dir && d.plays ? '<p style="margin-top:10px"><button class="btn quiet" type="button">▶ Play its preview</button></p>' : '');
+            (!d.dir && d.plays ? '<p style="margin-top:10px"><button class="btn quiet" type="button">▶ Play preview</button></p>' : '');
           var b = c.querySelector('button'); if (b) b.onclick = function () { play(p, { plays: true }); };
         }).catch(function (e) { c.innerHTML = '<p class="note bad">' + esc(e.message) + '</p>'; });
       }

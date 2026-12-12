@@ -125,7 +125,7 @@ if ($act === 'request') {
         $st->bindValue(1, (int)$c[3]); $f = $st->execute()->fetchArray(SQLITE3_ASSOC); $st->reset();
         if ($f && str_starts_with($f['path'], $root) && $same($f['name'], $c[2])) $found[] = $f; else $missing[] = clean($c[2], 200);
     }
-    if (!$found) bail(400, 'None of its ' . count($clips) . ' clips is in this catalogue any more (they may have been moved or renamed since the request was written): ' . implode(', ', array_slice($missing, 0, 5)) . '.');
+    if (!$found) bail(400, 'None of its ' . count($clips) . ' clips is in this catalog any more (they may have been moved or renamed since the request was written): ' . implode(', ', array_slice($missing, 0, 5)) . '.');
     $from = $head['From'] ?? ''; $what = ($head['Pull'] ?? '') ?: 'clips';
     $name = clean('Request' . ($from !== '' ? ' from ' . $from : '') . ': ' . $what, 80);
     $base = slug_base($name);

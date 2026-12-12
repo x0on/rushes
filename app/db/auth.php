@@ -245,7 +245,7 @@ function sign_in_page(string $why): void {
       <p style="margin:10px 0">You are at the Mac Rushes runs on, so the old one is not needed.
         Phones and other computers sign in again with the new one.</p>
       <input type="password" name="_reset" placeholder="new password" autocomplete="new-password" minlength="<?= PASS_MIN ?>">
-      <button class="btn" type="submit" formnovalidate>Set it and unlock</button>
+      <button class="btn" type="submit" formnovalidate>Set and unlock</button>
     </details>
   <?php endif; ?>
 </form>

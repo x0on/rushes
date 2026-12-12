@@ -526,7 +526,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
       <section id="pane-describe" hidden>
         <!-- 1 the AI: is it here, and when it runs -->
         <div class="panel" style="margin-top:8px">
-          <header><b>AI</b> <span class="note">· describes every shot, on the helper Mac; nothing is sent anywhere</span></header>
+          <header><b>AI</b> <span class="note">· describes every shot, on the helper; nothing is sent anywhere</span></header>
           <div style="padding:14px">
             <div id="anTools"></div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
@@ -536,11 +536,11 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
           </div>
         </div>
 
-        <!-- 2 the folders: one job per folder, proxies on the archive machine, then descriptions on the helper -->
+        <!-- 2 the folders: one job per folder, proxies on Rushes, then descriptions on the helper -->
         <div class="panel" style="margin-top:14px">
-          <header><b>Folders to describe</b><?= $tip('Two steps for each folder, in order. 1 · Proxies, on the archive machine: a small, light copy of each video (H.264) that plays in any browser, kept in their own folder, PROXIES, with the same paths as the originals; made at low priority, and a file that arrived in the last two hours waits, so nothing still being copied is touched. 2 · Descriptions, on the helper: every shot, a sentence, the text on screen, shot size, people, light, themes and tags, and everything said, in its language; the cuts and sound from the proxy, the pictures from the original at full quality. Kept in _rushes/analysis; nothing in the archive changes. Folders run one at a time, top to bottom; nothing is done twice, so adding a folder again only does what is new.') ?></header>
+          <header><b>Folders to describe</b><?= $tip('Two steps for each folder, in order. 1 · Previews, made by Rushes: a small copy of each video (H.264) that plays in any browser, kept in their own folder, PROXIES, with the same paths as the originals; made at low priority, and a file that arrived in the last two hours waits, so nothing still being copied is touched. 2 · Descriptions, on the helper: every shot, a sentence, the text on screen, shot size, people, light, themes and tags, and everything said, in its language; the cuts and sound from the preview, the pictures from the original at full quality. Kept in _rushes/analysis; nothing in the archive changes. Folders run one at a time, top to bottom; nothing is done twice, so adding a folder again only does what is new.') ?></header>
           <div style="padding:14px">
-            <p class="note" style="margin:0 0 10px">Rushes makes a light copy of each video to play in Search, then the AI describes it.</p>
+            <p class="note" style="margin:0 0 10px">Rushes makes a preview of each video (a small copy that plays in Search), then the AI describes it.</p>
             <p class="note" id="prepMissing" style="margin:0 0 8px"></p>
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <button class="btn" id="prepChoose" type="button" aria-expanded="false" aria-controls="prepBrowse">Choose folder…</button>
@@ -561,7 +561,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <!-- 3 proxy quality: folded, the default suits almost everyone -->
         <details class="panel" id="ptBox" style="margin-top:14px">
           <summary style="padding:12px 14px;cursor:pointer;list-style:none;display:flex;gap:8px;align-items:center">
-            <b>Proxy quality</b> <span class="note" id="ptNow"></span> <span class="note" style="margin-left:auto">Change</span></summary>
+            <b>Preview quality</b> <span class="note" id="ptNow"></span> <span class="note" style="margin-left:auto">Change</span></summary>
           <div style="padding:0 14px 14px">
             <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 12px">
               <select id="ptSet" style="padding:7px 10px;font:13.5px var(--font);border:1px solid var(--line);border-radius:var(--radius-sm);background:var(--bg);color:var(--fg)">
@@ -577,7 +577,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
                 </optgroup>
               </select>
               <button class="btn quiet" id="ptSave" type="button">Use this setting</button>
-              <a href="#" class="note" id="ptGo"<?= on_mac() ? ' hidden' : '' ?>>Test on a clip…</a><?= on_mac() ? '' : $tip('Pick one clip from the archive in Finder. Twenty seconds of it are made at each setting, and a still from each appears beside one from the original, at the same moment: choose by eye. Proxies made from then on use it; the ones already made stay as they are. Nothing is uploaded (Safari\'s button says Upload, but only the clip\'s name and size are read) and nothing in the archive changes. The test clips are kept in _rushes/proxy-test, to play full screen.') ?>
+              <a href="#" class="note" id="ptGo"<?= on_mac() ? ' hidden' : '' ?>>Test on a clip…</a><?= on_mac() ? '' : $tip('Pick one clip from the archive in Finder. Twenty seconds of it are made at each setting, and a still from each appears beside one from the original, at the same moment: choose by eye. Previews made from then on use it; the ones already made stay as they are. Nothing is uploaded (Safari\'s button says Upload, but only the clip\'s name and size are read) and nothing in the archive changes. The test clips are kept in _rushes/proxy-test, to play full screen.') ?>
             </div>
             <input id="ptPick" type="file" accept="video/*,.mxf,.MXF,.mts,.MTS" hidden>
             <p class="note" id="ptSaid" style="margin:8px 0 0"></p>
@@ -617,7 +617,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
 
       <section id="pane-people" hidden>
         <div class="panel" style="margin-top:8px">
-          <header><b>People</b> <span class="note">· faces that look alike, grouped on the helper Mac; nothing is sent anywhere. Nobody is in Search until you name them</span></header>
+          <header><b>People</b> <span class="note">· faces that look alike, grouped on the helper; nothing is sent anywhere. Nobody is in Search until you name them</span></header>
           <div style="padding:14px">
             <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
               <span class="seg" id="ppTabs">
@@ -1406,9 +1406,9 @@ const ASK = {
   'organize-undo':  'Put back the files the old date-based layout moved.',
   import:   'Rebuild search from the file list. Seconds to minutes.',
   'gpu-test': 'Measure what the video chip can do: test encodes and one real clip, a few minutes. Writes a report; makes no video files. Downloads a public ffmpeg container image.',
-  'proxy-plan':  'Count the videos that have no proxy yet, and how much there is to read. Makes nothing.',
-  'proxy-build': 'Make the missing proxies, in the background on the archive machine. It takes hours to days; stopping and starting again loses nothing.',
-  'proxy-stop':  'Stop making proxies. The one being made is thrown away; everything finished is kept.',
+  'proxy-plan':  'Count the videos that have no preview yet, and how much there is to read. Makes nothing.',
+  'proxy-build': 'Make the missing previews, in the background, by Rushes. It takes hours to days; stopping and starting again loses nothing.',
+  'proxy-stop':  'Stop making previews. The one being made is thrown away; everything finished is kept.',
   manifest: 'Write down every file and its size, then rebuild search. A few minutes.',
   verify:   'Check every file in Recently Removed still has a twin in the archive. Moves nothing.',
   df:       'Measure free space.'
@@ -1439,7 +1439,7 @@ async function act(name, btn) {
     setTimeout(load, 3000); return;
   }
   if (name.charAt(0) === '#'){ show(name.slice(1)); return; }      // a card's button that opens a section
-  if (name === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making proxies?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop proxies' }))) return;
+  if (name === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making previews?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop previews' }))) return;
   const was = btn.textContent;
   btn.disabled = true; btn.textContent = 'starting…';
   try {
@@ -2949,10 +2949,10 @@ function drawProxyTest(d) {
   });
   const html = '<div style="margin-top:12px">' +
     (running ? '<p><span class="spin"></span><b>Making the test clips now</b> — a few minutes; the stills appear here when they are done.</p>'
-      : asked ? '<p><span class="spin"></span><b>Starting</b> — the archive machine starts it within a minute.</p>'
+      : asked ? '<p><span class="spin"></span><b>Starting</b> — Rushes starts it within a minute.</p>'
       : '<p><b>Last test</b> · ' + esc(new Date(pt.at * 1000).toLocaleString()) + ' · click a still to see it full size</p>') +
     (tiles.length && !running ? '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">' + tiles.join('') + '</div>' : '') +
-    (pt ? '<details id="ptLog" style="margin-top:8px"' + (ptOpen ? ' open' : '') + '><summary class="note">What the archive machine said</summary><pre style="white-space:pre-wrap;margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace">' +
+    (pt ? '<details id="ptLog" style="margin-top:8px"' + (ptOpen ? ' open' : '') + '><summary class="note">What Rushes said</summary><pre style="white-space:pre-wrap;margin:8px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace">' +
       esc(pt.text) + '</pre></details>' : '') + '</div>';
   if (html === ptLast) return;              // the same as shown: the page is left alone (no flicker, no closing)
   ptLast = html; $('pxTest').innerHTML = html;
@@ -2966,7 +2966,7 @@ async function useSetting(v) {
   try {
     const j = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'proxy-setting', height: v[0], mbits: v[1] }) })).json();
     $('ptSaid').textContent = j.error ? 'Did not happen: ' + j.error
-      : 'Saved ✓ Proxies made from now on are ' + v[0] + 'p at ' + v[1] + ' Mbit/s. The ones already made stay as they are.';
+      : 'Saved ✓ Previews made from now on are ' + v[0] + 'p at ' + v[1] + ' Mbit/s. The ones already made stay as they are.';
   } catch (e) { $('ptSaid').textContent = 'Could not reach the archive: ' + e.message; }
   load();
 }
@@ -2981,7 +2981,7 @@ $('ptPick').onchange = async function () {
     const r = await (await fetch('analyze.php?' + new URLSearchParams({ file: f.name, size: f.size }))).json();
     const rel = (r.files || [])[0];
     if (!rel) { said.textContent = '“' + f.name + '” is not in the archive (or search has not seen it yet). Pick a clip from the VIDEO share.'; return; }
-    if (/[^\p{L}\p{N} _.\/&(),+-]/u.test(rel)) { said.textContent = 'Its name or folder has a character the archive machine\'s jobs cannot take (' + rel + '). Pick another clip.'; return; }
+    if (/[^\p{L}\p{N} _.\/&(),+-]/u.test(rel)) { said.textContent = 'Its name or folder has a character Rushes\' jobs cannot take (' + rel + '). Pick another clip.'; return; }
     const j = await (await fetch('../run.php', { method: 'POST', body: new URLSearchParams({ action: 'proxy-test', query: rel }) })).json();
     said.textContent = j.error ? 'Did not happen: ' + j.error : '✓ Testing with ' + rel + ' — the stills appear below in a few minutes.';
   } catch (e) { said.textContent = 'Could not reach the archive: ' + e.message; }
@@ -3004,23 +3004,23 @@ function drawProxies(p) {
       ? '<span class="spin"></span> <b>Planning' + (p.only ? ' ' + esc(p.only) : ' the whole archive') + '</b> · ' + esc(p.step || '') +
         (p.videos ? ' · ' + n(p.seen) + ' of ' + n(p.videos) + ' videos' : '')
     : p.state === 'no-folder'
-      ? '<span class="warnline" style="display:block">The archive machine found no folder “' + esc(p.only) + '”.</span>'
+      ? '<span class="warnline" style="display:block">Rushes found no folder “' + esc(p.only) + '”.</span>'
     : p.state === 'no-ffmpeg'
-      ? '<span class="warnline" style="display:block">This machine has no ffmpeg, the tool that makes video, so it cannot make proxies yet.</span>'
+      ? '<span class="warnline" style="display:block">This machine has no ffmpeg, the tool that makes video, so it cannot make previews yet.</span>'
     : p.state === 'planned'
       ? (p.only ? '<b>' + esc(p.only) + '</b>: ' : 'Whole archive: ') +
-        '<b>' + n(p.videos) + ' videos</b> · ' + n(p.have) + ' already have a proxy · <b>' + n(p.missing) + ' to make</b>' +
+        '<b>' + n(p.videos) + ' videos</b> · ' + n(p.have) + ' already have a preview · <b>' + n(p.missing) + ' to make</b>' +
         (+p.missing ? ', about ' + size(p.source_gb) + ' to read' : '') + ' · ' +
         (p.hw === '1' ? 'on ' + CHIP + ', fast' : 'in software, which is slower') + when +
         (p.hw !== '1' && p.hw_why ? '<br><span class="note">Why not ' + CHIP + ': ' + esc(p.hw_why) + '.' +
           (p.cpu ? ' Processor: ' + esc(p.cpu) + '.' : '') + '</span>' : '')
     : p.state === 'building' && p.running
-      ? '<b>Making proxies</b>' + (p.only ? ' for ' + esc(p.only) : '') + ' · ' + n(p.done) + ' of ' + n(p.total) + ' · ' + n(p.ok) + ' made' +
+      ? '<b>Making previews</b>' + (p.only ? ' for ' + esc(p.only) : '') + ' · ' + n(p.done) + ' of ' + n(p.total) + ' · ' + n(p.ok) + ' made' +
         (p.hw === '1' ? ' (' + n(p.chip) + ' on ' + CHIP + (+p.mixed ? ', ' + n(p.mixed) + ' read by the processor' : '') + (+p.soft ? ', ' + n(p.soft) + ' in software' : '') + ')' : ' in software') +
         (+p.asis ? ' · ' + n(p.asis) + ' played as they are' : '') + ' · ' + n(p.failed) + ' failed · ' +
         n(p.later) + ' left for later (still arriving)<br>now: ' + esc(p.file || '')
     : p.state === 'building'
-      ? '<span class="warnline" style="display:block">The proxy build stopped without finishing (the machine restarted?) at ' +
+      ? '<span class="warnline" style="display:block">The preview build stopped without finishing (the machine restarted?) at ' +
         n(p.done) + ' of ' + n(p.total) + '. Start now (in the list above) carries on; finished ones are kept.</span>'
     : p.state === 'stopped'
       ? 'Stopped from Manage at ' + n(p.done) + ' of ' + n(p.total) + ' · ' + n(p.ok) + ' made. Start now (in the list above) carries on from there.'
@@ -3032,13 +3032,13 @@ function drawProxies(p) {
 document.querySelectorAll('[data-px]').forEach(function (b) {
   b.onclick = async function () {
     const what = b.dataset.px, folder = what === 'proxy-stop' ? '' : $('prepPath').value.trim().replace(/\/+$/, '');
-    if (what === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making proxies?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop proxies' }))) return;
-    const was = what === 'proxy-stop' ? 'Stop proxies' : b.textContent; b.disabled = true; b.textContent = 'Starting…';
+    if (what === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making previews?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop previews' }))) return;
+    const was = what === 'proxy-stop' ? 'Stop previews' : b.textContent; b.disabled = true; b.textContent = 'Starting…';
     try {
       const j = await (await fetch('../run.php', { method: 'POST',
         body: new URLSearchParams({ action: what, query: folder }) })).json();
       b.textContent = j.error ? 'Did not happen: ' + j.error : 'Started ✓';
-      if (!j.error) $('pxState').innerHTML = '<span class="spin"></span> Starting — the archive machine starts it within a minute.';
+      if (!j.error) $('pxState').innerHTML = '<span class="spin"></span> Starting — Rushes starts it within a minute.';
     } catch (e) { b.textContent = 'Could not reach the archive'; }
     setTimeout(function () { b.textContent = was; b.disabled = false; load(); }, 3000);
   };
@@ -3077,7 +3077,7 @@ function drawDescribeTools(h) {
           : d.phase === 'analysing' ? 'Now: ' + (d.label || d.source || '') + (d.of ? ' · ' + d.n + ' of ' + d.of : '') + ' — switching off stops after the file it is on'
           : d.phase === 'measuring' ? (d.test ? d.test.charAt(0).toUpperCase() + d.test.slice(1) : 'The fingerprint test') + ' is running: ' + (d.note || '') + ' — describing carries on after it'
           : d.note ? d.note.charAt(0).toUpperCase() + d.note.slice(1)
-          : 'On: folders on the list below are described as soon as their proxies are made') + '</small></div>' +
+          : 'On: folders on the list below are described as soon as their previews are made') + '</small></div>' +
         '<a class="btn quiet" href="#overview" data-go-overview title="Describing is turned on and off on Overview">Go to Overview</a>' +
         '<span class="ok" style="white-space:nowrap">✓ AI ready<span class="infotip" tabindex="0" data-tip="' + esc('On ' + h.label + '. Vision model ' + an.model + ', speech ' +
           (an.speech ? an.speech.split('/').pop() : 'off') + '. Both run on that Mac itself; nothing is sent anywhere.') + '">i</span></span></div>' +
@@ -3206,7 +3206,7 @@ prepFolders();
 const gb = function (b) { b = +b || 0; return b >= 1e12 ? (b / 1e12).toFixed(1) + ' TB' : Math.round(b / 1e9) + ' GB'; };
 const planLine = function (p) {
   const left = p.videos - p.have;
-  return (+p.videos || 0).toLocaleString() + ' videos · ' + (+p.have || 0).toLocaleString() + ' already have a proxy · ' +
+  return (+p.videos || 0).toLocaleString() + ' videos · ' + (+p.have || 0).toLocaleString() + ' already have a preview · ' +
     (left ? '<b>' + left.toLocaleString() + ' to make</b>, ' + gb(p.to_read) + ' to read' : '<b>nothing left to make</b>');
 };
 async function planOf(folder) {
@@ -3243,13 +3243,13 @@ async function listAct(action, folder, b, sure) {
       : action === 'nopreview' ? '✓ ' + folder + ' is described without previews, from its originals' + (r.error ? '' : ' — any previews being made for it stop within a minute (the finished ones are used), and describing takes it in its turn.')
       : action === 'withpreview' ? '✓ ' + folder + ' gets its previews first again, then describing.'
       : action === 'again' ? '✓ ' + folder + ' is described again in its place on the list: only the files described with an older version: each gets its composition (from the stills already saved, quick), and files described before moments inside long takes are described again whole; the rest are kept.'
-      : action === 'first' ? 'Starting ✓ ' + folder + ' is first. ' + (r.stopped ? 'The proxies of ' + r.stopped + ' stop now (the ones finished are kept) and carry on by themselves once these are made. ' : '') +
+      : action === 'first' ? 'Starting ✓ ' + folder + ' is first. ' + (r.stopped ? 'The previews of ' + r.stopped + ' stop now (the ones finished are kept) and carry on by themselves once these are made. ' : '') +
           (r.nopreview ? 'It needs no previews: describing' : 'Its previews start within a minute; then describing') + ' steps aside for it between two files, and goes back to where it was after.'
-      : {forget: 'Taken off the list ✓ ' + folder + ' — nothing was deleted: its proxies and descriptions stay.',
+      : {forget: 'Taken off the list ✓ ' + folder + ' — nothing was deleted: its previews and descriptions stay.',
          up: 'Moved up ✓ ' + folder, down: 'Moved down ✓ ' + folder,
-         retry: 'Trying again ✓ ' + folder + ' — in its place in the list, only what is missing: proxies not made, files not described.',
-         start: '✓ The archive machine starts the proxies for ' + folder + ' at its next turn, within a minute.',
-         remake: '✓ Within a minute the archive machine throws away the proxies of ' + folder + ' and makes them again with the setting in use. The footage is not touched.'}[action];
+         retry: 'Trying again ✓ ' + folder + ' — in its place in the list, only what is missing: previews not made, files not described.',
+         start: '✓ Rushes starts the previews for ' + folder + ' at its next turn, within a minute.',
+         remake: '✓ Within a minute Rushes throws away the previews of ' + folder + ' and makes them again with the setting in use. The footage is not touched.'}[action];
   } catch (e) { $('prepSaid').textContent = 'Could not reach the archive: ' + e.message; }
   loadAnalysis(); if (action === 'forget') prepFolders();
 }
@@ -3289,7 +3289,7 @@ function drawPrepare(rows, a) {
         '<div class="note">' + (/^(installing|loading the (fingerprint|vision)|listing|checking)/.test(d.doing || '') ? esc(d.doing) + ' ' :
           d.doing === 'speech' ? 'listening to ' : d.doing === 'loading the model' ? 'loading the model' :
           d.doing === 'looking' ? 'looking every 5 seconds at ' : 'looking at ') +
-        (d.doing === 'loading the model' || /^(installing|loading the (fingerprint|vision)|listing|checking)/.test(d.doing || '') ? '' : esc(d.file || 'a file')) + (r.proxies.step === 'skipped' ? ' — from the originals (no previews for this folder)</div>' : ' — from these proxies (cuts, sound) and the originals (pictures), so the proxies stay until it is done</div>')
+        (d.doing === 'loading the model' || /^(installing|loading the (fingerprint|vision)|listing|checking)/.test(d.doing || '') ? '' : esc(d.file || 'a file')) + (r.proxies.step === 'skipped' ? ' — from the originals (no previews for this folder)</div>' : ' — from these previews (cuts, sound) and the originals (pictures), so the previews stay until it is done</div>')
       : d.step === 'done' ? '<span class="' + (!r.plan || !r.plan.media || d.files >= r.plan.media ? 'ok">✓ ' : 'busy">') + n(d.files) + (r.plan && r.plan.media && d.files <= r.plan.media ? ' of ' + n(r.plan.media) : '') + ' files described</span>' +
           (r.plan && r.plan.media && d.files < r.plan.media ? '<div class="note">' + n(r.plan.media - d.files) + ' not described yet: Try again describes only those</div>' : '') + (d.note && /could not|speech failed/.test(d.note) ? ' · <span class="bad">' + esc(d.note.replace(/asked=\d+;? ?/, '').replace(/;? ?\d+ described with an older version/, '')) + '</span>' : '') +
           ''
@@ -3298,7 +3298,7 @@ function drawPrepare(rows, a) {
       : d.step === 'gone' ? 'it is not here any more, and the moves Rushes wrote down do not say where it went (it may have been moved in Finder). ' + (d.at && d.at.length ? 'Folders of this name, not taken by themselves: ' + esc(d.at.join(' · ')) + '. ' : '') + 'Take it off the list and add it where it is now.'
       : d.step === 'queued' ? 'queued on the helper — it starts next, beside any copying'
       : d.step === 'next' ? 'starting'
-      : '<span class="dim">waiting for proxies</span>') + off;
+      : '<span class="dim">waiting for previews</span>') + off;
   };
   const busy = function (r) { return r.proxies.step === 'making' || r.proxies.step === 'again' || ['describing', 'queued', 'next'].includes(r.describe.step); };
   const doneRow = function (r) { return ['done', 'skipped', 'away'].includes(r.proxies.step) && r.describe.step === 'done' && !(r.proxies.step === 'done' && short(r)); };
@@ -3308,7 +3308,7 @@ function drawPrepare(rows, a) {
   const meas = open.filter(function (r) { return r.left_how === 'measured'; }), guess = open.filter(function (r) { return r.left_how === 'guess'; });
   const sum = function (l) { return l.reduce(function (t, r) { return t + (r.left || 0); }, 0); };
   const head = '<p class="note" style="margin:0 0 8px">' + n(open.length) + ' of ' + n(rows.length) + ' folder' + (rows.length === 1 ? '' : 's') + ' still to finish' +
-    (meas.length ? ' · proxies being made now: about <b>' + hm(sum(meas)) + '</b> left, from their own pace' : open.some(function (r) { return r.left_how === 'working'; }) ? ' · proxies being made now: working out the time left (after 3 files)' : '') +
+    (meas.length ? ' · previews being made now: about <b>' + hm(sum(meas)) + '</b> left, from their own pace' : open.some(function (r) { return r.left_how === 'working'; }) ? ' · previews being made now: working out the time left (after 3 files)' : '') +
     (guess.length ? ' · the folders waiting: perhaps ' + hm(sum(guess)) + ' more, a guess from earlier folders (4K takes longer)' : '') + '</p>';
   // why it is where it is, in words; Start now when it should have started and has not
   const why = a.why || {};
@@ -3318,10 +3318,10 @@ function drawPrepare(rows, a) {
   // the proxy maker's own words, one click away — nothing it does is hidden
   const pl = a.proxy_log || {};
   const said = (pl.lines || []).length || (pl.errors || []).length
-    ? '<details id="pxSaid"' + (saidOpen ? ' open' : '') + ' style="margin:0 0 10px"><summary class="note" style="cursor:pointer">What the archive machine said last' +
+    ? '<details id="pxSaid"' + (saidOpen ? ' open' : '') + ' style="margin:0 0 10px"><summary class="note" style="cursor:pointer">What Rushes said last' +
       (pl.at ? ' (' + esc(clock(pl.at)) + ')' : '') + '</summary><pre style="white-space:pre-wrap;margin:6px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace">' +
       esc((pl.lines || []).join('\n')) + ((pl.errors || []).length ? '\n\nffmpeg errors:\n' + esc(pl.errors.join('\n')) : '') + '</pre></details>'
-    : '<p class="note" style="margin:0 0 10px">The archive machine has not written anything about proxies yet (no proxy.log): no proxy run has started there.</p>';
+    : '<p class="note" style="margin:0 0 10px">Rushes has not written anything about previews yet (no proxy.log): no preview run has started there.</p>';
   // described with an older version: said once for the page, with one button
   const olderIn = rows.filter(function (r) { return r.describe.step === 'done' && /(\d+) described with an older version/.test(r.describe.note || ''); });
   const older = olderIn.reduce(function (t, r) { return t + (+/(\d+) described with an older version/.exec(r.describe.note)[1]); }, 0);
@@ -3334,18 +3334,18 @@ function drawPrepare(rows, a) {
       const p = r.plan || {};
       // one main button on a row (what it needs now); everything else it can do is in its menu (⋯)
       const main = (place === 1 && !doneRow(r) && (['waiting', 'stopped', 'making'].includes(r.proxies.step) || why.state === 'making')
-          ? (why.state === 'making' || r.proxies.step === 'making' ? '<button class="btn" disabled title="Proxies are being made now">Running</button>'
-            : why.state === 'asked' || why.state === 'starting' ? '<button class="btn" disabled title="The archive machine starts it within a minute">Starting…</button>'
+          ? (why.state === 'making' || r.proxies.step === 'making' ? '<button class="btn" disabled title="Previews are being made now">Running</button>'
+            : why.state === 'asked' || why.state === 'starting' ? '<button class="btn" disabled title="Rushes starts it within a minute">Starting…</button>'
             : '<button class="btn" data-l="start">Start now</button>')
         : (['done', 'stopped', 'no-room'].includes(r.proxies.step) && (r.failures || []).length + (r.proxies.step !== 'done' ? 1 : 0) + short(r))
           || (r.describe.step === 'done' && r.plan && r.plan.media && r.describe.files < r.plan.media)
-          ? '<button class="btn quiet" data-l="retry" title="Only what is missing: proxies not made, files not described">Try again</button>'
+          ? '<button class="btn quiet" data-l="retry" title="Only what is missing: previews not made, files not described">Try again</button>'
         // Start on this one now: what runs for other folders steps aside, keeping what is done, and carries on after
         : !doneRow(r) && r.describe.step !== 'describing' && !(r.proxies.step === 'making') && ['waiting', 'stopped', 'done', 'again', 'skipped'].includes(r.proxies.step)
-          ? '<button class="btn" data-l="first" title="Proxies being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start now</button>' : '');
+          ? '<button class="btn" data-l="first" title="Previews being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start now</button>' : '');
       const more = (i > 0 ? '<button data-l="up">Move up</button>' : '') +
         (i < rows.length - 1 ? '<button data-l="down">Move down</button>' : '') +
-        (r.proxies.step === 'done' && r.describe.step !== 'describing' ? '<button data-l="remake" title="Throw its proxies away and make them again with the setting in use">Remake proxies</button>' : '') +
+        (r.proxies.step === 'done' && r.describe.step !== 'describing' ? '<button data-l="remake" title="Throw its previews away and make them again with the setting in use">Remake previews</button>' : '') +
         (r.proxies.step === 'skipped' && r.describe.step !== 'done' ? '<button data-l="withpreview" title="Make its previews first again, then describe">Make previews too</button>'
           : ['waiting', 'stopped', 'making'].includes(r.proxies.step) && r.describe.step !== 'done' ? '<button data-l="nopreview" title="Describe it from the originals: no previews are made (the ones already made are used). Slower to describe, and it will not play in Search">Describe without previews</button>' : '') +
         (r.describe.step === 'done' && r.describe.files ? '<button data-l="again" title="Adds what the files described with an older version lack: the composition (read from the stills already saved) and, for the oldest, moments inside long takes. Only those; the rest are kept">Describe again</button>' : '') +
@@ -3363,7 +3363,7 @@ function drawPrepare(rows, a) {
               ' <span class="note">(' + (old ? 'from an earlier run — being made again now' : esc(clock(f.at))) + ')</span>' +
               ' <button class="lnk" type="button" data-reveal="' + esc(abs) + '">Show in Finder</button>' +
               ' · <button class="lnk" type="button" data-rmfile="' + esc(abs) + '" title="Moves it into Recently Removed: Undo brings it back, nothing is deleted until Delete All">Remove</button></li>'; }).join('') + '</ul>' +
-          '<span class="note">The reason is ffmpeg\'s own words. The original is never touched. Each file leaves this list as soon as its proxy is made; Try again makes just these once more.</span></div></td></tr>'
+          '<span class="note">The reason is ffmpeg\'s own words. The original is never touched. Each file leaves this list as soon as its preview is made; Try again makes just these once more.</span></div></td></tr>'
         : '';
       // what is in it, as the folder was read on the disk (folders.php): its reading said, and what changed since the one before
       const rd = r.read || {};
@@ -3397,11 +3397,11 @@ function drawPrepare(rows, a) {
         : D.step === 'done' ? n(D.files) + (p.media && D.files < p.media ? ' of ' + n(p.media) : '') + ' described' + bar(Math.min(D.files, p.media || D.files), p.media || D.files)
         : D.step === 'blocked' ? '<span class="bad">waits</span>' : D.step === 'gone' ? '<span class="bad">not here any more</span>'
         : descPaused && ['queued', 'next'].includes(D.step) ? '<b>paused</b>' : D.step === 'away' ? '<span class="dim">waits for its drive</span>'
-        : D.step === 'queued' ? 'queued' : D.step === 'next' ? 'starting' : '<span class="dim">waiting for proxies</span>';
+        : D.step === 'queued' ? 'queued' : D.step === 'next' ? 'starting' : '<span class="dim">waiting for previews</span>';
       const needs = [
         nf ? n(nf) + ' previews could not be made' : '',
         P.step === 'done' && short(r) ? n(short(r)) + ' previews not made yet' : '',
-        ['stopped', 'no-room', 'no-ffmpeg', 'gone'].includes(P.step) ? 'proxies: ' + P.step.replace('-', ' ') : '',
+        ['stopped', 'no-room', 'no-ffmpeg', 'gone'].includes(P.step) ? 'previews: ' + P.step.replace('-', ' ') : '',
         D.note && /could not|speech failed/.test(D.note) ? D.note.replace(/asked=\d+;? ?/, '').replace(/;? ?\d+ described with an older version/, '') : '',
         D.step === 'done' && p.media && D.files < p.media ? n(p.media - D.files) + ' not described yet' : '',
         D.step === 'blocked' || D.step === 'gone' ? 'describing waits' : '',
@@ -3419,13 +3419,13 @@ function drawPrepare(rows, a) {
       // the details, as they were written on the row before: nothing is left out of them
       const det = isOpen ? '<tr class="det' + (fold ? ' isdone' : '') + '"><td></td><td colspan="5"><div class="detbox">' +
         '<div><h4>What is in it</h4>' + readSaid + chg + '</div>' +
-        '<div><h4>1 · Proxies</h4>' + px(r) + '</div>' +
+        '<div><h4>1 · Previews</h4>' + px(r) + '</div>' +
         '<div><h4>2 · Descriptions</h4>' + ds(r.describe, r) + '</div></div></td></tr>' : '';
       return line + det + (fold ? (chgList + fails).replace(/<tr>/g, '<tr class="isdone">') : chgList + fails);
     }).join('');
   // finished folders fold into one line; a folder that still needs something is never folded away
   const doneLine = nFold ? '<tr class="donefold"><td colspan="6"><button class="lnk" type="button" id="doneTog" aria-expanded="' + doneOpen + '">' + (doneOpen ? '▾ ' : '▸ ') + n(nFold) + (nFold === 1 ? ' folder' : ' folders') + ' done' + (doneOpen ? '' : ': show') + '</button></td></tr>' : '';
-  $('prepTable').innerHTML = head + head2 + said + olderLine + '<table class="prep' + (doneOpen ? '' : ' folddone') + '"><tr><th>#</th><th>Folder</th><th>What is in it</th><th>1 · Proxies</th><th>2 · Descriptions</th><th></th></tr>' + doneLine + body + '</table>';
+  $('prepTable').innerHTML = head + head2 + said + olderLine + '<table class="prep' + (doneOpen ? '' : ' folddone') + '"><tr><th>#</th><th>Folder</th><th>What is in it</th><th>1 · Previews</th><th>2 · Descriptions</th><th></th></tr>' + doneLine + body + '</table>';
   const ps = document.getElementById('pxSaid');
   if (ps) ps.ontoggle = function () { saidOpen = ps.open; };    // stays as you left it when the list refreshes
   $('prepTable').querySelectorAll('.ltools > button').forEach(function (b) { b.style.cssText = 'padding:3px 9px;font-size:12px;margin-left:4px'; });
