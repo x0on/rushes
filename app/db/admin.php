@@ -1005,7 +1005,8 @@ function ppCard(g, also) {
   return '<div class="pp' + (also ? ' also' : '') + (t === 'new' ? ' small' : '') + '" data-gid="' + g.gid + '"><div class="faces">' + g.faces_shown.map(ppFace).join('') + '</div>' +
     '<div class="do">' + (t === 'named' ? '<button class="btn" type="button" data-act="open" title="Everything under this name on one page: take out what is not them, add what may be">Open</button> ' : '') +
       '<span class="note">in ' + g.videos + ' video' + (g.videos === 1 ? '' : 's') + ' · ' + g.faces + ' face' + (g.faces === 1 ? '' : 's') +
-      (g.child && t === 'named' ? ' · mostly seen as a child: left out of Search' : '') + '</span>' +
+      (g.child && t === 'named' ? ' · mostly seen as a child: left out of Search' : '') +
+      (+g.unclear && t === 'new' ? ' · <span title="The face finder was unsure of these: side-on, blurred or drawn faces gathered together, seldom one person. They are listed last">unclear faces</span>' : '') + '</span>' +
     (t === 'new' && more > 0 ? ' <button class="lnk" type="button" data-act="allfaces">' + more + ' more</button>' : '') +
     // the helper finds it close to someone with a name: one click joins it
     (t === 'new' ? g.maybe.map(function (m) { return ' <button class="btn" type="button" data-act="same" data-name="' + esc(m.name) + '">Is this ' + esc(m.name) + '? Yes</button>'; }).join('') : '') +

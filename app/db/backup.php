@@ -158,7 +158,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'conne
     $url = (string)((json_decode((string)@file_get_contents(web_dir() . '/shares.json'), true) ?: [])[(string)$src['source']] ?? '');
     if ($url === '') bk_said(200, ['ok' => true, 'said' => 'Rushes does not know which share ' . $src['name'] . ' is on (it learns it while it is connected). Connect it in Finder: Rushes sees it within a minute.']);
     @file_put_contents(web_dir() . '/connect-now.txt', (string)time());
-    bk_said(200, ['ok' => true, 'said' => 'Asking macOS to connect ' . preg_replace('~//[^@/]*@~', '//', $url) . ' now: within a minute. Activity says when it is back.']);
+    bk_said(200, ['ok' => true, 'said' => 'Connecting through macOS: ' . preg_replace('~//[^@/]*@~', '//', $url) . ' now: within a minute. Activity says when it is back.']);
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'look') {

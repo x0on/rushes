@@ -186,7 +186,12 @@ const PEOPLE_EG = 's.eg';
 const PEOPLE_IN = 's.out = 0';
 // Every group as it counts: its faces, the videos it is in, and how many of its faces are of minors.
 // A group is left out as a child when most of its faces are (PEOPLE_CHILD, on t).
-const PEOPLE_T = '(SELECT s.eg g, COUNT(*) faces, COUNT(DISTINCT s.fp) videos, SUM(s.minor) minors FROM face_seen s WHERE s.out = 0 GROUP BY s.eg) t';
+const PEOPLE_T = '(SELECT s.eg g, COUNT(*) faces, COUNT(DISTINCT s.fp) videos, SUM(s.minor) minors, AVG(s.score) sure FROM face_seen s WHERE s.out = 0 GROUP BY s.eg) t';
+// A group the face finder was unsure of, on average: not one person but a gathering of what it half saw (faces side-on,
+// blurred, in sunglasses, drawn ones, a hand). Measured on a real archive (0.18.22, 129,000 faces): every group a person
+// had named was 0.912 or more sure on average; the groups under 0.885 were all such gatherings. They go to the end of
+// the unnamed list, marked, so the people worth naming come first. Nothing is thrown away.
+const PEOPLE_UNCLEAR = 0.885;
 const PEOPLE_CHILD = 't.minors * 2 > t.faces';
 
 // Which files each named person is in: every file whose described video has a face of a group with that name.
@@ -225,7 +230,7 @@ function people_where(array $with, array $without, array &$where, array &$args):
 // finds it close to ("Is this …?"), and how many groups were joined into it (Separate).
 function people_rows(string $where, string $order = 't.g', int $limit = 1, int $offset = 0): array {
     $db = db(); $groups = [];
-    $r = $db->query("SELECT t.g gid, t.faces, t.videos, COALESCE(p.name, '') name, COALESCE(p.state, '') state, " . PEOPLE_CHILD . " child,
+    $r = $db->query("SELECT t.g gid, t.faces, t.videos, COALESCE(p.name, '') name, COALESCE(p.state, '') state, " . PEOPLE_CHILD . " child, (t.sure < " . PEOPLE_UNCLEAR . ") unclear,
                      (SELECT COUNT(*) FROM face_same j WHERE j.into_gid = t.g) parts
                      FROM " . PEOPLE_T . " LEFT JOIN people p ON p.gid = t.g WHERE $where ORDER BY $order LIMIT $limit OFFSET $offset");
     $pick = $db->prepare("SELECT s.fp, s.shot, s.x, s.y, s.w, s.h, MAX(s.score) sc, (SELECT m.path FROM moments m WHERE m.fp = s.fp LIMIT 1) path,
@@ -238,7 +243,7 @@ function people_rows(string $where, string $order = 't.g', int $limit = 1, int $
                           WHERE n.gid IN (SELECT gid FROM face_same WHERE into_gid = ?1 UNION ALL SELECT ?1) AND p.gid != ?1
                           GROUP BY p.gid ORDER BY sim DESC LIMIT 2");
     while ($r && ($x = $r->fetchArray(SQLITE3_ASSOC))) {
-        $x['child'] = (bool)$x['child'];
+        $x['child'] = (bool)$x['child']; $x['unclear'] = (bool)$x['unclear'];
         $pick->bindValue(1, (int)$x['gid'], SQLITE3_INTEGER); $f = $pick->execute(); $x['faces_shown'] = [];
         while ($y = $f->fetchArray(SQLITE3_ASSOC)) { unset($y['sc']); $x['faces_shown'][] = $y; }
         $pick->reset(); $x['maybe'] = [];
@@ -410,7 +415,7 @@ function people_door(): array {
     $where = $tab === 'new' ? 'p.gid IS NULL AND t.videos > 1 AND NOT (' . PEOPLE_CHILD . ')' : "p.state = '$tab'";
     $c = people_counts();
     return ['tab' => $tab, 'total' => $tab === 'new' ? $c['new'] : $c[$tab], 'offset' => $offset, 'limit' => $limit,
-            'groups' => people_rows($where, $tab === 'named' ? 'p.name COLLATE NOCASE' : 't.videos DESC, t.faces DESC, t.g', $limit, $offset),
+            'groups' => people_rows($where, $tab === 'named' ? 'p.name COLLATE NOCASE' : ($tab === 'new' ? '(t.sure < ' . PEOPLE_UNCLEAR . '), ' : '') . 't.videos DESC, t.faces DESC, t.g', $limit, $offset),
             'counts' => $c, 'named' => $c['named'], 'discarded' => $c['discarded'], 'found' => $c['found'], 'looked' => $c['looked'],
             'files' => $c['files'], 'of' => $c['of'], 'names' => array_column(people_names(), 'name')];
 }

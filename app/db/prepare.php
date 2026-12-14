@@ -404,6 +404,23 @@ function describe_status(): array {
     foreach (@file(web_dir() . '/describe-status.tsv') ?: [] as $l) { $f = explode("\t", rtrim($l, "\n"), 2); $s[$f[0]] = $f[1] ?? ''; }
     return isset($s['ts']) && time() - (int)$s['ts'] < 1800 ? $s : [];
 }
+// How many folders wait to be described: asked for, and not described for that request yet. A folder asked for
+// several times (a folder of photos is, every night) waits only for its newest request: counted by each line of
+// the list, as before 0.18.22, the top bar said "Describing · 7 folders with previews ready" for days after the
+// last of them was done. And when the helper has looked since the newest request and found nothing to describe,
+// nothing waits, whatever the list says.
+function describe_waiting(): int {
+    $runs = described_runs(); $asked = [];
+    foreach (@file(web_dir() . '/ingest-queue.tsv') ?: [] as $l) {
+        $f = explode("\t", rtrim($l, "\n"));
+        if (($f[0] ?? '') === 'analyze' && ($f[1] ?? '') !== '') $asked[$f[1]] = max($asked[$f[1]] ?? 0, (int)($f[2] ?? 0));
+    }
+    $q = 0;
+    foreach ($asked as $folder => $at) if (($runs[$folder]['asked'] ?? -1) < $at) $q++;
+    $m = describe_status();
+    if ($q && ($m['phase'] ?? '') === 'idle' && time() - (int)($m['ts'] ?? 0) < 600 && (int)$m['ts'] > max($asked) + 120) return 0;
+    return $q;
+}
 function describing_blocked(): array {
     $s = [];
     foreach (@file(web_dir() . '/describe-status.tsv') ?: [] as $l) { $f = explode("\t", rtrim($l, "\n"), 2); $s[$f[0]] = $f[1] ?? ''; }
