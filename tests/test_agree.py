@@ -150,6 +150,14 @@ class SameLook(unittest.TestCase):
         self.assertEqual(long, [], "a button is not an explanation")
 
 
+class FolderPath(unittest.TestCase):
+    """A folder opened in Search gives its path to copy (0.18.22), to go to it in Finder."""
+    def test_the_folder_bar_copies_its_path(self):
+        js = read("db", "find.php")
+        self.assertIn('data-dircopy="1"', js); self.assertIn("copyText(localPath(DIR)", js)
+        self.assertIn("b.innerHTML = ok ? '✓ Copied'", js, "it says it was copied")
+
+
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over
     sound, and its shots written into the description of whatever is shown (0.13.58 and before)."""

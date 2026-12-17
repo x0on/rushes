@@ -3,6 +3,13 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.22
+
+- **The top bar no longer says "Describing" when nothing is being described.** A folder asked for more than once (a folder of photos is, every night) was counted as waiting for each of its old requests, so the bar said "Describing · 7 folders with previews ready" for days after the last one was done. A folder now waits only for its newest request, and when the helper has looked since and found nothing to describe, nothing is said to wait.
+- **Unclear faces go last.** Some groups in People are not one person but a gathering of what the face finder half saw: faces side-on, blurred, in sunglasses, drawn ones, now and then a hand. They are marked "unclear faces" and listed at the end of the unnamed, so the people worth naming come first. Measured on a real archive: every group a person had named was well above the line, and none of them is affected. Nothing is thrown away.
+- **Copy path, on a folder opened in Search.** The bar that shows where you are (VIDEOS › Education › 2016 › …) has a button that copies the folder's path, as your computer sees it, to go to it in Finder (Go to Folder, ⇧⌘G, paste).
+- **"The archive is slow: checking every 10 s"**, where the top bar said "asking". The check of words now refuses "asking" as something Rushes does.
+
 ## 0.18.21
 
 One word for one thing.

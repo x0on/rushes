@@ -69,7 +69,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
         var w = Math.max.apply(null, Object.keys(slowest).map(function (k) { return slowest[k]; }));
         var el = document.getElementById('hSlow');
         if (el) {                                   // on a phone, the short form; the whole sentence on a long press
-          var say = 'the archive is slow, asking every ' + Math.round(w / 1000) + ' s';
+          var say = 'the archive is slow: checking every ' + Math.round(w / 1000) + ' s';
           el.hidden = !w; el.title = say;
           el.textContent = window.matchMedia('(max-width: 640px)').matches ? 'slow · ' + Math.round(w / 1000) + ' s' : say;
         }

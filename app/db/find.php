@@ -183,6 +183,7 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   .frame.pulled .pk { display: block }
   /* Open folder: where you are, as steps to click, and the folders in it (Finder's way) */
   .dirbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px }
+  .dirbar .cp { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap } .dirbar .cp svg { color: inherit }
   .dirbar .back { font-weight: 600; margin-right: 8px } .dirbar .sep { color: var(--faint) } .dirbar .at { font-weight: 600 }
   .dirbar button { background: none; border: 0; padding: 2px 4px; border-radius: 6px; color: var(--accent-text, var(--accent)); cursor: pointer; font: inherit }
   .dirbar button:hover { background: var(--raised) } .dirbar svg { width: 16px; height: 16px; color: var(--muted); flex: none }
@@ -562,7 +563,9 @@ function dirBar() {
   let at = top[0];
   const step = function (path, name, last) { return last ? '<span class="at">' + esc(name) + '</span>' : '<button type="button" data-dir="' + esc(path) + '" title="Open ' + esc(name) + '">' + esc(name) + '</button><span class="sep">›</span>'; };
   return '<div class="dirbar"><button type="button" class="back" data-dirback="1">‹ Back to ' + (dirWas && dirWas.q ? '“' + esc(dirWas.q) + '”' : 'Search') + '</button>' + ICON.folder +
-    step(top[0], top[1], !bits.length) + bits.map(function (b, i) { at += '/' + b; return step(at, b, i === bits.length - 1); }).join('') + '</div>' +
+    step(top[0], top[1], !bits.length) + bits.map(function (b, i) { at += '/' + b; return step(at, b, i === bits.length - 1); }).join('') +
+    // the folder's own path, to go to it in Finder (0.18.22: the steps could be read, not taken anywhere)
+    '<button type="button" class="cp" data-dircopy="1" title="Copy this folder\'s path, as this computer sees it. In Finder: Go, Go to Folder (⇧⌘G), paste">' + ICON.copy + ' Copy path</button></div>' +
     (DIRS.length ? '<div class="dirs">' + DIRS.map(function (d) {
       return '<button type="button" data-dir="' + esc(DIR + '/' + d.name) + '" title="Open ' + esc(d.name) + '">' + ICON.folder + '<b>' + esc(d.name) + '</b><small>' + d.n.toLocaleString() + (d.n === 1 ? ' file' : ' files') + '</small></button>'; }).join('') + '</div>' : '');
 }
@@ -997,6 +1000,11 @@ function draw() {
 function wireDirs() {
   $('out').querySelectorAll('[data-dir]').forEach(function (b) { b.onclick = function () { openFolder(b.dataset.dir); }; });
   $('out').querySelectorAll('[data-dirback]').forEach(function (b) { b.onclick = leaveFolder; });
+  $('out').querySelectorAll('[data-dircopy]').forEach(function (b) { b.onclick = function () {
+    const was = b.innerHTML; b.disabled = true;
+    copyText(localPath(DIR), function (ok) { b.innerHTML = ok ? '✓ Copied' : '! Not copied'; say(ok ? 'Folder path copied. In Finder: ⇧⌘G, then paste.' : 'The browser would not copy: the path is ' + localPath(DIR));
+      setTimeout(function () { b.innerHTML = was; b.disabled = false; }, 1600); });
+  }; });
 }
 // The panel keeps its place while there are results, so a click never moves the pictures under the mouse
 function hint() {

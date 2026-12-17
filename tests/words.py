@@ -5,13 +5,15 @@ HERE = pathlib.Path(__file__).resolve().parent.parent / "app"
 FILES = sorted(list(HERE.glob("*.php")) + list(HERE.glob("db/*.php")))      # ponytail: the pages; what the Python parts write in their logs is read by the pages and keeps its words
 PROSE = r"(?:(?<=[\s>(“\"·])|(?<=')(?![\w ]*'\s*(?:=>|\]|,|\))))"          # where a word in a sentence can start; not 'a key'
 END = r"(?=[\s,:;!?<)…]|\.(?![a-z])|'(?!\s*(?:=>|\])))"                 # not a file's name (proxy.log)
-CODE = ("=== 'proxies'", "const proxy =", "&& proxy,")                   # names in code that read like a word
+CODE = ("=== 'proxies'", "const proxy =", "&& proxy,", "let asking", "if (asking)", "asking = new")                   # names in code that read like a word
 BANNED = {
     "preview, not proxy": re.compile(PROSE + r"[Pp]rox(?:y|ies)\b" + END),
     "Rushes (or the helper), not the archive machine": re.compile(r"archive machine", re.I),
     "light copy is a preview": re.compile(r"light cop(?:y|ies)", re.I),
     "organize, not organise": re.compile(PROSE + r"(?:[Rr]e)?[Oo]rganis(?:e|ed|es|ing|ation)\b" + END),
     "catalog, not catalogue": re.compile(PROSE + r"[Cc]atalogues?\b" + END),
+    # 0.18.22: "asking" as what Rushes is doing (who is asking whom?): what it does is said, checking, connecting
+    "not asking": re.compile(PROSE + r"[Aa]sking\b" + END),
 }
 def shown(line, py):
     """the line without its comment"""

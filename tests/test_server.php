@@ -612,6 +612,22 @@ check(!empty($r['ok']) && str_starts_with($r['said'], 'Not Ana Ruiz') && $files(
       && isset($door(['action' => 'notfile', 'name' => 'Nobody', 'path' => $pth])['error']),
       'Not <name> on a picture: the file is not listed for that person again, also after the helper writes the groups, and the helper is told');
 check(!empty($door(['action' => 'isfile', 'name' => 'Ana Ruiz', 'path' => $pth])['ok']) && $files(['who' => 'Ana Ruiz']) === $was, 'Put back lists it for them again');
+// 0.18.22: how many folders wait to be described: a folder waits for its newest request only, and nothing waits once
+// the helper has looked since and found nothing (the top bar said "Describing · 7 folders" for days with none)
+require_once web_dir() . '/db/prepare.php';
+$wq = web_dir() . '/ingest-queue.tsv'; $wh = web_dir() . '/ingest-history.tsv'; $ws = web_dir() . '/describe-status.tsv';
+$keepQ = @file_get_contents($wq); $keepH = @file_get_contents($wh); $keepS = @file_get_contents($ws);
+file_put_contents($wq, "analyze\t/a/Photos\t100\nanalyze\t/a/Photos\t200\nanalyze\t/a/Photos\t300\nanalyze\t/a/Parks\t150\ncopy\t/x\t1\n"); @unlink($ws);
+file_put_contents($wh, "2026-01-01 10:00\tanalysed\t/a/Photos\t9\t0\t0\tasked=300\n2026-01-01 11:00\tanalysed\t/a/Parks\t9\t0\t0\tasked=150\n");
+$none = describe_waiting();
+file_put_contents($wh, "2026-01-01 10:00\tanalysed\t/a/Photos\t9\t0\t0\tasked=200\n");
+$two = describe_waiting();
+file_put_contents($ws, "ts\t" . time() . "\nphase\tidle\nnote\tnothing to describe\n"); $idle = describe_waiting();
+file_put_contents($ws, "ts\t" . time() . "\nphase\tdescribing\n"); $busy = describe_waiting();
+check($none === 0 && $two === 2 && $idle === 0 && $busy === 2,
+      "folders waiting to be described: one asked for three times and described for the last waits no more; an older run or none does; a helper that has looked and found nothing ends it ($none, $two, $idle, $busy)");
+foreach ([[$wq, $keepQ], [$wh, $keepH], [$ws, $keepS]] as [$f, $was]) { if ($was === false) @unlink($f); else file_put_contents($f, $was); }
+
 // 0.18.19: a person's page: their groups (the one named, then the joined), the groups that may be them, and one group out
 $door(['action' => 'name', 'gid' => 2, 'name' => 'Ana Ruiz']);
 $pg = $door([], ['person' => 2]);
@@ -622,6 +638,13 @@ $u = $door(['action' => 'unjoin', 'gid' => 2]); $pg = $door([], ['person' => 0])
 check(!empty($u['ok']) && str_starts_with($u['said'], 'Taken out of Ana Ruiz') && $u['undo'] === ['action' => 'name', 'gid' => 2, 'name' => 'Ana Ruiz'] && $pg['total'] === 1
       && !in_array(2, array_column($pg['maybe'], 'gid'), true) && isset($door(['action' => 'unjoin', 'gid' => 2])['error']),
       'Remove group on a person\'s page: the group is on its own again, is not offered for them again, and can be undone');
+
+// 0.18.22: a group the face finder was unsure of is listed last among the unnamed, and marked
+db()->exec('UPDATE face_seen SET score = 0.95'); $ord = array_column($door()['groups'], 'gid');
+db()->exec('UPDATE face_seen SET score = 0.86 WHERE eg = ' . $ord[0]); $after = $door()['groups'];
+check(count($ord) >= 2 && array_column($after, 'gid') === array_merge(array_slice($ord, 1), [$ord[0]]) && end($after)['unclear'] === true && $after[0]['unclear'] === false,
+      'a group of faces the finder was unsure of goes to the end of the unnamed list, marked; the rest keep their order');
+db()->exec('UPDATE face_seen SET score = 0.95');
 
 // 0.18.18: a drive's card says how far its photos' faces are read, from what the helper says is left
 $none = people_photos_left('/Volumes/A/Gallery');
