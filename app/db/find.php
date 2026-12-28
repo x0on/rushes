@@ -183,6 +183,7 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   .frame.pulled .pk { display: block }
   /* Open folder: where you are, as steps to click, and the folders in it (Finder's way) */
   .dirbar { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); font-size: 13px }
+  .dirbar .cp.nx { margin-left: 4px }
   .dirbar .cp { margin-left: auto; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap } .dirbar .cp svg { color: inherit }
   .dirbar .back { font-weight: 600; margin-right: 8px } .dirbar .sep { color: var(--faint) } .dirbar .at { font-weight: 600 }
   .dirbar button { background: none; border: 0; padding: 2px 4px; border-radius: 6px; color: var(--accent-text, var(--accent)); cursor: pointer; font: inherit }
@@ -565,7 +566,8 @@ function dirBar() {
   return '<div class="dirbar"><button type="button" class="back" data-dirback="1">‹ Back to ' + (dirWas && dirWas.q ? '“' + esc(dirWas.q) + '”' : 'Search') + '</button>' + ICON.folder +
     step(top[0], top[1], !bits.length) + bits.map(function (b, i) { at += '/' + b; return step(at, b, i === bits.length - 1); }).join('') +
     // the folder's own path, to go to it in Finder (0.18.22: the steps could be read, not taken anywhere)
-    '<button type="button" class="cp" data-dircopy="1" title="Copy this folder\'s path, as this computer sees it. In Finder: Go, Go to Folder (⇧⌘G), paste">' + ICON.copy + ' Copy path</button></div>' +
+    (FINDER ? '<button type="button" class="cp" data-dirshow="1" title="Open this folder in a Finder window on this Mac">' + ICON.folder + ' Show in Finder</button>' : '') +
+    '<button type="button" class="cp' + (FINDER ? ' nx' : '') + '" data-dircopy="1" title="Copy this folder\'s path, as this computer sees it. In Finder: Go, Go to Folder (⇧⌘G), paste">' + ICON.copy + ' Copy path</button></div>' +
     (DIRS.length ? '<div class="dirs">' + DIRS.map(function (d) {
       return '<button type="button" data-dir="' + esc(DIR + '/' + d.name) + '" title="Open ' + esc(d.name) + '">' + ICON.folder + '<b>' + esc(d.name) + '</b><small>' + d.n.toLocaleString() + (d.n === 1 ? ' file' : ' files') + '</small></button>'; }).join('') + '</div>' : '');
 }
@@ -861,6 +863,8 @@ const still = RUSHES.viewer ? VIEWER.still : function (fp, shot) { return 'thumb
 const playUrl = function (p) { return RUSHES.viewer ? VIEWER.play(p) : 'play.php?p=' + encodeURIComponent(p); };
 const versTag = function (n) { return n > 1 ? '<span class="vers">' + ICON.versions + n + '</span>' : ''; };
 
+// Show in Finder (0.18.23, head.php): Search could say where a thing is and copy its path, not take you to it
+const FINDER = window.FINDER && !RUSHES.viewer;
 // Not <name>, on the picture, while Search shows a named person's files (0.18.17): Rushes joins faces to a person
 // by their likeness, so a wrong one is taken out where it is seen. One press; the same button puts it back.
 const notWho = function () {
@@ -1000,6 +1004,7 @@ function draw() {
 function wireDirs() {
   $('out').querySelectorAll('[data-dir]').forEach(function (b) { b.onclick = function () { openFolder(b.dataset.dir); }; });
   $('out').querySelectorAll('[data-dirback]').forEach(function (b) { b.onclick = leaveFolder; });
+  $('out').querySelectorAll('[data-dirshow]').forEach(function (b) { b.onclick = function () { showInFinder(DIR, b); }; });
   $('out').querySelectorAll('[data-dircopy]').forEach(function (b) { b.onclick = function () {
     const was = b.innerHTML; b.disabled = true;
     copyText(localPath(DIR), function (ok) { b.innerHTML = ok ? '✓ Copied' : '! Not copied'; say(ok ? 'Folder path copied. In Finder: ⇧⌘G, then paste.' : 'The browser would not copy: the path is ' + localPath(DIR));
@@ -1369,7 +1374,8 @@ function head(r, big) {
     '<div class="vbtns">' +
     (pullable(r.path) ? '<button class="' + (on ? 'in' : 'go-pull') + '" data-do="pull">' + (on ? '✓ In the pull' : ICON.pull + 'Add to pull') + '</button>' : '') +
     '<button data-do="copy">' + ICON.copy + 'Copy path</button>' +
-    '<button data-do="folder" title="Show everything in the folder this is in, here in Search">' + ICON.folder + 'Open folder</button></div>' +
+    '<button data-do="folder" title="Show everything in the folder this is in, here in Search">' + ICON.folder + 'Open folder</button>' +
+    (FINDER ? '<button data-do="finder" title="Show this file in a Finder window on this Mac">' + ICON.folder + 'Show in Finder</button>' : '') + '</div>' +
     '<div class="said" style="padding:0 14px 6px;font-size:12px"></div>';
 }
 function describe(cur) {
@@ -1585,6 +1591,7 @@ function wire(box, st, where) {
       setTimeout(function () { b.innerHTML = ICON.copy + 'Copy path'; }, 1600); }); };
   });
   box.querySelectorAll('[data-do="folder"]').forEach(function (b) { b.onclick = function () { openFolder(dirOf(r.path)); }; });
+  box.querySelectorAll('[data-do="finder"]').forEach(function (b) { b.onclick = function () { showInFinder(r.path, b); }; });
   box.querySelectorAll('[data-do="dl"]').forEach(function (b) { b.onclick = function () { howToDownload(box, r); }; });
   box.querySelectorAll('[data-do="dlp"], [data-do="dlo"]').forEach(function (b) { b.onclick = function () { DLV.one(r.path, b.dataset.do === 'dlp' ? 'preview' : 'original'); }; });
   if (st.dl) { st.dl = false; howToDownload(box, r); }                // asked for from the right-click menu

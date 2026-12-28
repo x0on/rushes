@@ -23,8 +23,9 @@ $railItem = function (string $id, string $label, string $ico, string $href, bool
     <div id="railDrives"></div>
 
     <!-- What works between drives, or on no drive at all. What works on one drive (Tidy up, File in, Rescue,
-         Duplicates, Cache) is on that drive: its page, its bar, its right-click menu. -->
+         Duplicates, Cache) is on that drive: its page, the side menu, its right-click menu. -->
     <div class="rail-sep"></div>
+    <h2>Across all drives</h2>
     <?= $railItem('transfers',  'Copying',    'transfers', '/db/admin.php#transfers',  true, ' <span class="count" id="nTransfers"></span>') ?>
     <?= $railItem('describe',   'Describe',   'describe',  '/db/admin.php#describe',   true) ?>
     <?= $railItem('people',     'People',     'people',    '/db/admin.php#people',     true, ' <span class="count" id="nPeople"></span>') ?>
@@ -68,15 +69,30 @@ window.railFoot = function (s) {
   var draw = function (s) {
     window.railFoot(s);
     var el = document.getElementById('railDrives'), e = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
-    var ds = window.drivesOf(s);
+    var ds = window.drivesOf(s), at = window.railAt, open = '';
+    // One drive is open in the menu: the one whose page this is, else the one opened last. Under it, what can be
+    // done to it (head.php driveTabs), and on every line whether it needs a person: a number in amber for what
+    // waits (files not in a job folder, broken files), a green tick where Rushes counts and found nothing. A drive
+    // carries the mark of its lines. So the menu says where the work is before anything is opened (0.18.23).
+    // nothing opened yet: the archive, where most of what waits is
+    try { open = at ? at.root : here || localStorage.getItem('rushes-rail-open') || 'archive'; if (at) localStorage.setItem('rushes-rail-open', at.root); } catch (x) { open = at ? at.root : here || 'archive'; }
+    var mark = function (n, what, sign) {
+      return n ? '<span class="rmk rmk-need" title="' + (sign ? '' : n.toLocaleString() + ' ') + e(what || 'need you') + '">' + (sign || n.toLocaleString()) + '</span>'
+               : '<span class="rmk rmk-ok" title="Nothing here needs you">✓</span>';
+    };
     el.innerHTML = ds.map(function (x, i) {
-      var t = window.driveTabs(x, s);       // no number here: the counts are on the drive's page and its bar
-      return '<a class="nav drv-nav" data-di="' + i + '" href="' + t[0][2] + '" title="' + e(x.name + ' · ' + window.driveKind(x)) + '"' + ((x.root || x.path) === here || (here === 'archive' && x.kind === 'archive') ? ' aria-current="page"' : '') + '>' +
-        '<span class="ico">' + window.driveIcon(x) + '</span> <span class="lb">' + e(x.name) + '</span></a>';
+      var t = window.driveTabs(x, s), r = x.root || x.path, mine = r === open || (open === 'archive' && x.kind === 'archive');
+      var need = t.reduce(function (a, b) { return a + (b[3] || 0); }, 0), counted = t.some(function (b) { return b.length > 4; });
+      return '<a class="nav drv-nav" data-di="' + i + '" href="' + t[0][2] + '" title="' + e(x.name + ' · ' + window.driveKind(x)) + '"' + (mine && at && at.tab === 'overview' ? ' aria-current="page"' : '') + '>' +
+        '<span class="ico">' + window.driveIcon(x) + '</span> <span class="lb">' + e(x.name) + '</span>' +
+        (need ? '<span class="rmk rmk-need" title="Something on this drive needs you">!</span>' : counted ? mark(0) : '') + '</a>' +
+        (mine ? t.slice(1).map(function (b) {
+          return '<a class="nav sub" href="' + b[2] + '"' + (at && at.tab === b[0] ? ' aria-current="page"' : '') + '><span class="lb">' + b[1] + '</span>' + (b.length > 4 ? mark(b[3], b[4], b[5]) : '') + '</a>'; }).join('') : '');
     }).join('') || '<p class="note lb" style="margin:0 9px">None yet</p>';
     el.querySelectorAll('[data-di]').forEach(function (a) { a.oncontextmenu = function (ev) { window.driveMenu(ev, ds[+a.dataset.di], s); }; });
   };
   if (window.topState) draw(window.topState);
   document.addEventListener('rushes-state', function (ev) { draw(ev.detail); });
+  document.addEventListener('rushes-rail', function () { if (window.topState) draw(window.topState); });
 })();
 </script>

@@ -903,7 +903,7 @@ function show(which) {
   // the drive's bar on top of what was opened for it; its address says so, so a reload or a link comes back to it
   if (!['drive', 'duplicates', 'cache', 'transfers'].includes(which)) dctx = null;
   if (which === 'drive' && drv) dctx = drv;
-  $('dvBar').hidden = !dctx;
+  $('dvBar').hidden = !dctx; if (!dctx) window.railGo(null);
   if (dctx) window.driveBar($('dvBar'), dctx.root || dctx.path, { drive: 'overview', duplicates: 'dup', cache: 'cache', transfers: 'copy' }[which]);
   const r = dctx ? encodeURIComponent(dctx.root || dctx.path) : '';
   try { history.replaceState(null, '', '#' + (dctx ? { drive: 'drive=', duplicates: 'dup=', cache: 'cache=', transfers: 'copy=' }[which] + r : which)); } catch (e) {}
@@ -925,6 +925,8 @@ document.querySelectorAll('.rail .nav[data-go]').forEach(function (b) {
 // come with the state, so an address read before it is kept and followed once they are here.
 let wantRoute = null;
 function route(h) {
+  // Cache is the archive's, however it was opened (0.18.23: from Overview it had no drive, so it looked like another page)
+  if (h === '#cache') h = '#cache=archive';
   const m = /^#(drive|dup|cache|copy)=(.+)$/.exec(h || '');
   if (!m) { show((h || '#overview').slice(1)); return; }
   if (!window.lastState) { wantRoute = h; return; }
@@ -1430,7 +1432,7 @@ async function act(name, btn) {
     setTimeout(function () { btn.textContent = was; btn.disabled = false; load(); }, 3000);
     return;
   }
-  if (name === 'cachejunk') { show('cache'); return; }
+  if (name === 'cachejunk') { route('#cache'); return; }
   if (name === 'scripts') {
     btn.disabled = true; btn.textContent = 'Starting…';
     try {
@@ -2343,7 +2345,8 @@ async function loadDrive(fresh) {
       return '<tr' + (f.is === 'waiting' ? ' class="wait"' : '') + '><td><a href="#" data-in="' + esc(path) + '">' + esc(f.name) + '</a>' +
           (f.is === 'waiting' ? ' <small>not in a job folder yet</small>' : '') + '</td>' +
         '<td class="n">' + n(f.n) + '</td><td class="n">' + tb(f.b) + '</td><td class="n">' + bar(f.p) + '</td><td class="n">' + bar(f.d) + '</td>' +
-        '<td class="n">' + folderActs(prepAt(path), prepOk && f.v && (f.p < f.v || f.d < f.v)) + '</td></tr>';
+        '<td class="n">' + (window.FINDER ? '<button class="lnk" type="button" data-finder="' + esc(drv.root + '/' + path) + '" title="Open this folder in a Finder window on this Mac">Show in Finder</button> ' : '') +
+          folderActs(prepAt(path), prepOk && f.v && (f.p < f.v || f.d < f.v)) + '</td></tr>';
     }).join('') + '</tbody></table>' +
     (loose ? '<p class="note" style="margin:8px 0 0">And ' + n(loose.n) + ' files loose in ' + esc(where) + '.</p>' : ''));
 
@@ -2385,6 +2388,7 @@ async function loadDrive(fresh) {
   $('dvActs').querySelectorAll('button').forEach(function (b) { b.addEventListener('click', function () { $('dvMore').open = false; }); });
   $('dvSet').querySelectorAll('[data-auto]').forEach(function (b) { b.onclick = function () { autoSet(drv, b.dataset.on === '1', $('dvAutoSaid')); }; });
   $('dvFoldN').textContent = rows.length + ' folder' + (rows.length === 1 ? '' : 's') + (loose ? ' · ' + n(loose.n) + ' loose file' + (loose.n === 1 ? '' : 's') : '');
+  $('dvFolders').querySelectorAll('[data-finder]').forEach(function (b) { b.onclick = function () { window.showInFinder(b.dataset.finder, b); }; });
   document.querySelectorAll('#pane-drive [data-in]').forEach(function (a) {
     a.onclick = function (e) { e.preventDefault(); drv.in = a.dataset.in; loadDrive(); };
   });
@@ -2417,7 +2421,7 @@ async function loadDrive(fresh) {
         return;
       }
       if (k === 'dup') { show('duplicates'); $('dupDrive').value = arch ? '' : drv.source; dupList = null; loadDup(); loadRemoved(); return; }
-      if (k === 'cache') { show('cache'); return; }
+      if (k === 'cache') { route('#cache'); return; }
       if (k === 'describe') { show('describe'); return; }
       if (k === 'copy') { cpWas = { from: arch ? '@archive' : drv.path, to: null }; show('transfers'); loadCopy(); return; }
       if (k === 'unsource') {
@@ -3462,9 +3466,7 @@ function drawPrepare(rows, a) {
   });
   // the file itself, where it is: Finder on this Mac (Tidy up's own Show in Finder), to look at it or play it
   $('prepTable').querySelectorAll('[data-reveal]').forEach(function (b) {
-    b.onclick = function () { b.disabled = true; b.textContent = 'Opening…';
-      fetch('/db/browse.php', { method: 'POST', body: new URLSearchParams({ op: 'reveal', item: b.dataset.reveal }) }).then(function (r) { return r.json(); })
-        .then(function (x) { b.textContent = x.error ? x.error : 'Shown in Finder ✓'; }).catch(function (e) { b.textContent = 'Did not open: ' + e.message; }); };
+    b.onclick = function () { window.showInFinder(b.dataset.reveal, b); };
   });
   // a file that will not play, once looked at: out of the way, as Tidy up's Remove does it (Recently Removed,
   // its folders kept, Undo brings it back; space comes back only with Delete All)
