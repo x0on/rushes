@@ -135,7 +135,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
     if (which === 'rail') try { localStorage.setItem('rushes-' + c, on ? '1' : '0'); } catch (e) {}
     document.querySelectorAll('[data-fold="' + which + '"]').forEach(function (b) { b.textContent = b.dataset[on ? 'on' : 'off']; b.title = b.dataset['t' + (on ? 'on' : 'off')]; });
   };
-  // ── a drive: everything Rushes can do to it, in one place (its page, its bar, its right-click menu) ──
+  // ── a drive: everything Rushes can do to it, in one place (its page, the side menu, its right-click menu) ──
   var DRV_SVG = <?= json_encode(['archive' => icon('archive', 1.6), 'nas' => icon('server', 1.6), 'drive' => icon('drive', 1.6), 'card' => icon('card', 1.6), 'photos' => icon('project', 1.6)]) ?>;      // photos: as on its card (0.18.20: the menu showed a drive)
   window.driveIcon = function (x) { return DRV_SVG[x.kind] || DRV_SVG.drive; };
   window.driveKind = function (x) { return { archive: 'the archive', nas: 'network share', drive: 'drive plugged in', card: 'card', photos: 'folder of photos' }[x.kind] || ''; };
@@ -147,8 +147,10 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
     if (arch) t.push(['filein', 'File in', '/structure.php#filein', x.levels && x.levels.wait ? x.levels.wait.n : 0, 'files not in a job folder yet'],
                      ['rescue', 'Rescue', '/rescue.php', h.broken || 0, 'broken files']);
     t.push(['dup', 'Duplicates', '/db/admin.php#dup=' + r, 0]);
-    if (arch) t.push(['cache', 'Cache', '/db/admin.php#cache', 0]);
-    t.push(['copy', arch ? 'Back up' : 'Copy', '/db/admin.php#copy=' + r, 0]);
+    if (arch) t.push(['cache', 'Cache', '/db/admin.php#cache', (h.junk && h.junk.n) || 0, 'editing cache files that can go']);      // as the drive's page counts them
+    // Back up, once one is set: late (a nightly one with no good run for two days) wants you, else it is fine
+    var bk = arch && s && s.backup;
+    t.push(['copy', arch ? 'Back up' : 'Copy', '/db/admin.php#copy=' + r, bk && bk.late ? 1 : 0].concat(bk ? ['backup is late', '!'] : []));
     return t;
   };
   // the drives Rushes covers; the archive always among them (a helper that has not said which drives it sees yet,
@@ -163,16 +165,32 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
     var all = window.drivesOf(s);
     return all.filter(function (x) { return (x.root || x.path) === root; })[0] || all.filter(function (x) { return x.kind === 'archive'; })[0] || null;
   };
-  // the bar on top of a page that works on one drive: its name, and what else can be done to it
+  // Show in Finder (0.18.23), one for every page: a file or a folder shown in a Finder window. Only on the Mac Rushes
+  // runs on, for the one using Rushes on that Mac (browse.php refuses anyone else), so the button is drawn only there.
+  // Grey while it is done, and it says in itself what happened.
+  window.FINDER = <?= json_encode(on_mac() && PHP_OS_FAMILY === 'Darwin' && in_array($_SERVER['REMOTE_ADDR'] ?? '', ['127.0.0.1', '::1'], true)) ?>;
+  window.showInFinder = function (path, b) {
+    var was = b.innerHTML, back = function (t) { b.textContent = t; setTimeout(function () { b.disabled = false; b.innerHTML = was; }, 2500); };
+    b.disabled = true;
+    fetch('/db/browse.php', { method: 'POST', body: new URLSearchParams({ op: 'reveal', item: path }) }).then(function (r) { return r.json(); })
+      .then(function (d) { back(d.error ? 'Not shown' : '✓ Shown'); if (d.error) b.title = d.error; })
+      .catch(function (x) { back('Not shown'); b.title = x.message; });
+  };
+  // Where you are, on top of a page that works on one drive: the drive, and which of its pages this is. What else
+  // can be done to the drive is in the side menu, under the drive (0.18.23): before, it was a second bar of tabs
+  // here, on some pages only, so there were two ways around and the same page looked two ways.
+  window.railAt = null;
+  window.railGo = function (root, tab) { window.railAt = root ? { root: root, tab: tab } : null; document.dispatchEvent(new Event('rushes-rail')); };
   window.driveBar = function (el, root, tab) {
+    window.railGo(root, tab);
     if (!el) return;
     el._db = { root: root, tab: tab };
     var draw = function (s) {
       var x = window.driveOf(s, el._db.root); if (!x) return; tab = el._db.tab;
       var e = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
-      el.innerHTML = '<div class="dbar"><span class="dn">' + window.driveIcon(x) + e(x.name) + ' <small>' + e(window.driveKind(x)) + '</small></span><nav>' +
-        window.driveTabs(x, s).map(function (t) { return '<a href="' + t[2] + '"' + (t[0] === tab ? ' aria-current="page"' : '') + '>' + t[1] + (t[3] ? '<b title="' + t[3].toLocaleString() + ' ' + (t[4] || '') + '">' + t[3].toLocaleString() + '</b>' : '') + '</a>'; }).join('') +
-        '</nav><a class="back" href="/db/admin.php#overview">All drives</a></div>';
+      var now = window.driveTabs(x, s).filter(function (t) { return t[0] === tab; })[0];
+      el.innerHTML = '<div class="dbar"><span class="dn">' + window.driveIcon(x) + '<a href="/db/admin.php#drive=' + encodeURIComponent(x.root || x.path) + '">' + e(x.name) + '</a>' +
+        (now && tab !== 'overview' ? '<span class="sep">›</span><span>' + e(now[1]) + '</span>' : '') + ' <small>' + e(window.driveKind(x)) + '</small></span></div>';
     };
     if (window.topState) draw(window.topState);
     if (!el._dbOn) { el._dbOn = 1; document.addEventListener('rushes-state', function (ev) { draw(ev.detail); }); }

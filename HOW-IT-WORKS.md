@@ -1898,9 +1898,19 @@ Manage is behind the password. Its left column: **Overview** (the dashboard:
 how things are, and every on/off switch), then **Drives** (each drive Rushes covers, the archive first; a click
 opens its page, a right click the same as a menu), then what works between drives or on none: **Copying**,
 **Describe**, **Editors' projects** and **Setup**, plus **Sign out**. What works on one drive (Tidy up, File in,
-Rescue, Duplicates, Cache) is not in the column: it is on that drive (its page, its bar, its right-click menu),
-and the drive is lit in the column while you are there. Until 0.15.6 those were in the column too, where they
-looked as if they worked without a drive. "Copying" was called Transfers until 0.12.24. Each has its own icon.
+Rescue, Duplicates, Cache, Back up) is under that drive in the column: one drive is open at a time (the one whose
+page you are on, else the one opened last, else the archive), and its pages are listed below its name. Every line
+Rushes counts carries a mark: a number in amber for what waits for a person (files not in a job folder yet, broken
+files, editing cache files, a late backup), a green tick when nothing does; the drive carries the mark of its lines.
+A line Rushes does not count (Tidy up, Duplicates) has no mark. The two groups are named **Drives** and **Across
+all drives**. On top of a drive's page is where you are (drive › page) and nothing else: until 0.18.23 it was a
+second bar of tabs there, on some pages only (`head.php` `driveTabs` feeds the column and the right-click menu;
+`tests/test_one_menu.js`). Until 0.15.6 those were in the column without a drive, where they looked as if they
+worked without one.
+
+**Show in Finder** is one function for every page (`head.php` `showInFinder`, `browse.php` `op=reveal`): on a
+folder opened in Search, on a file's details, on a drive's folders, on a preview that could not be made. It is
+drawn only on the Mac Rushes runs on, for the one using Rushes on that Mac, and `browse.php` refuses anyone else. "Copying" was called Transfers until 0.12.24. Each has its own icon.
 Search is the top bar's, so the column does not repeat it. Every pane uses the window's width; paragraphs stay a
 readable width. On a phone, the menu button lists every page as before.
 

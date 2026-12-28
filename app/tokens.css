@@ -225,6 +225,13 @@ a:hover { text-decoration: underline }
 .rail-fold button:hover, .side-fold:hover { border-color: var(--line); color: var(--fg) }
 .rail-min .rail-fold { justify-content: center }
 .rail-sep { margin: 10px 9px; border-top: 1px solid var(--line) }
+/* a drive open in the menu: its own pages under it, and on each line whether it needs a person (0.18.23) */
+.rail .nav.sub { padding: 5px 9px 5px 35px; font-size: 13px }
+.rail .rmk { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; flex: none }
+.rail .rmk-ok { color: var(--ok) } .rail .rmk-need { color: var(--warn); font-weight: 600 }
+.nav[aria-current] .rmk { color: var(--sel-fg) }
+.rail-min .rail .nav.sub, .rail-min .rail .rmk-ok { display: none }
+.rail-min .rail .rmk-need { position: absolute; top: 5px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); font-size: 0 }
 .rail-min .rail-sep { margin: 8px 12px }
 .rail-narrow { display: none }
 .rail .drv-nav .ico { color: var(--accent-text, var(--accent)) }
@@ -384,6 +391,7 @@ code, .code { font-family: var(--mono); font-size: 12px; background: var(--code-
   .rail { border-right: 0; border-bottom: 1px solid var(--line); flex-direction: row;
           overflow-x: auto; padding: 8px }
   .rail h2, .rail-foot, .rail-sep { display: none }
+  .rail .nav.sub { padding-left: 9px }
   .rail-narrow { display: contents }
   .nav { width: auto; white-space: nowrap }
   .app { height: auto; overflow: visible }
@@ -466,6 +474,7 @@ code, .code { font-family: var(--mono); font-size: 12px; background: var(--code-
 .dbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 0 0 10px; border-bottom: 1px solid var(--line) }
 .dbar .dn { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; margin-right: 6px }
 .dbar .dn small { font-weight: 400; color: var(--muted); font-size: 12px }
+.dbar .dn a { color: inherit; text-decoration: none } .dbar .dn a:hover { text-decoration: underline } .dbar .dn .sep { color: var(--faint); font-weight: 400 }
 .dbar .dn svg { width: 18px; height: 18px }
 .dbar nav { display: flex; gap: 2px; flex-wrap: wrap }
 .dbar nav a { font-size: 13px; color: var(--muted); padding: 5px 10px; border-radius: 7px; text-decoration: none; white-space: nowrap }

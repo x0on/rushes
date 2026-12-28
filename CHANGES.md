@@ -3,6 +3,16 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.23
+
+One way around: the side menu.
+
+- **A drive opens in the side menu.** Under its name are its own pages: Tidy up, File in, Rescue, Duplicates, Cache, Back up. One drive is open at a time: the one whose page you are on, or the one you opened last.
+- **Every line says whether it needs you.** A number in amber is what waits (files not in a job folder yet, broken files, editing cache files, a late backup); a green tick means nothing does, so there is no need to look. The drive carries the mark too, so it shows before the drive is opened. A line Rushes does not count (Tidy up, Duplicates) has no mark, rather than a tick it cannot stand behind.
+- **The bar of tabs on top of a drive's pages is gone.** It was a second way around, and only some pages had it, so Cache looked like two pages depending on how it was opened. On top is now where you are: the drive, then the page.
+- **Two named groups in the menu:** Drives, and Across all drives.
+- **Show in Finder** on a folder opened in Search, on a file's details in Search, and on each folder of a drive's page. It works on the Mac Rushes runs on, so the button is shown only there. The button is grey while Finder is opened and says "✓ Shown".
+
 ## 0.18.22
 
 - **The top bar no longer says "Describing" when nothing is being described.** A folder asked for more than once (a folder of photos is, every night) was counted as waiting for each of its old requests, so the bar said "Describing · 7 folders with previews ready" for days after the last one was done. A folder now waits only for its newest request, and when the helper has looked since and found nothing to describe, nothing is said to wait.
