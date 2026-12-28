@@ -3,6 +3,19 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.24
+
+File in, in the new page shape: what needs you first, the rest folded.
+
+- **Check guesses.** A folder whose name looks like a department's is a row: stills of what is in it (where Rushes has described it), its name, size and where it is, the department Rushes proposes and the year written in its path. Change either, then **Yes** or **Skip**; **Show in Finder** opens it.
+- **Only what you said yes to moves.** Until now Rushes placed its guesses by itself, and Move moved them whether you had checked them or not. Now nothing is in the plan until you press Yes, and the button says so: **Move checked**. What an older version placed by itself is asked about again.
+- **The sure ones in one press.** Folders with exactly a department's name are one line with one button, **Place them**.
+- **The same folder kept in several places is one decision.** Same name, same file names and sizes: the row says in how many places, and **Yes, keep one** files one; the others go to Recently Removed when you say yes to the move. Nothing is deleted, and Undo in Tidy up puts them back.
+- **The year you choose is the year it is filed under**, whatever the clips' dates say.
+- **One status line:** how many guesses are left to check, how many Rushes is sure of, how many you checked. Green when nothing is left.
+- **By hand** (the two panes) is folded under it, for folders with no department in their name. **As a list** is a link there. The row of tabs is gone: File in and Tidy up are lines in the side menu.
+- The page's name is said once, on top; under it is one sentence saying what the page is for.
+
 ## 0.18.23
 
 One way around: the side menu.
