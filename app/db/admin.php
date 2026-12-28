@@ -20,9 +20,16 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
 <title>Manage &middot; Rushes</title>
 <?php require __DIR__ . '/../head.php'; ?>
 <style>
-  .br-three { display: grid; grid-template-columns: minmax(220px, 1fr) 2fr minmax(220px, 1fr); gap: 14px }
-  @media (max-width: 1000px) { .br-three { grid-template-columns: 1fr } }
-  .br-three > .panel { min-height: 320px }
+  .br-list { border: 1px solid var(--line); border-radius: var(--radius-sm) }
+  .br-list:empty { display: none }
+  .br-list .br-row:last-child { border-bottom: 0 }
+  .br-list .br-row { flex-wrap: wrap }
+  .br-list .br-row .nm { white-space: normal; min-width: 160px }
+  .br-list .br-row .nm small { display: block }
+  .br-list .br-row select { width: auto; max-width: 230px; padding: 5px 8px; font: inherit; font-size: 12.5px }
+  .br-list .br-row select.bad { border-color: var(--warn) }
+  .br-list .br-row input[type=checkbox] { width: auto }
+  .br-had { margin-top: 8px; font-size: 13px } .br-had summary { cursor: pointer; color: var(--muted); padding: 6px 2px } .br-had summary b { color: var(--ok) }
   .br-row { display: flex; gap: 8px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); font-size: 13px }
   .br-row .nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   .br-row small { color: var(--muted); white-space: nowrap }
@@ -336,25 +343,20 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <div id="brIn" hidden>
           <!-- what is being copied now, how far and about how long: over everything, so it is seen without scrolling (0.18.9) -->
           <div class="panel" id="brBar" style="margin-top:8px;padding:16px 18px" hidden></div>
-          <div class="panel" style="margin-top:8px">
-            <header><b>Bring folders into the archive</b><?= $tip('For a drive that is filling up. Click the folders to copy, choose the department they go to, press Copy. For another department, do it again. Each file is written, read back and compared; a file already there is never replaced. The drive is not touched: when a folder is in the archive whole, Remove takes it off the drive, into its Recently Removed.') ?><span class="n" id="brFree"></span></header>
+          <!-- Bring in, one page (0.18.25): From any drive, its folders ticked, each row saying where it will go.
+               Before: three boxes and one department for all, and no way here from a drive Setup did not list. -->
+          <p class="note" id="brWhat" style="margin:8px 0 0">Copy folders from a drive or a server into the archive. Nothing is removed from where it came from. A camera card comes in through <a href="/ingest.php">Ingest</a>.</p>
+          <div class="panel" style="margin-top:10px">
             <div style="padding:14px">
-              <div class="br-three">
-                <div class="panel">
-                  <header><b>What to copy</b><span class="n" id="brPickSum"></span></header>
-                  <div class="scroll" id="brPick"></div>
-                </div>
-                <div class="panel">
-                  <header><b id="brCrumb">On the drive</b><span class="n" id="brLeftSum"></span></header>
-                  <div class="scroll" id="brLeft"></div>
-                </div>
-                <div class="panel">
-                  <header><b>Where it goes</b></header>
-                  <div class="scroll" id="brRight"></div>
-                </div>
+              <div class="cp-route"><label>From <select id="brFrom" aria-label="From"></select></label><span class="arrow">&rarr;</span><span id="brTo" class="note"></span></div>
+              <div id="brAdd" class="banner warn" style="margin:12px 0 0" hidden><div class="txt"></div></div>
+              <div id="brMain" hidden>
+                <div id="brStat" class="banner" style="margin:12px 0 10px"><div class="txt"></div></div>
+                <div id="brCrumb" class="note" style="margin:0 0 6px"></div>
+                <div id="brList" class="br-list"></div>
+                <details id="brHadBox" class="br-had" hidden><summary id="brHadSum"></summary><div id="brHad"></div></details>
+                <div class="btns" style="margin-top:12px"><button class="btn" id="brGo" type="button" disabled>Copy</button><span class="note" id="brSaid"></span></div>
               </div>
-              <div id="brJobs" style="margin-top:12px"></div>
-              <div class="btns" style="margin-top:12px"><button class="btn" id="brGo" type="button" disabled>Copy</button><button class="btn quiet" id="brMore" type="button" hidden>+ Another department</button><span class="note" id="brSaid"></span></div>
             </div>
           </div>
           <div class="panel" style="margin-top:14px" id="brWasBox" hidden>
@@ -866,6 +868,8 @@ document.querySelectorAll('#actKinds button').forEach(function (b) {
 // ── moving between sections ────────────────────────────────────────────────
 // Where the minute's work runs: inside Rushes Helper on a Mac (HOW-IT-WORKS.md → Rushes on this Mac), or the server's runner
 const ON_MAC = <?= on_mac() ? 'true' : 'false' ?>, WHERE = ON_MAC ? 'on this Mac' : 'on the server';
+// Setup: drives are left on their own (not copied in whole). Then Bring in is a page of its own (0.18.25)
+const IN_PLACE = <?= json_encode((settings()['organise']['shape'] ?? '') === 'in_place') ?>;
 const CHIP = ON_MAC ? "the Mac's media engine" : 'the video chip';      // what makes the proxies
 const TITLES = { overview: 'Overview', transfers: 'Copying', cache: 'Cache',
                  duplicates: 'Duplicates', describe: 'Describe', drive: 'Drive',
@@ -874,9 +878,9 @@ const TITLES = { overview: 'Overview', transfers: 'Copying', cache: 'Cache',
 function show(which) {
   pane = which;
   $('title').textContent = TITLES[which] || 'Overview';
-  document.querySelector('.head').hidden = which === 'drive';      // a drive's Overview: its name is on its bar already (0.18.15)
+  document.querySelector('.head').hidden = which === 'drive' || (which === 'transfers' && !!dctx);      // a drive's Overview: its name is on its bar already (0.18.15)
   document.querySelectorAll('.rail .nav').forEach(function (b) {
-    if (b.dataset.go === which) b.setAttribute('aria-current', 'page');
+    if (b.dataset.go === which && !(dctx && ['transfers', 'duplicates', 'cache'].includes(which))) b.setAttribute('aria-current', 'page');   // a drive's own page: its line under the drive is the one lit
     else b.removeAttribute('aria-current');
   });
   if (which === 'drive' && !drv) which = pane = 'overview';     // a reload on #drive: which drive is not kept
@@ -909,10 +913,13 @@ function show(which) {
   try { history.replaceState(null, '', '#' + (dctx ? { drive: 'drive=', duplicates: 'dup=', cache: 'cache=', transfers: 'copy=' }[which] + r : which)); } catch (e) {}
   if (window.lastState) drawHelper(window.lastState);     // the switches show (or go) at once, not at the next refresh
   // Copy, on a drive kept where it is: its folders brought into the archive (0.18.5), not From → To
-  const br = which === 'transfers' && dctx && dctx.kind !== 'archive' && !!dctx.source;
+  // Bring in (0.18.25): the page of the menu's line and of a drive's own line, where drives are left on their own
+  // (Setup): From is any drive. The archive's line is Back up (From → To, as before); where drives are copied in
+  // whole (Setup's other answer) the page stays Copying, and Bring in is a kept drive's own.
+  const br = which === 'transfers' && !(dctx && dctx.kind === 'archive') && (IN_PLACE || !!(dctx && dctx.source));
+  if (which === 'transfers') $('title').textContent = br ? 'Bring in' : dctx && dctx.kind === 'archive' ? 'Back up' : 'Copying';
   $('brIn').hidden = !br; $('cpAll').hidden = !!br;
-  if (br) loadRemoved();
-  if (br) loadBring(brDir && brDir.indexOf((dctx.root || dctx.path).replace(/\/$/, '') + '/') === 0 ? brDir : (dctx.root || dctx.path).replace(/\/$/, ''));
+  if (br) { if (dctx) brFromSel = dctx.path; brFromSig = ''; loadRemoved(); brFromDraw(); }
 }
 document.addEventListener('click', function (e) {
   const a = e.target.closest && e.target.closest('[data-go-overview]'); if (!a) return;
@@ -1385,7 +1392,8 @@ async function loadRemoved() {
   const mineNow = (mine || []).filter(function (p) { return p.files || rrSaid; });      // nothing in it: not shown (0.18.14)
   $('rrDrive').innerHTML = mineNow.length ? '<div style="margin-top:12px">' + rrHtml(mineNow) + '</div>' : '';
   // and on a drive's Copy page, under Copied: where what was taken off the drive waits, and Delete All frees the room (0.18.13)
-  const here = !$('brIn').hidden && dctx && dctx.source ? r.places.filter(function (p) { return p.drive === dctx.source && (p.files || rrSaid); }) : [];
+  const bd = !$('brIn').hidden && brDrv();
+  const here = bd && bd.source ? r.places.filter(function (p) { return p.drive === bd.source && (p.files || rrSaid); }) : [];
   $('rrBring').innerHTML = here.length ? '<div style="margin-top:14px">' + rrHtml(here) + '</div>' : '';
   document.querySelectorAll('[data-empty]').forEach(function (b) {
     b.onclick = async function () {
@@ -1716,114 +1724,145 @@ async function sendQueue(paths, list, btn, was) {
 // ones the helper reports.
 let cpData = null, cpAt = 0, cpWas = { from: null, to: null }, cpLooking = '', cpOptsFor = '';
 const ARCH = '@archive';
-// ── Bring in: a kept drive's folders into the archive (db/tidy.php ?bring=) ───────────────────────────────────
-// Three boxes, one thing each (0.18.7): the middle is one level of the drive, as the catalogue has it; a click on a
-// folder puts it in "What to copy" (left); "Where it goes" (right) is one department for all of them. Several
-// folders, one department. "+ Another department" sets that pair aside in a list under the boxes (each line: its
-// folders → its department, so the two never mix) and empties the boxes for the next; Copy asks for all of them.
-// Each folder keeps its own year (Rushes'
-// proposal: the year in its name, or its earliest file), which can be changed on the left.
-let brDir = '', brData = null, brDept = '', brChoosing = false; const brPut = new Map();   // src -> { src, name, year, b, dept (proposed) }
-let brJobs = [];                                    // sets made ready with "+ Another department": [{ dept, items }], each kept apart
-const brIn = function (p) { return brJobs.find(function (j) { return j.items.some(function (x) { return x.src === p; }); }); };
+// ── Bring in: a drive's folders into the archive (db/tidy.php ?bring=) ───────────────────────────────────────
+// One page (0.18.25; three boxes before): From, any drive Rushes sees; then one level of that drive as the catalogue
+// has it, a row a folder: a tick, its name and size, and where it will go (the department and the year Rushes
+// proposes, both changeable). Amber only where a ticked row still needs something. What was asked for before is
+// folded into one line. Ticks are kept while folders are opened, so several levels can go in one Copy.
+let brDir = '', brData = null, brFromSel = null, brFromSig = ''; const brPut = new Map();   // src -> { src, name, year, b, dept }
 const brNum = function (x) { return (+x || 0).toLocaleString(); };
 const brYear = function (y) { return /^(199\d|20[0-3]\d)$/.test(y); };
 const brSeen = {};                                    // a folder opened before is shown at once (0.18.8), then read again behind
 let brWant = '';
+// the drive chosen under From: one Rushes lists (drives_in), or one it only sees (drives_other)
+function brDrv() {
+  const s = window.lastState || {};
+  return (s.drives_in || []).concat(s.drives_other || []).find(function (x) { return x.path === brFromSel && x.kind !== 'archive'; }) || null;
+}
+// From: every drive, whatever Setup says of it. One in Search shows its folders; one Rushes only sees is added
+// first (kept where it is), because the folders shown here are read from Search, not from the drive.
+function brFromDraw() {
+  const s = window.lastState; if (!s || $('brIn').hidden) return;
+  const ins = (s.drives_in || []).filter(function (x) { return x.kind !== 'archive'; }), other = s.drives_other || [];
+  const ready = function (x) { return !!(x.root && x.source); };
+  if (brFromSel === null) { try { brFromSel = localStorage.getItem('rushes-bring-from'); } catch (e) {} }
+  const all = ins.concat(other.filter(function (x) { return x.kind !== 'card'; }));
+  if (!all.some(function (x) { return x.path === brFromSel; })) brFromSel = (all.find(ready) || all[0] || {}).path || '';
+  const sig = JSON.stringify([brFromSel, all.map(function (x) { return [x.path, ready(x)]; }), other.length]);
+  if (sig !== brFromSig && document.activeElement !== $('brFrom')) {
+    brFromSig = sig;
+    $('brFrom').innerHTML = all.map(function (x) {
+      return '<option value="' + esc(x.path) + '"' + (x.path === brFromSel ? ' selected' : '') + '>' + esc(x.name + ' · ' + (DRV_KIND[x.kind] || 'drive') + (ready(x) ? '' : ' · not in Search yet')) + '</option>'; }).join('') +
+      other.filter(function (x) { return x.kind === 'card'; }).map(function (x) { return '<option disabled>' + esc(x.name) + ' · a card: use Ingest</option>'; }).join('') ||
+      '<option value="">No other drive is connected</option>';
+  }
+  $('brTo').textContent = (s.archive_name || 'The archive') + ' · the archive';
+  const x = brDrv(), ok = x && ready(x);
+  $('brMain').hidden = !ok; $('brAdd').hidden = !!ok;
+  if (!ok) {
+    $('brAdd').querySelector('.txt').innerHTML = !x ? '<b>No other drive is connected.</b> Connect a drive or a server and it appears under From within a minute.'
+      : x.roles && x.roles.indexOf('In Search') >= 0 ? '<b>' + esc(x.name) + ' is being listed.</b> ' + (x.now ? esc(x.now) + '. ' : '') + 'Its folders appear here as soon as Rushes has read them.'
+      : '<b>' + esc(x.name) + ' is not in Search yet.</b> The folders shown here are read from Search, so the drive is added first: it stays where it is, and nothing on it is copied, moved or changed. ' +
+        '<span class="btns" style="display:inline-flex;margin-left:8px"><button class="btn" type="button" id="brAddGo">Add to Search</button></span> <span id="brAddSaid"></span>';
+    if ($('brAddGo')) $('brAddGo').onclick = async function () {
+      const b = this; b.disabled = true; b.textContent = 'adding…';
+      try {
+        const r = await (await fetch('backup.php', { method: 'POST', body: new URLSearchParams({ action: 'source', drive: x.path, how: 'in_place' }) })).json();
+        if (r.error) throw new Error(r.error);
+        b.textContent = '✓ Added'; $('brAddSaid').textContent = 'Rushes reads it within a minute; its folders then appear here.';
+      } catch (e) { b.disabled = false; b.textContent = 'Add to Search'; $('brAddSaid').textContent = 'Did not happen: ' + e.message; }
+    };
+    return;
+  }
+  const root = x.root.replace(/\/$/, '');
+  if (!brData || brData.root !== root) {                       // another drive: its own ticks, its own folders
+    if (brData) brPut.clear();
+    loadBring(brDir && brDir.indexOf(root + '/') === 0 ? brDir : root);
+  }
+}
+$('brFrom').onchange = function () {
+  brFromSel = this.value; brFromSig = ''; try { localStorage.setItem('rushes-bring-from', brFromSel); } catch (e) {}
+  brPut.clear(); brData = null; brDir = ''; $('brSaid').textContent = ''; brFromDraw();
+};
 async function loadBring(dir, quiet) {
   let d; const had = !quiet && brSeen[dir];
   if (!quiet) brWant = dir;
   if (had) { brDir = dir; brData = had; drawBring(); }
-  else if (!quiet && brData) { $('brCrumb').textContent = 'Opening ' + dir.slice(dir.lastIndexOf('/') + 1) + '…'; $('brLeft').innerHTML = '<div class="br-hint">Opening…</div>'; }
+  else if (!quiet) { $('brCrumb').textContent = 'Opening ' + dir.slice(dir.lastIndexOf('/') + 1) + '…'; }
   try { d = await (await fetch('tidy.php?bring=' + encodeURIComponent(dir) + '&t=' + Date.now())).json(); } catch (e) { return; }
   if (d.error) { $('brSaid').textContent = d.error; return; }
-  if (quiet && brData && d.dir === brData.dir) { brData.was = d.was; brData.free = d.free; drawBringWas(); return; }   // only what changes by itself: typing is not interrupted
+  if (quiet && brData && d.dir === brData.dir) { brData.was = d.was; brData.free = d.free; brFoot(); drawBringWas(); return; }   // only what changes by itself: a choice being made is not interrupted
   brSeen[d.dir] = d;
   if (!quiet && brWant !== dir) return;                // another folder was opened meanwhile: kept for later, not shown
   const same = had && JSON.stringify(had.folders) === JSON.stringify(d.folders);
   brDir = d.dir; brData = d;
   if (same) drawBringWas(); else drawBring();          // shown already and nothing changed: not drawn twice
 }
+function brYears(sel) {
+  let o = '<option value="">year?</option>';
+  for (let y = new Date().getFullYear() + 1; y >= 1995; y--) o += '<option' + (String(y) === sel ? ' selected' : '') + '>' + y + '</option>';
+  return o;
+}
 function drawBring() {
   const d = brData, top = d.dir === d.root;
   $('brCrumb').innerHTML = (top ? '' : '<button class="btn quiet" type="button" id="brUp" title="Up one folder" style="padding:2px 8px;margin-right:6px">&larr;</button>') +
-    esc(d.drive + (top ? '' : d.dir.slice(d.root.length)));
+    esc(d.drive + (top ? '' : d.dir.slice(d.root.length).split('/').join(' › '))) + ' · ' + d.folders.length + ' folder' + (d.folders.length === 1 ? '' : 's') +
+    (d.loose ? ' · ' + brNum(d.loose) + ' loose file' + (d.loose === 1 ? '' : 's') + (top ? '' : ' (go back and tick this folder itself to bring them)') : '');
   if (!top) $('brUp').onclick = function () { loadBring(d.up); };
-  $('brLeftSum').textContent = d.folders.length + ' folder' + (d.folders.length === 1 ? '' : 's') + (d.loose ? ' · ' + brNum(d.loose) + ' loose file' + (d.loose === 1 ? '' : 's') : '');
-  // the middle: the drive's folders. A click chooses one (again: takes it out); "open" looks inside it.
-  $('brLeft').innerHTML = !d.shelf ? '<div class="br-hint">Choose where departments live first: Manage → Setup → Archive structure.</div>'
-    : d.folders.length ? '<div class="br-tiles">' + d.folders.map(function (f) {
-      const j = brIn(f.path);
-      return '<div><button type="button" class="br-tile' + (brPut.has(f.path) ? ' on' : '') + '" data-pick="' + esc(f.path) + '"' + (f.asked || j ? ' disabled' : '') + ' aria-pressed="' + brPut.has(f.path) + '">' +
-        '<b>' + esc(f.name) + '</b><small>' + (f.asked ? ((d.was || []).some(function (x) { return x.src === f.path && x.state === 'copied'; }) ? 'copied ✓' : 'on the list') : j ? '&rarr; ' + esc(j.dept) : (f.v ? brNum(f.v) + ' video' + (f.v === 1 ? '' : 's') + ' · ' : '') + tb(f.b)) + '</small></button>' +
-        '<button type="button" class="br-open" data-open="' + esc(f.path) + '">open &rsaquo;</button></div>'; }).join('') + '</div>'
-    : '<div class="br-hint">No folders here' + (d.loose ? ': only files. Go back, and click this folder itself.' : '.') + '</div>';
-  $('brLeft').querySelectorAll('[data-open]').forEach(function (b) { b.onclick = function () { loadBring(b.dataset.open); }; });
-  $('brLeft').querySelectorAll('[data-pick]').forEach(function (b) { b.onclick = function () {
-    const f = d.folders.find(function (x) { return x.path === b.dataset.pick; });
-    if (brPut.has(f.path)) brPut.delete(f.path); else brPut.set(f.path, { src: f.path, name: f.name, year: f.year || '', b: f.b, dept: f.dept || '' });
-    drawBring(); }; });
-  // the left: what was chosen, each with its year
-  const all = Array.from(brPut.values());
-  $('brPick').innerHTML = all.length ? all.map(function (x) {
-    return '<div class="br-row" data-src="' + esc(x.src) + '"><span class="nm" title="' + esc(x.src) + '"><b>' + esc(x.name) + '</b> <small>' + tb(x.b) + '</small></span>' +
-      '<input data-y inputmode="numeric" maxlength="4" value="' + esc(x.year) + '" placeholder="year" title="The year it is filed under" aria-label="Year for ' + esc(x.name) + '"' + (brYear(x.year) ? '' : ' class="bad"') + '>' +
-      '<button type="button" class="x" data-x title="Take it out">×</button></div>'; }).join('')
-    : '<div class="br-hint">Click a folder in the middle<br>to put it here.</div>';
-  $('brPick').querySelectorAll('.br-row').forEach(function (el) {
-    const x = brPut.get(el.dataset.src);
-    el.querySelector('[data-y]').oninput = function () { x.year = this.value.trim(); this.classList.toggle('bad', !brYear(x.year)); brFoot(); };
-    el.querySelector('[data-x]').onclick = function () { brPut.delete(x.src); drawBring(); };
+  const fresh = d.folders.filter(function (f) { return !f.asked; }), had = d.folders.filter(function (f) { return f.asked; });
+  $('brList').innerHTML = !d.shelf ? '<div class="br-hint">Choose where departments live first: Manage → Setup → Archive structure.</div>'
+    : fresh.map(function (f) {
+      const x = brPut.get(f.path), dept = x ? x.dept : (f.dept || ''), year = x ? x.year : (f.year || '');
+      return '<div class="br-row" data-src="' + esc(f.path) + '"><input type="checkbox" data-tick aria-label="Copy ' + esc(f.name) + '"' + (x ? ' checked' : '') + '>' +
+        '<span class="nm" title="' + esc(f.path) + '"><b>' + esc(f.name) + '</b>' +
+          (x && !dept ? ' <span style="color:var(--warn)">· department?</span>' : '') + (x && !brYear(year) ? ' <span style="color:var(--warn)">· year?</span>' : '') +
+          '<small>' + brNum(f.n) + ' file' + (f.n === 1 ? '' : 's') + ' · ' + tb(f.b) + '</small></span>' +
+        '<button type="button" class="lnk" data-open title="Look inside, to bring only some of its folders">Open</button>' +
+        '<select data-dept aria-label="Department for ' + esc(f.name) + '"' + (x && !dept ? ' class="bad"' : '') + '><option value="">choose…</option>' +
+          d.depts.map(function (n) { return '<option' + (n === dept ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</select>' +
+        '<select data-y aria-label="Year for ' + esc(f.name) + '"' + (x && !brYear(year) ? ' class="bad"' : '') + '>' + brYears(year) + '</select></div>'; }).join('') ||
+      (had.length ? '' : '<div class="br-hint">No folders here' + (d.loose ? ': only files. Go back, and tick this folder itself.' : '.') + '</div>');
+  $('brList').querySelectorAll('.br-row[data-src]').forEach(function (el) {
+    const f = d.folders.find(function (y) { return y.path === el.dataset.src; });
+    const put = function () { return { src: f.path, name: f.name, b: f.b, dept: el.querySelector('[data-dept]').value, year: el.querySelector('[data-y]').value }; };
+    el.querySelector('[data-tick]').onchange = function () { if (this.checked) brPut.set(f.path, put()); else brPut.delete(f.path); drawBring(); };
+    // a department or a year chosen on a row is that row wanted: it is ticked
+    el.querySelector('[data-dept]').onchange = el.querySelector('[data-y]').onchange = function () { brPut.set(f.path, put()); drawBring(); };
+    el.querySelector('[data-open]').onclick = function () { loadBring(f.path); };
   });
-  // the right: one department. Empty until chosen; the one Rushes would propose for these folders is first in the list.
-  const guess = {}; all.forEach(function (x) { if (x.dept) guess[x.dept] = (guess[x.dept] || 0) + 1; });
-  const best = Object.keys(guess).sort(function (a, b) { return guess[b] - guess[a]; })[0] || '';
-  if (brDept && d.depts.indexOf(brDept) < 0) brDept = '';
-  $('brRight').innerHTML = brChoosing || (!brDept && all.length)
-    ? (best ? [best] : []).concat(d.depts.filter(function (x) { return x !== best; })).map(function (x) {
-        return '<button type="button" class="br-dept" data-dept="' + esc(x) + '">' + esc(x) + (x === best ? '<small>suggested</small>' : '') + '</button>'; }).join('')
-    : brDept ? '<div class="br-chosen"><b>' + esc(brDept) + '</b><button class="btn quiet" type="button" id="brChange">Change</button></div>'
-    : '<div class="br-hint"><button type="button" class="br-plus" id="brChange" aria-label="Choose a department">+</button>Choose the department<br>they go to.</div>';
-  $('brRight').querySelectorAll('[data-dept]').forEach(function (b) { b.onclick = function () { brDept = b.dataset.dept; brChoosing = false; drawBring(); }; });
-  if ($('brChange')) $('brChange').onclick = function () { brChoosing = true; drawBring(); };
-  // under the boxes: the sets already made ready, each its folders and its department
-  $('brJobs').innerHTML = (brJobs.length ? '<div class="note" style="padding:0 14px 4px">Ready to copy:</div>' : '') + brJobs.map(function (j, i) {
-    return '<div class="br-row"><span class="nm" title="' + esc(j.items.map(function (x) { return x.name; }).join(', ')) + '"><b>' + esc(j.items.map(function (x) { return x.name; }).join(', ')) + '</b></span>' +
-      '<small>' + j.items.length + ' folder' + (j.items.length === 1 ? '' : 's') + ' · ' + tb(j.items.reduce(function (a, x) { return a + x.b; }, 0)) + ' &rarr; <b>' + esc(j.dept) + '</b></small>' +
-      '<button type="button" class="x" data-drop="' + i + '" title="Take this one out">×</button></div>'; }).join('');
-  $('brJobs').querySelectorAll('[data-drop]').forEach(function (b) { b.onclick = function () { brJobs.splice(+b.dataset.drop, 1); drawBring(); }; });
+  // what was asked for before, folded: so nothing is brought in twice by mistake
+  const state = {}; (d.was || []).forEach(function (w) { if (!(w.src in state)) state[w.src] = w.state; });
+  $('brHadBox').hidden = !had.length;
+  $('brHadSum').innerHTML = '<b>✓</b> ' + had.length + ' folder' + (had.length === 1 ? '' : 's') + ' here ' + (had.length === 1 ? 'is' : 'are') + ' already in the archive or on the list';
+  $('brHad').innerHTML = had.map(function (f) { return '<div class="br-row"><span class="nm"><b>' + esc(f.name) + '</b></span><small>' + (state[f.path] === 'copied' ? 'copied ✓' : 'on the list') + ' · ' + tb(f.b) + '</small></div>'; }).join('');
   brFoot(); drawBringWas();
 }
-$('brMore').onclick = function () { brJobs.push({ dept: brDept, items: Array.from(brPut.values()) }); brPut.clear(); brDept = ''; drawBring(); };
-// the button: how many, how much and where, against the room the archive has; never pressed with a year or the department missing
+// the status line and the button: how many, how much, against the room the archive has; never pressed with a
+// department or a year missing
 function brFoot() {
   const all = Array.from(brPut.values()), b = all.reduce(function (a, x) { return a + x.b; }, 0);
-  const bad = all.filter(function (x) { return !brYear(x.year); }).length;
-  $('brPickSum').textContent = all.length ? all.length + ' folder' + (all.length === 1 ? '' : 's') + ' · ' + tb(b) : '';
-  $('brFree').textContent = brData.free ? tb(brData.free) + ' free on the archive' : '';
-  const ready = all.length && !bad && brDept, set = brJobs.reduce(function (a, j) { return a.concat(j.items); }, []);
-  const n = set.length + all.length, tot = b + set.reduce(function (a, x) { return a + x.b; }, 0);
-  $('brMore').hidden = !ready;
-  $('brGo').disabled = !n || (all.length && !ready);
-  if (!brAsking) $('brGo').textContent = n ? 'Copy ' + n + ' folder' + (n === 1 ? '' : 's') + ' · ' + tb(tot) + (brDept && !set.length ? ' into ' + brDept : '') : 'Copy';
-  if (all.length) $('brSaid').innerHTML = !brDept ? 'Now choose the department, on the right.'
-    : bad ? bad + ' still need' + (bad === 1 ? 's' : '') + ' a year (on the left).'
-    : brData.free && tot > brData.free ? '<span style="color:var(--bad, #e2675b)">More than the archive has free (' + tb(brData.free) + '). It may need less: what is already there is not copied again.</span>'
-    : 'Each goes to ' + esc(brDept) + ' / its year / its name. Nothing is copied until you press Copy.';
-  else if (set.length) $('brSaid').textContent = 'Choose folders for the next department, or press Copy.';
-  else if (!brAsking && !/✓|Did not/.test($('brSaid').textContent)) $('brSaid').textContent = '';
+  const need = all.filter(function (x) { return !x.dept || !brYear(x.year); }).length;
+  const free = brData && brData.free ? 'the archive has ' + tb(brData.free) + ' free' : '';
+  const over = brData && brData.free && b > brData.free;
+  $('brStat').className = 'banner' + (need || over ? ' warn' : all.length ? ' ok' : '');
+  $('brStat').querySelector('.txt').innerHTML = !all.length ? 'Tick the folders to bring in.' + (free ? ' · ' + free : '')
+    : '<strong>' + all.length + ' folder' + (all.length === 1 ? '' : 's') + ' ticked</strong> · ' + tb(b) + (free ? ' · ' + free : '') +
+      (need ? ' · <strong>' + need + ' still need' + (need === 1 ? 's' : '') + ' a department or a year</strong>' : '') +
+      (over ? ' · more than is free; it may need less, since what is already there is not copied again' : '');
+  $('brGo').disabled = brAsking || !all.length || !!need;
+  if (!brAsking) $('brGo').textContent = all.length ? 'Copy ' + all.length + ' folder' + (all.length === 1 ? '' : 's') : 'Copy';
+  if (!brAsking && !/✓|Did not/.test($('brSaid').textContent)) $('brSaid').textContent = all.length && !need ? 'Each goes to its department / its year / its name. Nothing is copied until you press Copy.' : '';
 }
 let brAsking = false;
 $('brGo').onclick = async function () {
-  const b = this, all = brJobs.reduce(function (a, j) { return a.concat(j.items.map(function (x) { return Object.assign({}, x, { to: j.dept }); })); }, [])
-    .concat(Array.from(brPut.values()).map(function (x) { return Object.assign({}, x, { to: brDept }); }));
+  const b = this, all = Array.from(brPut.values()).map(function (x) { return Object.assign({}, x, { to: x.dept }); });
   if (!sure(b, 'Each folder is copied into its place, checked file by file. Nothing on the drive changes.', 'bring-go')) return;
   brAsking = true; b.disabled = true; b.textContent = 'starting…';
   try {
     const r = await (await fetch('tidy.php', { method: 'POST', body: new URLSearchParams({ bring: '1',
       picks: JSON.stringify(all.map(function (x) { return { src: x.src, dept: x.to, year: x.year, name: x.name }; })) }) })).json();
     if (r.error) throw new Error(r.error);
-    brPut.clear(); brJobs = []; brDept = ''; brAsking = false;
+    brPut.clear(); brAsking = false;
     $('brSaid').textContent = '✓ ' + r.queued + ' folder' + (r.queued === 1 ? '' : 's') + ', one at a time. The list below and Overview say how far each is.';
     await loadBring(brDir); $('brSaid').textContent = '✓ ' + r.queued + ' folder' + (r.queued === 1 ? '' : 's') + ', one at a time. The list below and Overview say how far each is.';
   } catch (e) { brAsking = false; brFoot(); $('brSaid').textContent = 'Did not happen: ' + e.message; }
@@ -2606,7 +2645,11 @@ function drawDrives(d) {
     };
   });
   $('drivesNow').querySelectorAll('[data-copyfrom]').forEach(function (b) {
-    b.onclick = function () { cpWas = { from: b.dataset.copyfrom, to: '@archive' }; show('transfers'); loadCopy(); };
+    // Bring in…, on a drive Rushes only sees: the Bring in page with it under From (0.18.25: where drives are left on
+    // their own, From → To had no such drive to offer, and the page opened on the archive)
+    b.onclick = function () { cpWas = { from: b.dataset.copyfrom, to: '@archive' }; dctx = null;
+      if (IN_PLACE) { brFromSel = b.dataset.copyfrom; try { localStorage.setItem('rushes-bring-from', brFromSel); } catch (e) {} }
+      show('transfers'); loadCopy(); };
   });
 }
 function drawTiles(d) {
@@ -2817,6 +2860,7 @@ async function load() {
   drawTiles(d);
   drawNow(d);
   window.lastState = d; drawHelper(d);
+  brFromDraw();                                       // Bring in's From: a drive plugged in, added or read meanwhile
   if (wantRoute) route(wantRoute);
   if (pane === 'drive') drawHealth();
   drawDescribeTools(d.helper);

@@ -26,7 +26,7 @@ $railItem = function (string $id, string $label, string $ico, string $href, bool
          Duplicates, Cache) is on that drive: its page, the side menu, its right-click menu. -->
     <div class="rail-sep"></div>
     <h2>Across all drives</h2>
-    <?= $railItem('transfers',  'Copying',    'transfers', '/db/admin.php#transfers',  true, ' <span class="count" id="nTransfers"></span>') ?>
+    <?= $railItem('transfers',  (settings()['organise']['shape'] ?? '') === 'in_place' ? 'Bring in' : 'Copying', 'transfers', '/db/admin.php#transfers',  true, ' <span class="count" id="nTransfers"></span>') ?>
     <?= $railItem('describe',   'Describe',   'describe',  '/db/admin.php#describe',   true) ?>
     <?= $railItem('people',     'People',     'people',    '/db/admin.php#people',     true, ' <span class="count" id="nPeople"></span>') ?>
     <?= $railItem('places',     'Places',     'drive',     '/db/admin.php#places',     true) ?>

@@ -158,6 +158,22 @@ class FolderPath(unittest.TestCase):
         self.assertIn("b.innerHTML = ok ? '✓ Copied'", js, "it says it was copied")
 
 
+class BringIn(unittest.TestCase):
+    """Bring in is one page (0.18.25): From is any drive Rushes sees, and each row carries its own department.
+    Before, where drives are left on their own, From offered only the archive, so a server could not be chosen."""
+    def test_from_lists_every_drive_and_each_row_has_its_own_department(self):
+        js = read("db", "admin.php")
+        self.assertIn('id="brFrom"', js); self.assertNotIn("br-three", js, "the three boxes are gone")
+        self.assertIn("(s.drives_in || []).concat(s.drives_other || [])", js, "a drive Rushes only sees is under From too")
+        self.assertIn("to: x.dept", js, "Copy sends each folder with its own department")
+        self.assertNotIn("brDept", js, "no one department for all"); self.assertNotIn("Another department", js)
+        self.assertIn("action: 'source', drive: x.path, how: 'in_place'", js, "a drive not in Search is added where it is, nothing copied")
+        self.assertIn("$('brGo').disabled = brAsking || !all.length || !!need;", js, "Copy is grey while a ticked row lacks a department or a year")
+
+    def test_only_one_line_of_the_menu_is_lit(self):
+        self.assertIn("b.dataset.go === which && !(dctx && ['transfers', 'duplicates', 'cache'].includes(which))", read("db", "admin.php"))
+
+
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over
     sound, and its shots written into the description of whatever is shown (0.13.58 and before)."""

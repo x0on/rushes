@@ -3,6 +3,19 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.25
+
+Bring in, as one page.
+
+- **From lists every drive.** Any drive, server or folder of photos Rushes sees can be chosen, whatever Setup says of it. This is the fault that showed as "I can't copy from the other server": where drives are left on their own, the page only offered the archive, and **Bring in…** on a drive opened a page that could not show it.
+- **A drive that is not in Search yet says so**, with one button, **Add to Search**: it stays where it is and nothing on it is copied or moved. Its folders appear once Rushes has read it.
+- **One list in place of three boxes.** Tick the folders; each row shows where it will go, with the department and the year Rushes proposes. Change either on the row. Each row has its own department, so folders for several departments go in one Copy ("+ Another department" is gone).
+- **Amber only where it is unsure:** a ticked row with no department says "department?", and Copy stays grey until it has one.
+- **One status line:** how many folders are ticked, how big they are, and how much room the archive has.
+- **Folders already brought in are folded** into one green line, so nothing is copied twice by mistake.
+- **The menu says Bring in** (it said Copying), under Across all drives and under each drive. The archive's own line is still Back up. Where Setup copies drives in whole, the page stays Copying as it was.
+- Only one line of the side menu is lit at a time: a drive's own page no longer lights the line under Across all drives too.
+
 ## 0.18.24
 
 File in, in the new page shape: what needs you first, the rest folded.
