@@ -1526,8 +1526,28 @@ archive itself is the shelf (the archive is the `VIDEOS` folder, say): a folder
 at its top that is not a department is a drive copied in, waits, and its
 folders are filed without its name.
 
-**File in** (Reorganize's first tab, by drag and drop or Move to…; **File in, as a list** is the older view). Two panes:
-on the left, **Where it is now**: what is in the archive and not on the shelf, as
+**File in** (the archive's line in the side menu; **As a list** is the older view, a link under By hand). The page has
+one shape, the one every section is moving to: where you are, one sentence saying what the page is for, one status
+line, then only what needs a person, and the rest folded.
+
+**Check guesses** (0.18.24) is what needs a person. A folder whose name looks like a department's
+(`tidy.php ?matches=1`, `dept_guess()`; only one with video in it) is a row: up to three stills where Rushes has
+described what is in it, its name, how much it holds and where it is, then **Goes to** with the department Rushes
+proposes and the year written in its path (else "year: from its clips"), both changeable, and **Yes**, **Skip**
+and **Show in Finder**. Nothing is in the plan until Yes: before 0.18.24 a guess was placed at once, marked "guess:
+check it", and moved with the rest whether it was checked or not. Skip leaves it where it is and stops asking
+(**Ask again** brings the skipped back). A year chosen there is the year everything in that folder is filed under
+(`drag_plan()`), whatever its clips' dates say. Folders with exactly a department's name are not rows: one line
+counts them, and **Place them** places them all. Eight rows show at a time. While a tidy-up waits for
+the helper nothing is proposed.
+
+**The same folder in several places** is asked about once: the same name, and every file in it at the same place
+with the same size (names and sizes, not contents: `drag_matches()`). The row says in how many places, and its
+button is **Yes, keep one**: the least deep one is filed, and when the move is said yes to the others go to
+Recently Removed first (`browse.php op=remove`: recorded, put back with Undo in Tidy up, deleted only by Delete
+All). If one cannot be removed nothing is queued.
+
+**By hand**, folded under that, is the two panes for what has no department in its name. On the left, **Where it is now**: what is in the archive and not on the shelf, as
 folders that open like Finder's (`tidy.php ?tree=`, one level at a time from
 the catalogue, never the drive). On the right, **Where it will go**: the
 departments, A to Z. A folder dragged onto a department (or given one with
@@ -1535,14 +1555,9 @@ departments, A to Z. A folder dragged onto a department (or given one with
 Nothing moves until **Move**, which first says how many files, how many year
 folders, and one example per folder, and asks again.
 
-- **What is under a department moves there.** Rushes places every folder whose
-  name matches a department, however deep (`tidy.php ?matches=1`,
-  `dept_guess()`): the department's own name or folder is marked **same name**;
-  a name that is only similar (`PARKS`, `Bulding Web`) is marked **guess: check
-  it**, and the department's heading counts them ("2 to check"). Only a folder
-  with video in it is placed. **Take out** sends a folder back to the left, and
-  Rushes does not place it again; **Show it** opens the left side down to it.
-  Nothing is placed while a tidy-up waits for the helper.
+- **What is under a department moves there**, and only what a person put there (a Yes in Check guesses, Place them,
+  a drag, Move to…). **Take out** sends a folder back to the left, and it is not asked about
+  again; **Show it** opens the left side down to it.
 - **Where it goes:** a folder whose own name is a department gives up its name,
   and what is in it goes in, each folder in it by its own year
   (`PARKS/Kite Fest` → `Parks & Recreation/2019/Kite Fest`; a year folder stays
@@ -1578,7 +1593,7 @@ folders, and one example per folder, and asks again.
 
 **In the code:** `db/tidy.php` (`drag_tree()`, `drag_matches()`,
 `dept_guess()`, `drag_plan()`), `structure.php`; tests:
-`tests/test_tidy_drag.sh`.
+`tests/test_tidy_drag.sh`, `tests/test_check_guesses.sh`.
 
 **Tidy up** (Reorganize's second tab) works like Finder, because people already know it
 (`db/browse.php`, `tests/test_browse.sh`). Finder's column view, in two windows side by side

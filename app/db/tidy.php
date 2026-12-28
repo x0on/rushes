@@ -484,14 +484,38 @@ function drag_matches(): array {
         foreach ($parts as $i => $c) {
             if (!($g = dept_guess($c))) continue;
             $rel = implode('/', array_slice($parts, 0, $i + 1));
-            $m[$rel] ??= ['rel' => $rel, 'dept' => $g[0], 'sure' => $g[1], 'named' => $g[2], 'n' => 0, 'b' => 0, 'v' => 0];
+            // year: only one written in its name or its path (2017/Code compliance); the plan reads the clips' dates for the rest
+            $m[$rel] ??= ['rel' => $rel, 'dept' => $g[0], 'sure' => $g[1], 'named' => $g[2], 'n' => 0, 'b' => 0, 'v' => 0, 'year' => year_in($rel) ?? '', 'sig' => 0];
             $m[$rel]['n']++; $m[$rel]['b'] += $bytes; if ($kind === 'video') $m[$rel]['v']++;
+            // what is in it, whatever the order: each file's place below the folder and its size
+            $m[$rel]['sig'] = ($m[$rel]['sig'] + crc32(implode('/', array_slice(explode('/', substr($path, $L)), $i + 1)) . "\t$bytes")) % 0xFFFFFFFFFFFF;
             break;
         }
     });
     ksort($m, SORT_NATURAL | SORT_FLAG_CASE);
     // a folder with no video in it (permit records, a logo folder) is not footage: not worth asking about
-    return array_values(array_filter($m, fn($x) => $x['v'] > 0 || $x['sure']));
+    $m = array_filter($m, fn($x) => $x['v'] > 0 || $x['sure']);
+    // The same folder kept in several places (0.18.24): the same name, and every file in it with the same place and
+    // size. Asked about once: the first carries the others ('same'), which are not asked about by themselves.
+    // ponytail: names and sizes, not the files' contents; Duplicates' fingerprints if two different files ever agree on both
+    $first = []; $rels = array_keys($m);
+    usort($rels, fn($a, $b) => substr_count($a, '/') <=> substr_count($b, '/'));      // the one kept: the least deep (a "copy" folder is the extra); usort keeps the order of equals
+    foreach ($rels as $rel) {
+        $x = $m[$rel];
+        $k = strtolower(basename($rel)) . "\t{$x['n']}\t{$x['b']}\t{$x['sig']}";
+        if ($x['v'] > 0 && isset($first[$k])) { $m[$first[$k]]['same'][] = $rel; unset($m[$rel]); } else $first[$k] ??= $rel;
+    }
+    // up to three stills of what is in it, where Rushes has described it: to say yes without opening the folder
+    foreach ($m as $rel => &$x) {
+        unset($x['sig']); $x['stills'] = [];
+        if ($x['sure']) continue;
+        $q = @db()->prepare("SELECT fp, MIN(shot) AS shot FROM moments WHERE kind = 'shot' AND path >= :a AND path < :b GROUP BY path LIMIT 3");
+        if (!$q) continue;
+        $q->bindValue(':a', "$A/$rel/"); $q->bindValue(':b', "$A/{$rel}0");          // "0" is the character after "/"
+        $r = $q->execute();
+        while ($r && ($row = $r->fetchArray(SQLITE3_ASSOC))) $x['stills'][] = $row['fp'] . ':' . (int)$row['shot'];
+    }
+    return array_values($m);
 }
 
 // One level of the left side: the folders in <rel> that wait to be filed. At the top, only those
@@ -533,7 +557,10 @@ function drag_plan(array $drops, ?callable $say = null): array {
         if ($rel === '' || str_contains("/$rel/", '/../') || !is_array($d) || dept_folder((string)($d['dept'] ?? '')) === null) continue;
         $name = trim(preg_replace('/[\x00-\x1f\/\\\\:*?"<>|]+/', ' ', (string)($d['name'] ?? '')));
         $name = ltrim(mb_substr($name, 0, 80), '. ') ?: basename($rel);
-        $ok[$rel] = ['dept' => (string)$d['dept'], 'keep' => !empty($d['keep']), 'name' => $name];
+        // a year a person chose for it (Check guesses): everything in it goes under that one, whatever its clips say
+        $yr = (string)($d['year'] ?? '');
+        if (!preg_match('/^(199[0-9]|20[0-3][0-9])$/', $yr) || (int)$yr > (int)date('Y') + 1) $yr = '';
+        $ok[$rel] = ['dept' => (string)$d['dept'], 'keep' => !empty($d['keep']), 'name' => $name, 'year' => $yr];
     }
     uksort($ok, fn($a, $b) => strlen($b) <=> strlen($a));          // deepest first
     $files = []; $sub = []; $seen = 0;
@@ -561,11 +588,11 @@ function drag_plan(array $drops, ?callable $say = null): array {
     $year = []; $per = []; $lines = []; $eg = []; $n = 0; $b = 0; $units = count($clips);
     foreach ($files as [$path, $bytes, $r, $in]) {
         $d = $ok[$r]; $u = $unit($r, $in);
-        if ($u !== '' && !array_key_exists($u, $year)) {
+        if ($d['year'] === '' && $u !== '' && !array_key_exists($u, $year)) {
             $say('Reading clip dates to find each folder\'s year', count($year), $units);
             $year[$u] = folder_year("$A/$u", $A, $clips[$u] ?? [])[0];
         }
-        $y = $u !== '' ? $year[$u] : null; $yy = $y ? "/$y" : '';
+        $y = $d['year'] !== '' ? $d['year'] : ($u !== '' ? $year[$u] : null); $yy = $y ? "/$y" : '';
         $dd = $shelf . '/' . dept_folder($d['dept']);
         $to = !$d['keep'] ? "$dd$yy/$in"
             : (empty($sub[$r]) ? "$dd$yy/{$d['name']}/$in" : "$dd/{$d['name']}$yy/$in");
