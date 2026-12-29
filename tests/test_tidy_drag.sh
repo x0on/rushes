@@ -46,9 +46,10 @@ assert d["PARKS"]["dept"] == "Parks & Recreation" and d["PARKS"]["sure"] is Fals
 M=$(curl -s -d pass=rushes -d matches=1 "$U/db/tidy.php")
 echo "$M" | python3 -c '
 import json, sys; d = {x["rel"].split("/", 1)[1]: x for x in json.load(sys.stdin)["matches"]}
-assert set(d) == {"001 VIDEO/PARKS", "001 VIDEO/POLICE DEPARTMNET"}, d
+assert {k for k, x in d.items() if x["dept"]} == {"001 VIDEO/PARKS", "001 VIDEO/POLICE DEPARTMNET"}, d
+assert set(d) - {"001 VIDEO/PARKS", "001 VIDEO/POLICE DEPARTMNET"} == {"COUNCIL EVENTS", "009 DRONE/City Hall", "AERIALS"}, d
 assert d["001 VIDEO/PARKS"]["n"] == 4 and not d["001 VIDEO/PARKS"]["sure"], d
-' && ok "folders that look like a department are found however deep, as suggestions; others are not guessed" || no "matches: $M"
+' && ok "folders that look like a department are found however deep, as suggestions; the others are asked about with no department said" || no "matches: $M"
 J=$(python3 -c 'import json,sys; q=sys.argv[1]; print(json.dumps({q+"/001 VIDEO/PARKS": {"dept": "Parks & Recreation"},
   q+"/001 VIDEO/PARKS/Spring Fest": {"dept": "Police Department", "keep": True},
   q+"/COUNCIL EVENTS": {"dept": "Elected Officials", "keep": True},

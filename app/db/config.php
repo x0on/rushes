@@ -559,6 +559,9 @@ function dept_folder(string $name): ?string {
     }
     return null;
 }
+// What is no department's (motion graphics, fonts, branding), beside the departments on the shelf (0.18.30): filed there,
+// so it does not wait, and not described by itself.
+const SHARED = 'Shared';
 function dept_of_folder(string $folder): ?string {
     foreach (departments() as $d) if ((($d['folder'] ?? '') ?: $d['name']) === $folder) return $d['name'];
     return null;
@@ -567,7 +570,7 @@ function dept_of_folder(string $folder): ?string {
 function shelf_folders(): array {
     $out = [];
     foreach (@scandir(shelf_dir()) ?: [] as $f)
-        if (!preg_match('/^[._@#$]/', $f) && !(shelf_is_top() && in_array($f, ['ARCHIVE', 'PROXIES', 'Projects'], true)) && is_dir(shelf_dir() . "/$f")) $out[] = $f;
+        if (!preg_match('/^[._@#$]/', $f) && !(shelf_is_top() && in_array($f, ['ARCHIVE', 'PROXIES', 'Projects', SHARED], true)) && is_dir(shelf_dir() . "/$f")) $out[] = $f;
     usort($out, "strnatcasecmp");                 // A to Z, whatever the case
     return $out;
 }

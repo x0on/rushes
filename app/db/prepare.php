@@ -654,6 +654,7 @@ function prepare_auto_fill(): array {
         if ($root !== '' && !can_preview_drives()) continue;
         foreach (array_column(folders_offered(), 'folder') as $f) {
             if ($root === '' ? str_starts_with($f, '/') : !str_starts_with($f, "$root/")) continue;
+            if ($root === '' && in_array(SHARED, array_slice(explode('/', $f), 0, 2), true)) continue;      // graphics and fonts: nobody searches them as footage
             if ($root === '' && $f === shelf_name()) continue;   // the shelf itself is never one folder on the list: its departments are, each in its turn
             // footage waiting to be filed (a server copied in, what Tidy up has yet to put on the shelf) is passed by:
             // much of it is a second copy of what the shelf has. Filed, it is taken; by hand it can be added any time.

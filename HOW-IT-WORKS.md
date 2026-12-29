@@ -1601,28 +1601,33 @@ archive itself is the shelf (the archive is the `VIDEOS` folder, say): a folder
 at its top that is not a department is a drive copied in, waits, and its
 folders are filed without its name.
 
-**File in** (the archive's line in the side menu; **As a list** is the older view, a link under By hand). The page has
+**File in** (the archive's line in the side menu; **As a list** is the older view, a link under Place yourself). The page has
 one shape, the one every section is moving to: where you are, one sentence saying what the page is for, one status
 line, then only what needs a person, and the rest folded.
 
-**Check guesses** (0.18.24) is what needs a person. A folder whose name looks like a department's
-(`tidy.php ?matches=1`, `dept_guess()`; only one with video in it) is a row: up to three stills where Rushes has
-described what is in it, its name, how much it holds and where it is, then **Goes to** with the department Rushes
-proposes and the year written in its path (else "year: from its clips"), both changeable, and **Yes**, **Skip**
-and **Show in Finder**. Nothing is in the plan until Yes: before 0.18.24 a guess was placed at once, marked "guess:
-check it", and moved with the rest whether it was checked or not. Skip leaves it where it is and stops asking
-(**Ask again** brings the skipped back). A year chosen there is the year everything in that folder is filed under
-(`drag_plan()`), whatever its clips' dates say. Folders with exactly a department's name are not rows: one line
-counts them, and **Place them** places them all. Eight rows show at a time. While a tidy-up waits for
-the helper nothing is proposed.
+**One question at a time** (0.18.30, `tidy.php ?matches=1`, `file_asks()`; before, a row for each guess and two panes to
+drag between). A folder is asked about whole, as high up as its name means something: names that say only where or
+when (001 VIDEO, 02-FEB, 2019) are gone through, except that a folder of years or months is one question. **Look
+inside** (`in=`) asks about its own folders instead. A folder whose name looks like a department's (`dept_guess()`) is
+asked about by itself, wherever it is, and first. The buttons are the department its name says, then the ones where
+videos of the same name and size are already (`on_shelf()`), then the ones with the most videos; **Other…** has them all.
+The pictures are made as they are looked at (`db/frame.php`: ffmpeg, one frame, kept in `frames/`), because what waits
+has no previews. The year is the one in its path, else "its year, from its clips"; one chosen there is the year
+everything in the folder is filed under. **Skip** leaves it, also when a folder around it moves. **Back** takes the last
+answer back. Answers are kept in this browser; nothing moves before **Review and move**.
+
+**Not questions:** *big groups* near the top (`GROUPS`: motion graphics, fonts and branding, which **Keep together** puts
+in `Shared`, beside the departments, whole and with no year, never described by itself; photos; caches); folders whose
+every video is on the shelf already ("Probably in your departments already", for Duplicates to look at); folders with
+no video. A single video that is on the shelf already stays where it is when its folder moves (`drag_plan()`).
 
 **The same folder in several places** is asked about once: the same name, and every file in it at the same place
-with the same size (names and sizes, not contents: `drag_matches()`). The row says in how many places, and its
-button is **Yes, keep one**: the least deep one is filed, and when the move is said yes to the others go to
+with the same size (names and sizes, not contents: `drag_matches()`). The question says where
+else it is: the least deep one is filed, and when the move is said yes to the others go to
 Recently Removed first (`browse.php op=remove`: recorded, put back with Undo in Tidy up, deleted only by Delete
 All). If one cannot be removed nothing is queued.
 
-**By hand**, folded under that, is the two panes for what has no department in its name. On the left, **Where it is now**: what is in the archive and not on the shelf, as
+**Place yourself**, folded under that, is the two panes, for dragging any folder to where it belongs. On the left, **Where it is now**: what is in the archive and not on the shelf, as
 folders that open like Finder's (`tidy.php ?tree=`, one level at a time from
 the catalogue, never the drive). On the right, **Where it will go**: the
 departments, A to Z. A folder dragged onto a department (or given one with
@@ -1630,7 +1635,7 @@ departments, A to Z. A folder dragged onto a department (or given one with
 Nothing moves until **Move**, which first says how many files, how many year
 folders, and one example per folder, and asks again.
 
-- **What is under a department moves there**, and only what a person put there (a Yes in Check guesses, Place them,
+- **What is under a department moves there**, and only what a person put there (an answer, Place them,
   a drag, Move to…). **Take out** sends a folder back to the left, and it is not asked about
   again; **Show it** opens the left side down to it.
 - **Where it goes:** a folder whose own name is a department gives up its name,

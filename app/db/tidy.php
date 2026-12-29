@@ -141,7 +141,7 @@ function here_files(callable $each): void {
     $a = rtrim(archive_dir(), '/'); $L = strlen($a) + 1;
     $kept = array_map('strtolower', kept_folders());
     $names = array_map(fn($d) => strtolower($d['name']), departments());
-    $is_dept = fn(string $f) => $f === 'Projects' || dept_of_folder($f) !== null || in_array(strtolower($f), $names, true);
+    $is_dept = fn(string $f) => in_array($f, ['Projects', SHARED], true) || dept_of_folder($f) !== null || in_array(strtolower($f), $names, true);
     $own = fn(string $f) => $f === '' || strpbrk($f[0], '_@.#') !== false || in_array($f, ['ARCHIVE', 'PROXIES'], true);
     $off_shelf = function (string $top) use ($kept, $is_dept, $own) {
         if ($own($top) || in_array(strtolower($top), $kept, true)) return false;   // Rushes' own, hidden, the bin, kept as it is
@@ -475,47 +475,116 @@ function dept_guess(string $c): ?array {
     return $memo[$c] = [$best[0], false, name_is_dept($c, $d['name']) || name_is_dept($c, ($d['folder'] ?? '') ?: $d['name'])];
 }
 
-// The folders that look like a department, wherever they are in what waits: the first such folder in each
-// path (Departments/Parks & Recreation, VIDEO from QNAP/001 VIDEO/POLICE DEPARTMNET), with what is in them.
-function drag_matches(): array {
-    $A = rtrim(archive_dir(), '/'); $L = strlen($A) + 1; $m = [];
-    here_files(function ($path, $bytes, $key, $base, $dept, $via, $kind) use ($L, &$m) {
-        $parts = explode('/', substr($path, $L)); array_pop($parts);
-        foreach ($parts as $i => $c) {
-            if (!($g = dept_guess($c))) continue;
-            $rel = implode('/', array_slice($parts, 0, $i + 1));
-            // year: only one written in its name or its path (2017/Code compliance); the plan reads the clips' dates for the rest
-            $m[$rel] ??= ['rel' => $rel, 'dept' => $g[0], 'sure' => $g[1], 'named' => $g[2], 'n' => 0, 'b' => 0, 'v' => 0, 'year' => year_in($rel) ?? '', 'sig' => 0];
-            $m[$rel]['n']++; $m[$rel]['b'] += $bytes; if ($kind === 'video') $m[$rel]['v']++;
-            // what is in it, whatever the order: each file's place below the folder and its size
-            $m[$rel]['sig'] = ($m[$rel]['sig'] + crc32(implode('/', array_slice(explode('/', substr($path, $L)), $i + 1)) . "\t$bytes")) % 0xFFFFFFFFFFFF;
-            break;
-        }
+// ── what File in asks (0.18.30) ──────────────────────────────────────────────────────────────────────────
+// As few questions as say everything: a folder is asked about whole, as high up as its name means something, and a
+// person who sees it is mixed looks inside (in = that folder: its own folders, one question each). Asked about by
+// itself, wherever it is: a folder whose name looks like a department's. Not questions: folders that are no
+// department's (GROUPS: graphics, photos, caches), answered once each; folders whose every video is on the shelf
+// already (the same name and size: "copies"); folders with no video in them.
+const NAMES_NOTHING = 'video videos vid archive videoarchive content contents footage card cards all old new server misc other others final from departments department drone copy copies upload uploads folder untitled raw clips clip media files file backup project projects edit edits export exports output';
+const NAMES_MONTH = 'january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec';
+const GROUPS = ['graphics' => '/\b(motion graphics?|graphics|fonts?|branding|logos?|templates?|luts?|music|sfx|sound effects)\b/',
+                'photos' => '/\b(stills?|photos?|pictures)\b/', 'cache' => '/\bcache\b/'];
+function name_words(string $n): string { return trim(preg_replace('/[^a-z]+/', ' ', strtolower($n))); }
+// a name that says only where or when (001 VIDEO, 02-FEB, 2019, _VIDEO content): what is inside it has the names
+function name_says_nothing(string $n): bool {
+    static $no = null; $no ??= array_flip(explode(' ', NAMES_NOTHING . ' ' . NAMES_MONTH));
+    foreach (explode(' ', name_words($n)) as $w) if (strlen($w) > 1 && !isset($no[$w])) return false;
+    return true;
+}
+function name_is_date(string $n): bool {
+    static $mon = null; $mon ??= array_flip(explode(' ', NAMES_MONTH));
+    return preg_match('/^(19|20)\d\d$/', $n) || (name_says_nothing($n) && array_intersect_key(array_flip(explode(' ', name_words($n))), $mon));
+}
+// Files on the shelf by name and size, for the ones that wait: "name\tbytes" => the department it is in.
+function on_shelf(array $want, ?array &$tops = null): array {
+    $sh = rtrim(shelf_dir(), '/') . '/'; $L = strlen($sh); $has = [];
+    $per = [];                                                                   // $tops: the departments, the one with the most videos first
+    $q = db()->prepare("SELECT path, name, bytes FROM files WHERE path >= :a AND path < :b AND kind = 'video'");
+    $q->bindValue(':a', $sh); $q->bindValue(':b', substr($sh, 0, -1) . '0'); $r = $q->execute();
+    while ($x = $r->fetchArray(SQLITE3_NUM)) {
+        $f = strstr(substr($x[0], $L), '/', true) ?: ''; $per[$f] = ($per[$f] ?? 0) + 1;
+        $k = "$x[1]\t$x[2]"; if (!isset($want[$k]) || isset($has[$k])) continue;
+        if (($d = dept_of_folder($f)) !== null) $has[$k] = $d;
+    }
+    arsort($per); $tops = array_values(array_filter(array_map('dept_of_folder', array_map('strval', array_keys($per)))));
+    return $has;
+}
+function file_asks(string $in = ''): array {
+    $A = rtrim(archive_dir(), '/'); $L = strlen($A) + 1;
+    $F = []; $want = [];
+    here_files(function ($path, $bytes, $key, $base, $dept, $via, $kind) use ($L, $in, &$F, &$want) {
+        $rel = substr($path, $L); if ($in !== '' && !str_starts_with($rel, "$in/")) return;
+        $F[] = [$rel, $bytes, $kind]; if ($kind === 'video') $want[basename($rel) . "\t$bytes"] = true;
     });
-    ksort($m, SORT_NATURAL | SORT_FLAG_CASE);
-    // a folder with no video in it (permit records, a logo folder) is not footage: not worth asking about
-    $m = array_filter($m, fn($x) => $x['v'] > 0 || $x['sure']);
+    $has = on_shelf($want, $tops);
+    $st = []; $kids = []; $groups = []; $vids = []; $pics = []; $up = $in === '' ? 0 : substr_count($in, '/') + 1;
+    foreach ($F as [$rel, $bytes, $kind]) {
+        $q = explode('/', $rel); $name = array_pop($q); $v = $kind === 'video' ? 1 : 0;
+        if ($in === '') for ($i = 1; $i < min(3, count($q)); $i++) {              // near the top only: photos inside an event stay with it
+            foreach (GROUPS as $g => $re) if (preg_match($re, name_words($q[$i]))) {
+                $r = implode('/', array_slice($q, 0, $i + 1)); $x = &$groups[$g][$r]; $x ??= ['rel' => $r, 'n' => 0, 'b' => 0, 'v' => 0];
+                $x['n']++; $x['b'] += $bytes; $x['v'] += $v; unset($x); continue 3;
+            }
+        }
+        $d = $v ? ($has["$name\t$bytes"] ?? null) : null;
+        if ($v) $vids[] = $rel; elseif ($in !== '' && $kind === 'image') $pics[] = $rel;
+        for ($i = max(1, $up); $i <= count($q); $i++) {
+            $r = implode('/', array_slice($q, 0, $i)); $x = &$st[$r]; $x ??= ['n' => 0, 'b' => 0, 'v' => 0, 'c' => 0, 'to' => [], 'sig' => 0];
+            $x['n']++; $x['b'] += $bytes; $x['v'] += $v;
+            if ($d !== null) { $x['c']++; $x['to'][$d] = ($x['to'][$d] ?? 0) + 1; }
+            // what is in it, whatever the order: each file's place below the folder and its size
+            $x['sig'] = ($x['sig'] + crc32(substr($rel, strlen($r) + 1) . "\t$bytes")) % 0xFFFFFFFFFFFF; unset($x);
+            if ($i > max(1, $up)) $kids[implode('/', array_slice($q, 0, $i - 1))][$r] = true;
+        }
+    }
+    $U = []; $copies = ['n' => 0, 'b' => 0, 'folders' => 0]; $rest = 0;
+    $sub = function (string $r) use (&$kids) { $k = array_keys($kids[$r] ?? []); natcasesort($k); return $k; };
+    $film = fn(string $r) => array_values(array_filter($sub($r), fn($k) => $st[$k]['v'] > 0));
+    $dated = function (string $r) use ($film) { $k = $film($r); return $k && 2 * count(array_filter($k, fn($x) => name_is_date(basename($x)))) >= count($k); };
+    $all = fn(string $r) => $st[$r]['v'] > 0 && $st[$r]['c'] === $st[$r]['v'];
+    $add = function (string $r) use (&$U, $dated) { $U[$r] = dept_guess(basename($r)) ?? ['', false, preg_match('/^(19|20)\d\d$/', basename($r)) || ($dated($r) && name_says_nothing(basename($r)))]; };
+    $less = [];                                                    // asked about by themselves inside it: [files, bytes, videos, copies] less
+    $inner = function (string $r, string $of) use (&$inner, &$st, &$less, $sub, $all, $add) {
+        foreach ($sub($r) as $k) if (dept_guess(basename($k)) && $st[$k]['v'] && !$all($k)) {
+            $add($k); foreach (['n', 'b', 'v', 'c'] as $i) $less[$of][$i] = ($less[$of][$i] ?? 0) + $st[$k][$i];
+        } else $inner($k, $of);
+    };
+    $walk = function (string $r, bool $top) use (&$walk, &$st, &$less, &$copies, &$rest, $sub, $film, $dated, $all, $add, $inner) {
+        $g = $top ? null : dept_guess(basename($r));
+        if (!$st[$r]['v'] && !($g[1] ?? false)) { $rest += $st[$r]['n']; return; }     // nothing to see in it (permit records): not footage
+        if ($all($r) && !($g[1] ?? false)) { $copies['n'] += $st[$r]['n']; $copies['b'] += $st[$r]['b']; $copies['folders']++; return; }
+        if (!$g && ($top || (name_says_nothing(basename($r)) && $film($r) && !$dated($r)))) { foreach ($sub($r) as $k) $walk($k, false); return; }
+        if (!$g) $inner($r, $r);
+        if (($less[$r]['v'] ?? 0) < $st[$r]['v'] || $g) $add($r);
+    };
+    if ($in !== '') { foreach ($sub($in) as $k) $add($k); }
+    else foreach (array_keys($st) as $r) if (!str_contains($r, '/') || (!shelf_is_top() && dirname($r) === shelf_name())) {
+        if ($r !== shelf_name() || shelf_is_top()) $walk($r, dept_guess(basename($r)) === null);
+    }
     // The same folder kept in several places (0.18.24): the same name, and every file in it with the same place and
     // size. Asked about once: the first carries the others ('same'), which are not asked about by themselves.
     // ponytail: names and sizes, not the files' contents; Duplicates' fingerprints if two different files ever agree on both
-    $first = []; $rels = array_keys($m);
-    usort($rels, fn($a, $b) => substr_count($a, '/') <=> substr_count($b, '/'));      // the one kept: the least deep (a "copy" folder is the extra); usort keeps the order of equals
-    foreach ($rels as $rel) {
-        $x = $m[$rel];
-        $k = strtolower(basename($rel)) . "\t{$x['n']}\t{$x['b']}\t{$x['sig']}";
-        if ($x['v'] > 0 && isset($first[$k])) { $m[$first[$k]]['same'][] = $rel; unset($m[$rel]); } else $first[$k] ??= $rel;
+    $rels = array_keys($U); $first = []; $same = [];
+    usort($rels, fn($a, $b) => substr_count($a, '/') <=> substr_count($b, '/'));      // the one kept: the least deep (a "copy" folder is the extra)
+    foreach ($rels as $r) {
+        $k = strtolower(basename($r)) . "\t{$st[$r]['n']}\t{$st[$r]['b']}\t{$st[$r]['sig']}";
+        if ($st[$r]['v'] > 0 && isset($first[$k])) { $same[$first[$k]][] = $r; unset($U[$r]); } else $first[$k] ??= $r;
     }
-    // up to three stills of what is in it, where Rushes has described it: to say yes without opening the folder
-    foreach ($m as $rel => &$x) {
-        unset($x['sig']); $x['stills'] = [];
-        if ($x['sure']) continue;
-        $q = @db()->prepare("SELECT fp, MIN(shot) AS shot FROM moments WHERE kind = 'shot' AND path >= :a AND path < :b GROUP BY path LIMIT 3");
-        if (!$q) continue;
-        $q->bindValue(':a', "$A/$rel/"); $q->bindValue(':b', "$A/{$rel}0");          // "0" is the character after "/"
-        $r = $q->execute();
-        while ($r && ($row = $r->fetchArray(SQLITE3_ASSOC))) $x['stills'][] = $row['fp'] . ':' . (int)$row['shot'];
+    $out = [];
+    foreach ($U as $r => [$d, $sure, $named]) {
+        $x = $st[$r]; arsort($x['to']); foreach ($less[$r] ?? [] as $i => $l) $x[$i] -= $l;
+        // the likeliest departments: the one its name says, then where its videos are already
+        $sg = array_slice(array_values(array_unique(array_merge($d === '' ? [] : [$d], array_keys($x['to'])))), 0, 3);
+        $of = array_values(array_filter($vids, fn($p) => str_starts_with($p, "$r/"))) ?: array_values(array_filter($pics, fn($p) => str_starts_with($p, "$r/")));
+        $eg = []; for ($i = 0; $i < min(4, count($of)); $i++) $eg[] = $of[intdiv($i * count($of), min(4, count($of)))];     // four, from all over it
+        $out[] = ['rel' => $r, 'dept' => $d, 'sure' => $sure, 'named' => $named, 'n' => $x['n'], 'b' => $x['b'], 'v' => $x['v'], 'c' => $x['c'],
+                  'year' => year_in($r) ?? '', 'in' => !empty($kids[$r]), 'subs' => !empty($kids[$r]) && !name_is_date(basename($r)), 'same' => $same[$r] ?? [], 'sg' => $sg, 'there' => $x['to'][$sg[0] ?? ''] ?? 0, 'eg' => $eg];
     }
-    return array_values($m);
+    // what Rushes can guess first, then the biggest
+    usort($out, fn($a, $b) => [$b['dept'] !== '', $b['b']] <=> [$a['dept'] !== '', $a['b']]);
+    foreach ($groups as $g => $l) { usort($l, fn($a, $b) => $b['n'] <=> $a['n']); $groups[$g] = array_values($l); }
+    return ['matches' => $out, 'groups' => (object)$groups, 'copies' => $copies, 'rest' => $rest, 'tops' => array_slice($tops, 0, 3)];
 }
 
 // One level of the left side: the folders in <rel> that wait to be filed. At the top, only those
@@ -529,7 +598,7 @@ function drag_tree(string $rel): array {
         if (!shelf_is_top() && shelf_chosen()) {
             $names = array_map('strtolower', array_merge(array_column(departments(), 'name'), kept_folders()));
             foreach ($kids(shelf_name()) as $f)
-                if ($f['name'] !== '' && strpbrk($f['name'][0], '_@.#') === false && $f['name'] !== 'Projects'
+                if ($f['name'] !== '' && strpbrk($f['name'][0], '_@.#') === false && !in_array($f['name'], ['Projects', SHARED], true)
                     && dept_of_folder($f['name']) === null && !in_array(strtolower($f['name']), $names, true))
                     $out[] = $f + ['rel' => shelf_name() . '/' . $f['name']];
         }
@@ -554,7 +623,9 @@ function drag_plan(array $drops, ?callable $say = null): array {
     $ok = [];
     foreach ($drops as $rel => $d) {
         $rel = trim(str_replace('\\', '/', (string)$rel), '/');
-        if ($rel === '' || str_contains("/$rel/", '/../') || !is_array($d) || dept_folder((string)($d['dept'] ?? '')) === null) continue;
+        if ($rel === '' || str_contains("/$rel/", '/../') || !is_array($d)) continue;
+        if (!empty($d['skip'])) { $ok[$rel] = null; continue; }        // skipped inside a folder that moves: it stays (0.18.30)
+        if (dept_folder((string)($d['dept'] ?? '')) === null && ($d['dept'] ?? '') !== SHARED) continue;
         $name = trim(preg_replace('/[\x00-\x1f\/\\\\:*?"<>|]+/', ' ', (string)($d['name'] ?? '')));
         $name = ltrim(mb_substr($name, 0, 80), '. ') ?: basename($rel);
         // a year a person chose for it (Check guesses): everything in it goes under that one, whatever its clips say
@@ -563,7 +634,7 @@ function drag_plan(array $drops, ?callable $say = null): array {
         $ok[$rel] = ['dept' => (string)$d['dept'], 'keep' => !empty($d['keep']), 'name' => $name, 'year' => $yr];
     }
     uksort($ok, fn($a, $b) => strlen($b) <=> strlen($a));          // deepest first
-    $files = []; $sub = []; $seen = 0;
+    $files = []; $sub = []; $seen = 0; $stay = 0;
     $say('Listing the files that wait', 0, 0);
     here_files(function ($path, $bytes, $key, $base, $dept, $via, $kind) use ($L, $ok, &$files, &$sub, &$seen, $say) {
         if (++$seen % 20000 === 0) $say('Listing the files that wait', $seen, 0);
@@ -571,12 +642,17 @@ function drag_plan(array $drops, ?callable $say = null): array {
         $rel = substr($path, $L);
         foreach ($ok as $r => $d) {
             if (!str_starts_with($rel, "$r/")) continue;
+            if ($d === null) return;
             $in = substr($rel, strlen($r) + 1);                       // below the dropped folder
-            if (str_contains($in, '/')) $sub[$r] = true;
+            if (str_contains($in, '/') && !name_is_date(basename($r))) $sub[$r] = true;      // a month (02-FEB) is one thing, whatever is in it: Dept / 2019 / 02-FEB
             $files[] = [$path, $bytes, $r, $in, $kind];
             return;
         }
     });
+    // a video the shelf has already (the same name and size) stays where it is: filed again it would be there twice
+    $want = []; foreach ($files as [$path, $bytes, , , $kind]) if ($kind === 'video') $want[basename($path) . "\t$bytes"] = true;
+    $has = on_shelf($want);
+    if ($has) { $all = count($files); $files = array_values(array_filter($files, fn($f) => $f[4] !== 'video' || !isset($has[basename($f[0]) . "\t$f[1]"]))); $stay = $all - count($files); }
     // what gets a year: each folder in it; files loose in it, by the folder's own year (a year in its path, as
     // 2026/Building, or its loose clips' dates); in a collection, loose files get none (Dept / DRONE / x.mov)
     $unit = function ($r, $in) use ($ok, $sub) {
@@ -593,7 +669,8 @@ function drag_plan(array $drops, ?callable $say = null): array {
             $year[$u] = folder_year("$A/$u", $A, $clips[$u] ?? [])[0];
         }
         $y = $d['year'] !== '' ? $d['year'] : ($u !== '' ? $year[$u] : null); $yy = $y ? "/$y" : '';
-        $dd = $shelf . '/' . dept_folder($d['dept']);
+        if ($d['dept'] === SHARED && dept_folder(SHARED) === null) { $y = null; $yy = ''; $dd = "$shelf/" . SHARED; }      // no department's: kept whole, no year
+        else $dd = $shelf . '/' . dept_folder($d['dept']);
         $to = !$d['keep'] ? "$dd$yy/$in"
             : (empty($sub[$r]) ? "$dd$yy/{$d['name']}/$in" : "$dd/{$d['name']}$yy/$in");
         $lines[] = "file\t$H/" . substr($path, $L) . "\t$to";
@@ -603,7 +680,7 @@ function drag_plan(array $drops, ?callable $say = null): array {
         if (count($eg) < 8 && (!$eg || end($eg)[2] !== $r)) $eg[] = [substr($path, $L), substr($to, strlen($shelf) + 1), $r];   // one per drop: from, and to below the shelf
     }
     foreach ($per as &$p) $p['years'] = array_keys($p['years']);
-    return [$lines, $n, $b, $per, $eg];
+    return [$lines, $n, $b, $per, $eg, $stay];
 }
 
 // ── Tidy up: inside the structure (Reorganize → Tidy up) ─────────────────────────────────────────
@@ -704,7 +781,7 @@ if (isset($_REQUEST['runs'])) {                             // the drag view's l
     out(['runs' => runs(), 'waiting' => $waiting, 'helper' => helper_name()]);
 }
 if (isset($_REQUEST['tree'])) out(['folders' => drag_tree(trim((string)$_REQUEST['tree'], '/'))]);
-if (isset($_REQUEST['matches'])) out(['matches' => drag_matches(), 'depts' => array_column(departments(), 'name'),
+if (isset($_REQUEST['matches'])) out(file_asks(trim(str_replace('\\', '/', (string)($_REQUEST['in'] ?? '')), '/')) + ['depts' => array_column(departments(), 'name'),
                                   'shelf' => !shelf_chosen() ? '' : (shelf_is_top() ? (settings()['archive']['label'] ?? 'the archive') : shelf_name())]);
 // The review and the move are one plan: the review writes it (tidy-draft-<token>.tsv) while saying how far it
 // is (drag-<token>.json, read by ?dragsaid=<token> while it works), and Yes queues exactly that file.
@@ -741,14 +818,14 @@ if (($_POST['drag'] ?? '') === '1') {
         if (microtime(true) - $last < 0.5 && $i) return; $last = microtime(true);
         @file_put_contents("$said.new", json_encode(['said' => $what, 'i' => $i, 'of' => $of])); @rename("$said.new", $said);
     };
-    [$lines, $n, $b, $per, $eg] = $re ? refile_plan($drops, $say) : drag_plan($drops, $say);
+    [$lines, $n, $b, $per, $eg, $stay] = ($re ? refile_plan($drops, $say) : drag_plan($drops, $say)) + [5 => 0];
     $say('Writing the plan', 1, 1);
-    if (!$lines) { @unlink($said); bail(400, $re ? 'Nothing to move: those folders are empty.' : 'Nothing to move: those folders are empty, or filed already.'); }
+    if (!$lines) { @unlink($said); bail(400, $re ? 'Nothing to move: those folders are empty.' : 'Nothing to move: those folders are empty, or every video in them is in a department already.'); }
     if (@file_put_contents("$draft.new", implode("\n", $lines) . "\n") === false || !@rename("$draft.new", $draft))
         bail(500, 'Could not write the plan — is the web folder writable?');
     @file_put_contents("$draft.json", json_encode(['files' => $n, 'bytes' => $b]));
     @file_put_contents("$said.new", json_encode(['said' => 'Ready', 'i' => 1, 'of' => 1, 'done' => true])); @rename("$said.new", $said);
-    out(['files' => $n, 'bytes' => $b, 'per' => $per, 'eg' => $eg, 'token' => $t]);
+    out(['files' => $n, 'bytes' => $b, 'per' => $per, 'eg' => $eg, 'token' => $t, 'stay' => $stay]);
 }
 
 if (($_POST['go'] ?? '') === '1') {

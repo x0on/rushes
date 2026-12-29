@@ -3,6 +3,17 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.30
+
+File in asks one question at a time, with pictures.
+
+- **One folder, one question.** What is in it (pictures, made as you look), and the likeliest departments as buttons: the one its name says, or where some of its videos already are. One press, and the next one comes. Back takes the last answer back, Skip leaves the folder where it is.
+- **As few questions as say everything.** A folder of years and months is asked about once, whole; Look inside asks about each folder in it instead. On a real server of 58,500 files: 13 questions, not 141.
+- **Big groups, answered once.** Motion graphics, fonts and branding can be kept together in a folder of their own beside the departments, Shared. Photos and caches: look inside, or leave them.
+- **What is filed already is not filed twice.** A video a department has (same name and size) stays where it is, and the review says how many.
+- **Nothing has moved yet** is always in view, with what is ready, until Review and move. Placing folders by dragging is still there, under Place yourself, and says where each folder will really be.
+- **Put back asks first**, and says how many files go back. One press used to start it, on 318,793 files.
+
 ## 0.18.29
 
 The Describe page, made clear: is it working, when will it be done, does it need you.

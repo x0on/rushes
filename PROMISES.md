@@ -18,6 +18,13 @@ A promise is not taken away by taking its check away: changing a line here is a 
 - A click plays a video where it is; Properties stay shut until asked for (right-click, or the i). — `tests/test_agree.py`: “test_search_plays_in_the_grid_and_keeps_properties_shut_until_asked”
 - One video plays at a time: a player is stopped before it leaves the page, and Pause pauses. — `tests/test_agree.py`: “test_a_player_is_stopped_before_it_leaves_the_page”
 
+## File in
+
+- Nothing moves before Review and move. — `tests/test_check_guesses.sh`: “nothing moves before Review and move”
+- Years and months are one question, never one each. — `tests/test_check_guesses.sh`: “years and months are one question, not one each”
+- What a department has already is not filed there twice. — `tests/test_check_guesses.sh`: “a video a department has already, stay where they are”
+- Putting a whole move back asks first. — `tests/test_check_guesses.sh`: “Put back asks first”
+
 ## Describe
 
 - A folder is added by clicking, never only by typing. — `tests/test_folders_offered.sh`: “+ Add folder walks the offered folders by clicking”
