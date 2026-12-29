@@ -958,8 +958,10 @@ says where any original's proxy is.
     processor next time.
   - Proxies are made at low priority, and written under a temporary name first.
   - Files changed in the last two hours are left for later (they may still be
-    arriving). For a folder on the prepare list, they are made by themselves on
-    a run two hours later; otherwise, the next time proxies are made.
+    arriving). For a folder on the prepare list, they are made by themselves when
+    the goal asks for the folder again (below); otherwise, the next time proxies
+    are made. A date in the future (a camera's clock set wrong) is not "still
+    arriving" (0.18.26: such a file was left for later on every run, for ever).
   - What is not footage gets no proxy and no description: editing caches (the
     rule of the *cache* label), the packages of a code project, and files of a
     few bytes.
@@ -1054,6 +1056,39 @@ page): the good copy is copied in beside the broken one under a temporary name a
 the broken one goes to Recently Removed (`removed-moves.tsv`, so Delete All may take it); the good one takes
 its name, never over another file. Written down in `_rushes/origin` (`<time> archive rescued.tsv`, a
 "copied" line, so the file's origin is its good source); Search takes its new size.
+
+### The goal: a list that finishes what it started (0.18.26)
+
+Until 0.18.26 the Describe list was a to-do list: a folder was done when its one run ended, whatever the run left
+behind. Two departments closed that way with thousands of videos unmade (a share that dropped mid-run, before
+0.13.58 learned to wait for it), footage filed into a department afterwards was never looked at again, and the
+page said "now" beside them for two months. Now each folder on the list has a goal, and Rushes closes the gap:
+
+- **The goal:** every video in the folder plays (its preview, or as it is), and what is in it is described.
+- **Once a minute** (`prepare.php` `prepare_advance()` → `prepare_goal_fill()`), each folder whose run and
+  description are finished is measured again from what is on the disk (`prepare_plan()`): videos with no preview,
+  or more files than when it was last asked for. With a gap it is asked for again, exactly as **Try again** does:
+  previews for what lacks one, then describing, which walks past what is described.
+- **With patience** (`prepare_goal_of()`, `GOAL_WAITS`): after a run that made some, ten minutes later; after one
+  that made nothing new, an hour later, then a day, then a week. After that the folder is **left**: its row says
+  **needs you** in amber, with how many videos have no preview, and the reasons are under the folder. Try again,
+  or new footage in the folder, starts it afresh. `prepare-goal.json` keeps, for each folder, when it was last
+  asked by the goal, how many runs in a row made nothing, and what was missing then.
+- **Never** a folder on its way through the list, stopped by someone, away or unplugged, or not yet read on the
+  disk: the goal concludes nothing from those. A folder of photos has its own nightly look.
+- **The archive's switch is on until someone turns it off** (`prepare_auto()`): every department on the shelf
+  goes on the list by itself, so one nobody added is not forgotten. A drive kept where it is stays off until its
+  switch is turned on. Footage waiting to be filed is still passed by, and named on Overview instead.
+- **What the page says** (`admin.php`): "now" only while previews are being made or footage described; "next"
+  for the first in line; "waits" for a folder whose next try has a date (said in its notes); "needs you" for one
+  that was left. The top bar says "Waiting to describe", not "Describing", when nothing is being described.
+- **The side menu** marks Describe with the distance to the goal (`state.php` `goal`): a tick at it, a percentage
+  on the way, an amber number for folders that were left.
+- **Not finished**, on top of Overview: what was started and left part-way, each with the button that carries it
+  on: a server brought in and not filed yet (by name, with how many files wait), folders the list left, a late
+  backup. Amber, so it is not mistaken for what is fine.
+
+Tests: `tests/test_server.php` (“the goal: …”), `tests/test_one_menu.js`, `tests/test_agree.py` `TheGoal`.
 
 ### Describing footage
 

@@ -228,10 +228,12 @@ a:hover { text-decoration: underline }
 /* a drive open in the menu: its own pages under it, and on each line whether it needs a person (0.18.23) */
 .rail .nav.sub { padding: 5px 9px 5px 35px; font-size: 13px }
 .rail .rmk { margin-left: auto; font-size: 11.5px; font-variant-numeric: tabular-nums; flex: none }
-.rail .rmk-ok { color: var(--ok) } .rail .rmk-need { color: var(--warn); font-weight: 600 }
+/* what needs a person stands out: an amber pill, never plain text beside a green tick (0.18.26) */
+.rail .rmk-ok { color: var(--ok) } .rail .rmk-need { color: var(--warn); font-weight: 600; background: var(--warn-bg); border: 1px solid var(--warn); border-radius: 999px; padding: 0 6px; line-height: 16px }
+.rail .rmk-way { color: var(--muted) }
 .nav[aria-current] .rmk { color: var(--sel-fg) }
-.rail-min .rail .nav.sub, .rail-min .rail .rmk-ok { display: none }
-.rail-min .rail .rmk-need { position: absolute; top: 5px; right: 12px; width: 8px; height: 8px; border-radius: 50%; background: var(--warn); font-size: 0 }
+.rail-min .rail .nav.sub, .rail-min .rail .rmk-ok, .rail-min .rail .rmk-way { display: none }
+.rail-min .rail .rmk-need { position: absolute; top: 5px; right: 12px; width: 8px; height: 8px; padding: 0; border: 0; border-radius: 50%; background: var(--warn); font-size: 0 }
 .rail-min .rail-sep { margin: 8px 12px }
 .rail-narrow { display: none }
 .rail .drv-nav .ico { color: var(--accent-text, var(--accent)) }

@@ -131,7 +131,9 @@ function prepare_plan(string $rel, bool $fresh = false, bool $look = true): arra
     // that had them and now has none keeps its last count for an hour from the first such count (saved, so the share
     // is asked again in 10 minutes, not every minute); still none after that hour, the zero is said
     $old = $cache[$rel] ?? null;
-    if ($old && (int)($old['previews'] ?? 0) > 0 && $p['previews'] === 0 && $p['videos'] > 0
+    // 0.18.26: the same for most of them gone at once (7,085 read as 136 while the share was busy feeding a long run
+    // of previews): fewer than half of the last count is not believed for an hour either. The goal reads this count.
+    if ($old && (int)($old['previews'] ?? 0) > 0 && $p['previews'] < (int)$old['previews'] / 2 && $p['videos'] > 0
         && time() - (int)($old['zero_since'] ?? time()) < 3600) {
         $p = ['failures' => $p['failures'], 'fails' => $p['fails'], 'at' => time(), 'zero_since' => (int)($old['zero_since'] ?? time())] + $old;
     }
@@ -434,7 +436,7 @@ function prepare_table(bool $look = false): array {
     $h = rtrim(helper_archive(), '/');
     $runs = proxy_runs(); $now = proxy_now(); $desc = described_runs(); $dnow = describing_now(); $dno = describing_blocked(); $rate = proxy_rate();
     $queue = array_map('rtrim', @file(web_dir() . '/ingest-queue.tsv') ?: []);
-    $rows = [];
+    $rows = []; $goals = prepare_goal();
     // the archive itself not connected (a share that dropped): its folders are away, not gone
     $A = rtrim(archive_dir(), '/'); $away = !is_dir($A); $aname = settings()['archive']['label'] ?? basename($A);
     foreach (prepare_list() as $rel => $asked) {
@@ -451,8 +453,9 @@ function prepare_table(bool $look = false): array {
         elseif ($mine && $run['state'] === 'stopped')
             $px = ['step' => 'stopped', 'why' => ($now['only'] ?? '') === $rel ? ($now['why'] ?? '') : ''] + $run;
         elseif ($mine && $run['state'] === 'done')
-            // files that were still arriving get their proxies on a run two hours later
-            $px = ['step' => ($run['later'] > 0 && time() - $run['at'] > 7200) ? 'again' : 'done'] + $run;
+            // files that were still arriving, or that failed: asked for again by the goal (prepare_goal), which knows
+            // when to stop. Before 0.18.26 this said 'again' every two hours for ever, on files that never came right.
+            $px = ['step' => 'done'] + $run;
         else
             $px = ['step' => 'waiting'];
 
@@ -497,9 +500,59 @@ function prepare_table(bool $look = false): array {
         $rows[] = ['folder' => $rel, 'asked' => $asked, 'plan' => $plan, 'left' => $left, 'left_how' => $how,
                    'read' => $rd ? ['state' => $rd['state'], 'at' => (int)$rd['at'], 'seen' => (int)$rd['seen'], 'missing' => (int)$rd['missing'],
                                     'added' => (int)$rd['added'], 'prev_at' => (int)$rd['prev_at'], 'why' => (string)$rd['why']] : null,
-                   'failures' => $plan['failures'] ?? [], 'proxies' => $px, 'describe' => $ds];
+                   'failures' => $plan['failures'] ?? [], 'proxies' => $px, 'describe' => $ds, 'goal' => prepare_goal_of($rel, $px, $ds, $plan, $goals)];
     }
     return $rows;
+}
+
+// ── the goal (0.18.26) ───────────────────────────────────────────────────────────────────────────────────
+// A folder on the list has a goal: every video in it plays, and what is in it is described. Until 0.18.26 the list
+// was a to-do list: a folder was done when its one run ended, whatever the run left behind. Two departments closed
+// that way with thousands of videos unmade (a share that dropped, before 0.13.58 waited for it), and footage filed
+// into a department later was never seen again; the page said "now" beside them for two months.
+// Now, once a minute (prepare_advance), a finished folder is looked at again: videos with no preview, or more
+// files than when it was last asked for, and it is asked for again by itself: the list does the rest, as Try again
+// does. With patience: a run that made nothing new is followed by the next one an hour later, then a day, then a
+// week; after that the folder is left, and said to need a person (the page marks it; Try again starts it afresh).
+//   prepare-goal.json: folder => ['at' => last asked by the goal, 'tries' => runs in a row that made nothing,
+//                                  'missing' => videos with no preview then, 'media' => files to describe then]
+const GOAL_WAITS = [3600, 86400, 604800];
+const GOAL_SOON = 600;                                  // after a run that did make some: ten minutes, not at once
+function prepare_goal(?array $save = null): array {
+    $f = web_dir() . '/prepare-goal.json';
+    if ($save !== null) { @file_put_contents("$f.new", json_encode($save, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) !== false && @rename("$f.new", $f); return $save; }
+    return json_decode((string)@file_get_contents($f), true) ?: [];
+}
+// What the goal says of one row: null when the folder is at its goal, or still on its way through the list.
+//   ['state' => 'due' (asked again now) | 'later' (asked again at 'next') | 'stuck' (left: needs a person),
+//    'missing' => videos with no preview, 'new' => files more than when last asked, 'tries', 'next']
+function prepare_goal_of(string $rel, array $px, array $ds, array $plan, ?array $all = null, ?int $now = null): ?array {
+    if ($px['step'] !== 'done' || $ds['step'] !== 'done') return null;          // on its way, stopped by someone, away, unplugged
+    if (($plan['from'] ?? '') !== 'disk' || in_photo_root(prep_abs($rel))) return null;   // not read on the disk yet; photos have their own nightly look
+    $g = ($all ?? prepare_goal())[$rel] ?? null; $now ??= time();
+    $missing = max(0, (int)$plan['videos'] - (int)$plan['have']);
+    $new = $g ? max(0, (int)$plan['media'] - (int)$g['media']) : 0;
+    if (!$missing && !$new) return null;
+    if (!$g) return ['state' => 'due', 'missing' => $missing, 'new' => 0, 'tries' => 0, 'next' => $now];
+    $better = $new > 0 || $missing < (int)$g['missing'];                        // the last run made some, or there is more to do
+    $tries = $better ? 0 : (int)$g['tries'] + 1;
+    if ($tries > count(GOAL_WAITS)) return ['state' => 'stuck', 'missing' => $missing, 'new' => $new, 'tries' => $tries - 1, 'next' => 0];
+    $next = (int)$g['at'] + ($better ? GOAL_SOON : GOAL_WAITS[$tries - 1]);
+    return ['state' => $next <= $now ? 'due' : 'later', 'missing' => $missing, 'new' => $new, 'tries' => $tries, 'next' => $next];
+}
+// Asks again for every folder whose goal is due. -> the folders asked for.
+function prepare_goal_fill(array $table): array {
+    $all = prepare_goal(); $list = prepare_list(); $did = [];
+    foreach ($table as $r) {
+        $g = $r['goal'] ?? null; $rel = $r['folder'];
+        if (!$g) { if (isset($all[$rel]) && $r['proxies']['step'] === 'done' && $r['describe']['step'] === 'done') unset($all[$rel]); continue; }   // at its goal: forgotten
+        if ($g['state'] !== 'due' || !isset($list[$rel])) continue;
+        $all[$rel] = ['at' => time(), 'tries' => $g['tries'], 'missing' => $g['missing'], 'media' => (int)$r['plan']['media']];
+        $list[$rel] = time(); $did[] = $rel;
+    }
+    if ($did && !prepare_save($list)) return [];
+    if (json_encode($all) !== json_encode(prepare_goal())) prepare_goal($all);
+    return $did;
 }
 
 // Folders to describe without previews (Describe without previews on their row): their originals are read.
@@ -572,7 +625,10 @@ function prepare_auto(?array $save = null): array {
     $f = web_dir() . '/prepare-auto.json';
     if ($save !== null)
         return @file_put_contents("$f.new", json_encode($save, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) !== false && @rename("$f.new", $f) ? $save : [];
-    return json_decode((string)@file_get_contents($f), true) ?: [];
+    // The archive's switch is on until someone turns it off (0.18.26): the goal is the whole shelf, and a department
+    // nobody put on the list (the biggest one, left for last and forgotten) is part of it. A drive's stays off until
+    // it is turned on: a drive plugged in is days of work nobody asked for.
+    return (json_decode((string)@file_get_contents($f), true) ?: []) + ['' => ['on' => 1, 'out' => []]];
 }
 
 // Once a minute (prepare_advance): the folders of every drive whose switch is on that are not on the list, to its
@@ -631,7 +687,10 @@ function prepare_advance(): array {
     $Q = web_dir() . '/ingest-queue.tsv';
     $lines = array_values(array_filter(array_map('rtrim', @file($Q) ?: []), fn($l) => $l !== ''));
     $resume = prepare_resume();
-    foreach (prepare_table(true) as $r) {
+    $table = prepare_table(true);
+    $goal = prepare_goal_fill($table);                         // a finished folder with videos still unmade, or new files
+    if ($goal) $table = prepare_table(true);
+    foreach ($table as $r) {
         $p = $r['proxies']['step'];
         if ((in_array($p, ['waiting', 'again'], true) || ($p === 'stopped' && isset($resume[$r['folder']]))) && !$building && $next === '') {
             $next = $r['folder'];
@@ -645,5 +704,5 @@ function prepare_advance(): array {
     if ($queued) @file_put_contents("$Q.new", implode("\n", $lines) . "\n") !== false && @rename("$Q.new", $Q);
     $nf = web_dir() . '/proxy-next.txt';
     $next !== '' ? @file_put_contents($nf, "$next\n") : @unlink($nf);
-    return ['proxies_next' => $next, 'describe_queued' => $queued, 'auto_added' => $auto];
+    return ['proxies_next' => $next, 'describe_queued' => $queued, 'auto_added' => $auto, 'goal_asked' => $goal];
 }

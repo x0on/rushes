@@ -254,10 +254,11 @@ QUERY=
         if (!$drive && ($rel === '' || in_array('..', explode('/', $rel), true) || preg_match('/[\x00-\x1f\\\\`$]/', $rel) || str_starts_with($rel, '/')))
             bail(400, 'Pick a folder inside the archive.');
         $list = prepare_list();
-        if ($_POST['action'] === 'forget') { unset($list[$rel]); }
+        if ($_POST['action'] === 'forget') { unset($list[$rel]); $goal = prepare_goal(); if (isset($goal[$rel])) { unset($goal[$rel]); prepare_goal($goal); } }
         else {
             if (!is_dir(prep_abs($rel))) bail(400, $drive ? "“{$rel}” is not there now: is the drive plugged in?" : "There is no folder “{$rel}” in the archive.");
             unset($list[$rel]); $list[$rel] = time();      // asked again: to the end, and runs again
+            $goal = prepare_goal(); if (isset($goal[$rel])) { unset($goal[$rel]); prepare_goal($goal); }   // by a person: the goal's patience starts afresh
             $auto = prepare_auto(); $was = json_encode($auto);   // asked for by name: no longer left out of its drive's switch
             foreach ($auto as $k => $v) $auto[$k]['out'] = array_values(array_diff((array)($v['out'] ?? []), [$rel]));
             if (json_encode($auto) !== $was) prepare_auto($auto);

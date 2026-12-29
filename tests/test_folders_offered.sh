@@ -23,6 +23,8 @@ cut -f2 "$W/manifest.tsv" > "$W/index.txt"
 U=http://127.0.0.1:18671
 ok() { echo "PASS $1"; }
 no() { echo "FAIL $1"; tail -5 "$R/srv.log" "$W/php-errors.log" 2>/dev/null; exit 1; }
+# the archive's switch off (on by default since 0.18.26): this test is about what is offered, not what goes on by itself
+printf '{"":{"on":0,"out":[]}}' > "$W/prepare-auto.json"
 curl -s "$U/db/import.php?part=web&force=1" > /dev/null
 curl -s -d pass=rushes -d action=prepare --data-urlencode "path=VIDEOS/Meadow Park" "$U/db/analyze.php" > /dev/null
 F=$(curl -s -G -d pass=rushes -d folders=1 "$U/db/analyze.php")

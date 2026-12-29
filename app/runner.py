@@ -1276,7 +1276,9 @@ class Runner:
                     with open(self.p("proxy-failed.tsv"), "a", errors="surrogateescape") as f: f.write(f"{src}\t{int(time.time())}\tnot there any more\n")
                     continue
             try:
-                if time.time() - os.path.getmtime(src) < RECENT:
+                # still arriving: written in the last two hours. A date in the future (a camera's clock set wrong) is
+                # not that: before 0.18.26 such a file was "still arriving" on every run, for ever
+                if 0 <= time.time() - os.path.getmtime(src) < RECENT:
                     later += 1; continue
             except OSError:
                 later += 1; continue                         # gone again this very moment: a later run

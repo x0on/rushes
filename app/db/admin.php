@@ -20,6 +20,13 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
 <title>Manage &middot; Rushes</title>
 <?php require __DIR__ . '/../head.php'; ?>
 <style>
+  .gaps { margin: 0 0 14px; border: 1px solid var(--warn); border-left-width: 4px; border-radius: var(--radius); background: var(--warn-bg); padding: 12px 14px }
+  .gaps h3 { margin: 0 0 2px; font-size: 14px; color: var(--warn) } .gaps > p { margin: 0 0 8px; font-size: 12.5px; color: var(--muted) }
+  .gaps .gap { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13px }
+  .gaps .gap span { flex: 1; min-width: 220px }
+  /* what needs a person stands out (0.18.26): amber, never green or plain */
+  .goal-need { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); font-size: 11.5px; font-weight: 600; white-space: nowrap }
+  tr.goal-stuck > td { background: var(--warn-bg) } tr.goal-stuck > td:first-child { box-shadow: inset 3px 0 0 var(--warn) }
   .br-list { border: 1px solid var(--line); border-radius: var(--radius-sm) }
   .br-list:empty { display: none }
   .br-list .br-row:last-child { border-bottom: 0 }
@@ -320,6 +327,8 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
       <!-- what is happening, first: the helper's work (a tidy-up, a copy) as a box with its bar, or one line -->
       <div class="now" id="now" hidden></div>
       <p class="ov-now" id="ovNow"></p>
+      <!-- Not finished (0.18.26): what was started and left part-way, said by Rushes and not left to be remembered -->
+      <div id="ovGaps" class="gaps" hidden></div>
       <div class="tiles" id="tiles"></div>
       <!-- the drives Rushes uses, and the rest this Mac sees (state.php drives_in, drives_other) -->
       <div class="panel" id="drivesNow" style="margin-top:14px" hidden></div>
@@ -875,6 +884,22 @@ const TITLES = { overview: 'Overview', transfers: 'Copying', cache: 'Cache',
                  duplicates: 'Duplicates', describe: 'Describe', drive: 'Drive',
                  activity: 'Activity', projects: "Editors' projects", people: 'People', places: 'Places' };
 
+// Not finished (0.18.26), on top of Overview: what Rushes knows was started and is not done, each with the one
+// button that carries it on. A server brought in and never filed, folders the Describe list could not finish, a
+// backup that is late. Nothing here when everything started was finished.
+function drawGaps(d) {
+  const arch = (d.drives_in || []).filter(function (x) { return x.kind === 'archive'; })[0], w = arch && arch.levels && arch.levels.wait;
+  const L = [];
+  ((w && w.from) || []).filter(function (f) { return f.n; }).sort(function (a, b) { return b.n - a.n; }).forEach(function (f) {
+    L.push(['<b>' + esc(f.name) + '</b> was brought into the archive and is not filed yet: ' + f.n.toLocaleString() + ' file' + (f.n === 1 ? '' : 's') + ' still wait for a department', '/structure.php#filein', 'File in']); });
+  if (w && w.n && !(w.from || []).length) L.push([w.n.toLocaleString() + ' files in the archive are not filed in a department yet', '/structure.php#filein', 'File in']);
+  const G = d.goal || {};
+  if (G.stuck) L.push(['<b>' + G.stuck + ' folder' + (G.stuck === 1 ? '' : 's') + '</b> on the Describe list ' + (G.stuck === 1 ? 'was' : 'were') + ' left unfinished: Rushes tried for a week and could not make what is missing', '#describe', 'Open Describe']);
+  if (d.backup && d.backup.late) L.push(['<b>The backup is late</b>: the last good one is more than two days old', '#copy=' + encodeURIComponent(arch ? arch.root || arch.path : ''), 'Back up']);
+  $('ovGaps').hidden = !L.length || pane !== 'overview';
+  $('ovGaps').innerHTML = L.length ? '<h3>Not finished</h3><p>Started and left part-way. Each line has the button that carries it on.</p>' +
+    L.map(function (x) { return '<div class="gap"><span>' + x[0] + '</span><a class="btn sm" href="' + x[1] + '">' + x[2] + '</a></div>'; }).join('') : '';
+}
 function show(which) {
   pane = which;
   $('title').textContent = TITLES[which] || 'Overview';
@@ -895,6 +920,7 @@ function show(which) {
   $('drivesNow').hidden = which !== 'overview' || !$('drivesNow').innerHTML;
   $('worth').hidden = which !== 'overview' || !$('worth').innerHTML;
   $('ovNow').hidden = which !== 'overview';
+  if (window.lastState) drawGaps(window.lastState); else $('ovGaps').hidden = true;
   $('cards').hidden = (which !== 'overview');
   $('repeats').hidden = (which !== 'overview');
   $('transferSummary').hidden = !latestTransfer || !['overview','transfers'].includes(which);
@@ -2861,6 +2887,7 @@ async function load() {
   drawNow(d);
   window.lastState = d; drawHelper(d);
   brFromDraw();                                       // Bring in's From: a drive plugged in, added or read meanwhile
+  drawGaps(d);
   if (wantRoute) route(wantRoute);
   if (pane === 'drive') drawHealth();
   drawDescribeTools(d.helper);
@@ -3316,7 +3343,8 @@ function drawPrepare(rows, a) {
     const p = r.proxies, f = (r.plan && r.plan.fails) || (r.failures || []).length;
     const fails = (f ? ' · <a href="#" class="bad" data-fails="' + esc(r.folder) + '">' + n(f) + ' could not be made — see why</a>' : '') +
       // honest: videos with no preview that no run failed on (a run the share dropped under called them done)
-      (p.step === 'done' && short(r) ? '<div class="note"><span class="bad">' + n(short(r)) + ' not made yet</span>: Try again makes only those</div>' : '');
+      (p.step === 'done' && short(r) ? '<div class="note"><span class="bad">' + n(short(r)) + ' not made yet</span>: ' +
+        (r.goal && r.goal.state === 'stuck' ? 'Rushes has stopped trying; Try again makes only those' : 'Rushes makes them by itself; Try again starts now') + '</div>' : '');
     return p.step === 'skipped' ? '<span class="dim">no previews: described from the originals</span>'
       : p.step === 'making' ? '<span class="busy">making · ' + n(p.done) + ' of ' + n(p.total) + '</span>' + fails
       : p.step === 'done' ? (r.plan && r.plan.videos ? '<span class="' + (r.plan.have >= r.plan.videos ? 'ok' : 'busy') + '">' + (r.plan.have >= r.plan.videos ? '✓ ' : '') + n(r.plan.have) + ' of ' + n(r.plan.videos) + ' play</span>' +
@@ -3379,7 +3407,15 @@ function drawPrepare(rows, a) {
     '<span id="olderSaid"></span></p>' : '';
   let nFold = 0;
   const body = rows.map(function (r, i) {
-      const where = doneRow(r) ? '<span class="ok">✓ done</span>' : (++place, busy(r) || place === 1 ? '<span class="busy">now</span>' : '#' + place);
+      // What is true of the row (0.18.26). "now" only while something is being made or described: before, the first
+      // folder in line said "now" whether or not anything ran, for two months beside 4,570 videos nobody was making.
+      // A folder under its goal says what Rushes does about it: asks again by itself, waits till when, or has left it.
+      const g = r.goal, goalDay = g && g.next ? new Date(g.next * 1000).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' }) + ', ' + clock(g.next) : '';
+      const where = doneRow(r) ? '<span class="ok">✓ done</span>'
+        : (++place, r.proxies.step === 'making' || r.describe.step === 'describing' ? '<span class="busy">now</span>'
+          : g && g.state === 'stuck' ? '<span class="goal-need">needs you</span>'
+          : g && g.state === 'later' ? '<span class="dim" title="Rushes tries again by itself ' + esc(goalDay) + '">waits</span>'
+          : place === 1 ? 'next' : '#' + place);
       const p = r.plan || {};
       // one main button on a row (what it needs now); everything else it can do is in its menu (⋯)
       const main = (place === 1 && !doneRow(r) && (['waiting', 'stopped', 'making'].includes(r.proxies.step) || why.state === 'making')
@@ -3448,6 +3484,9 @@ function drawPrepare(rows, a) {
         : descPaused && ['queued', 'next'].includes(D.step) ? '<b>paused</b>' : D.step === 'away' ? '<span class="dim">waits for its drive</span>'
         : D.step === 'queued' ? 'queued' : D.step === 'next' ? 'starting' : '<span class="dim">waiting for previews</span>';
       const needs = [
+        g && g.state === 'stuck' ? 'left after ' + (g.tries + 1) + ' runs that made nothing new: ' + n(g.missing) + ' video' + (g.missing === 1 ? ' has' : 's have') + ' no preview. Try again starts afresh' : '',
+        g && g.state === 'later' ? 'Rushes tries again by itself ' + goalDay : '',
+        g && g.state === 'due' ? 'asked for again by itself: starts within a minute' : '',
         nf ? n(nf) + ' previews could not be made' : '',
         P.step === 'done' && short(r) ? n(short(r)) + ' previews not made yet' : '',
         ['stopped', 'no-room', 'no-ffmpeg', 'gone'].includes(P.step) ? 'previews: ' + P.step.replace('-', ' ') : '',
@@ -3459,7 +3498,7 @@ function drawPrepare(rows, a) {
         rd.at && (rd.missing || rd.added) ? 'files changed on the disk' : ''].filter(Boolean);
       const isOpen = !!openRow[r.folder] || !!openFails[r.folder] || !!openChg[r.folder];
       const mark = needs.length ? '<span class="needs" title="' + esc(needs.join(' · ')) + ' — click the row to see">⚠ ' + needs.length + '</span>' : '';
-      const line = '<tr class="sum' + (fold ? ' isdone' : '') + (isOpen ? ' on' : '') + '" data-f="' + esc(r.folder) + '" title="' + (isOpen ? 'Click to close' : 'Click for the details') + '">' +
+      const line = '<tr class="sum' + (fold ? ' isdone' : '') + (isOpen ? ' on' : '') + (g && g.state === 'stuck' ? ' goal-stuck' : '') + '" data-f=""' + esc(r.folder) + '" title="' + (isOpen ? 'Click to close' : 'Click for the details') + '">' +
         '<td>' + (doneRow(r) && needs.length ? '' : where) + '</td>' +
         '<td><button class="rowtog" type="button" aria-expanded="' + isOpen + '" aria-label="Details of ' + esc(nm) + '">' + (isOpen ? '▾' : '▸') + '</button><b title="' + esc(r.folder) + '">' + esc(nm) + '</b>' + (at ? '<div class="note" style="margin-left:18px">' + esc(at) + '</div>' : '') + '</td><td>' +
         (p.photos ? n(p.photos) + ' photos · ' + (p.videos ? n(p.videos) + ' videos · ' + gb(p.bytes) : 'no videos') : p.videos || !p.media ? n(p.videos) + ' videos · ' + gb(p.bytes) : n(p.media) + ' sound files') + (r.left_how === 'measured' ? ' · <b>about ' + hm(r.left) + ' left</b>' : r.left_how === 'working' ? ' · <span class="dim">working out the time left</span>' : r.left_how === 'guess' && r.left ? ' · <span class="dim">perhaps ' + hm(r.left) + ' (a guess)</span>' : '') +
