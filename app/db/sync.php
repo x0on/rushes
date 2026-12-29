@@ -1,6 +1,7 @@
 <?php
 // Called by the scheduled runner, independently of any open browser.
 require_once __DIR__ . '/schema.php';
+require_once __DIR__ . '/fast.php';
 
 function sync_search(bool $force = false): array {
     db_init(); $db = db();
@@ -69,7 +70,9 @@ function sync_search(bool $force = false): array {
         $db->exec('INSERT INTO files (path,name,ext,kind,bytes,dept,year,event,why,seen_at)
             SELECT n.path,n.name,n.ext,n.kind,n.bytes,n.dept,n.year,n.event,n.why,n.seen_at
             FROM files_new n LEFT JOIN files_old o ON o.path=n.path WHERE o.id IS NULL');
+        fast_files_swapped();                                  // Search's index of paths: what left, what is new
         $db->exec('DROP TABLE files_old'); $db->exec('DROP TABLE files_new');
+        if (meta_get('fast_files') !== '') fast_triggers('files');   // they went with the old table
         foreach (['name','kind','dept','bytes'] as $col) $db->exec("CREATE INDEX i_files_$col ON files ($col)");
         meta_set('files_imported', (string)$db->querySingle('SELECT COUNT(*) FROM files'));
         if ($only === '') meta_set('imported_at', (string)time());      // "Search updated …" is the last whole walk, not one folder's look

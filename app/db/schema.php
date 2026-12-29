@@ -57,6 +57,7 @@ function db(): SQLite3 {
     // fills long before the archive's disk does — "database or disk is full".
     // Keep that scratch space in memory instead.
     $db->exec('PRAGMA temp_store = MEMORY');
+    $db->exec('PRAGMA recursive_triggers = ON');   // a row replaced (INSERT OR REPLACE) leaves Search's indexes too (fast.php)
     return $db;
 }
 

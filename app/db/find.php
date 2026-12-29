@@ -220,14 +220,9 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
   .frame.playing video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; display: block }
   .frame.playing .chip, .frame.playing .vers { display: none }
   .frame .ph small.np { opacity: .7; font-size: 10.5px }
-  .pager { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 16px 0 }
-  .pager button { min-width: 34px; padding: 6px 9px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: 13px var(--font); cursor: pointer }
-  .pager button.cur { background: var(--accent); color: var(--accent-fg, #fff); border-color: var(--accent); cursor: default }
-  .pager button:disabled { opacity: .4; cursor: default }
-  .pager .note { margin-left: 8px }
-  /* the page numbers keep one place, at the foot of the results, on a full page and on a short one (in Premiere 0.14.4, everywhere 0.14.5) */
+  /* the foot of the results (0.18.27): how many are shown, and the next ones loading before it is reached */
+  .foot { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 0 22px; font-size: 12.5px; color: var(--muted) }
   #out { display: flex; flex-direction: column } #out > * { flex: none }
-  #out > .pager { position: sticky; bottom: 0; z-index: 3; margin: auto 0 0; padding: 8px 0; background: var(--bg); border-top: 1px solid var(--line-soft) }
   .inspect .px { position: sticky; top: 6px; float: right; margin: 6px 8px 0 0; z-index: 2; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; font-size: 15px; line-height: 1 }
   .more { display: block; width: 100%; margin: 16px 0; padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--line);
           background: var(--surface); color: var(--fg); font: 13.5px var(--font); cursor: pointer }
@@ -400,8 +395,6 @@ if ($PP && empty($_COOKIE['rushes_who'])) setcookie('rushes_who', 'Premiere', ['
     width: auto; max-width: none; margin: 0; padding: 6px 10px; border: 0; border-top: 1px solid var(--line); border-radius: 0;
     background: var(--surface); box-shadow: none }
   .pp .pullbar .pb-t b { font-size: 12.5px; max-width: 30vw } .pp .pullbar .pb-t small { font-size: 11.5px }
-  .pp #out > .pager { padding: 7px 0 }
-  .pp .pager button { min-width: 28px; padding: 3px 7px; font-size: 12px }
   /* menus drawn here, in the panel's greys: the Mac's own are light whatever the page wears (0.14.4) */
   .pp-selwrap { position: relative; display: inline-flex; flex: none } .pp-selwrap select { display: none }
   .pp-sel { display: inline-flex; align-items: center; gap: 6px; width: auto; border: 1px solid var(--line); border-radius: 4px; background: var(--raised); color: var(--fg);
@@ -534,10 +527,11 @@ let kind = 'all';
 let asked = '';                         // the search as it was asked, for its next page of videos (moreVideos)
 let asking = null;                      // the search being waited for (run)
 let rows = [], total = 0, seq = 0, timer = null, videos = { count: 0, moments: 0, rows: [] };
-// Everything found, a page at a time (0.13.60): first the videos found by what they show, then what was found by
-// its name alone. One result is on one page only (search.php, byname), so the pages can be counted and walked.
+// Everything found, fetched 120 at a time: first the videos found by what they show, then what was found by its
+// name alone. One result is in one part only (search.php, byname). The next part is added under what is there as
+// the foot of the results comes near (0.18.27; numbered pages before: with small pictures a page ended half empty).
 const PAGE = 120;
-let page = 0;
+let page = 0, SHOWN = [], loading = false;      // the last part on the page; the parts, as they are drawn; one is on its way
 // Open folder: the folder being looked in (as Search knows the path), its folders, and the search it was opened from
 let DIR = '', DIRS = [], dirWas = null;
 const dirOf = function (p) { return p.slice(0, p.lastIndexOf('/')); };
@@ -547,7 +541,7 @@ const dirTop = function (p) {
   return d ? [d.path, d.name] : [ARCHIVE, ARCHIVE.split('/').pop() || 'Archive'];
 };
 function openFolder(dir) {
-  if (!DIR) dirWas = { q: $('q').value, page: page };
+  if (!DIR) dirWas = { q: $('q').value, page: page, top: $('out').scrollTop };
   DIR = dir; $('q').value = '';
   if ($('big').open) $('big').close();
   run();
@@ -555,7 +549,8 @@ function openFolder(dir) {
 async function leaveFolder() {
   const w = dirWas || { q: '', page: 0 }; DIR = ''; DIRS = []; dirWas = null;
   $('q').value = w.q; await run();
-  if (w.page) await goPage(w.page);
+  while (page < w.page && await nextPage()) { /* as many as were there */ }
+  $('out').scrollTop = w.top || 0;               // where you were in them
   say('Back to your results.');
 }
 function dirBar() {
@@ -707,7 +702,7 @@ function drawActive() {
 async function run(more) {
   const my = ++seq;
   const offset = 0; more = false; page = 0;
-  rows = [];
+  rows = []; SHOWN = []; loading = false;
   drawActive();
   const words = $('q').value.trim();
   if (SHOWPULL && !PULL) SHOWPULL = false;
@@ -755,38 +750,68 @@ async function run(more) {
   drawScope();
   if (!more) clearSel();
   if (SHOWPULL) $('stat').textContent = 'In ' + PULL.name + ': ' + $('stat').textContent + '. Type to search again.';
-  draw();
+  SHOWN = [vPages() ? { vids: once(videos.rows, 0, []) } : { files: filesOnce(rows, []) }];
+  draw(); $('out').scrollTop = 0;
   if (!DIR && !SHOWPULL) remember(words);
 }
 
-// One page of what was found. The videos found by what they show fill the first pages; what was found by name
-// alone fills the rest. The page asked for is fetched alone, and takes the place of the one shown.
-async function goPage(n, b) {
-  const my = seq, vp = vPages();
-  if (n < 0 || n >= nPages() || n === page) return;
-  const was = b ? b.textContent : ''; if (b) { b.disabled = true; b.textContent = '…'; }
-  const p = new URLSearchParams(asked); p.delete('offset');
-  if (n < vp) { p.set('only', 'videos'); p.set('voffset', n * PAGE); }
-  else { p.set('only', 'files'); p.set('offset', (n - vp) * PAGE); }
-  try {
-    const d = await (await fetch('search.php?' + p)).json();
-    if (my !== seq) return;                         // another search was made meanwhile
-    if (d.error || (d.moments || {}).error) throw new Error(d.error || d.moments.error);
-    if (n < vp) { videos.rows = d.moments.rows; videos.count = d.moments.count; }
-    else { rows = d.rows; d.rows.forEach(function (r) { KNOWN[r.path] = r; }); }
-    page = n; clearSel(); draw(); window.scrollTo(0, 0); const o = $('out').closest('.results'); if (o) o.scrollTop = 0;
-    say('Page ' + (n + 1) + ' of ' + nPages() + '.');
-  } catch (e) { if (b) { b.disabled = false; b.textContent = was; } say('Could not load page ' + (n + 1) + ' (' + e.message + '). Press it again.'); }
+// What of a part is shown: one tile a piece (pieces()), and none for a piece already there in a part before it
+// (its newest version stands for it wherever it came; how many there are is on its tile).
+function once(list, from, before) {
+  const seen = {}; before.forEach(function (r) { if (r.vkey) seen[r.vkey] = 1; });
+  const best = new Set(pieces(list));
+  return list.map(function (m, i) { return [m, from + i]; }).filter(function (x) { return best.has(x[0]) && !(x[0].vkey && seen[x[0].vkey]); });
 }
-function pager() {
-  const vp = vPages(), n = nPages();
-  if (n <= 1) return '';
-  const btn = function (i, label, title) { return '<button type="button" data-page="' + i + '"' + (i === page ? ' class="cur" aria-current="page"' : '') + (i < 0 || i >= n ? ' disabled' : '') + (title ? ' title="' + title + '"' : '') + '>' + label + '</button>'; };
-  const want = {}; [0, n - 1, page - 2, page - 1, page, page + 1, page + 2, vp - 1, vp].forEach(function (i) { if (i >= 0 && i < n) want[i] = 1; });
-  let nums = '', last = -1;
-  Object.keys(want).map(Number).sort(function (a, b) { return a - b; }).forEach(function (i) { if (i > last + 1) nums += '<span class="dim">…</span>'; nums += btn(i, i + 1, i < vp ? 'found by what it shows' : 'found by name'); last = i; });
-  return '<nav class="pager" aria-label="Pages of results">' + btn(page - 1, '‹', 'The page before') + nums + btn(page + 1, '›', 'The next page') +
-    '<span class="note">Page ' + (page + 1) + ' of ' + n.toLocaleString() + '</span></nav>';
+function filesOnce(list, before) { return DIR ? list : once(list, 0, before).map(function (x) { return x[0]; }); }   // a folder shows every file in it, versions too, as Finder does
+// The next part, under what is there: nothing on the page moves, stops playing or loses what is picked.
+// -> true when one was added
+async function nextPage() {
+  const my = seq, n = page + 1, vp = vPages();
+  if (loading || n >= nPages()) return false;
+  loading = true; let part = null;
+  try {
+    if (n === vp && rows.length) part = { files: filesOnce(rows, []) };          // the first of the files came with the search itself
+    else {
+      const p = new URLSearchParams(asked); p.delete('offset');
+      if (n < vp) { p.set('only', 'videos'); p.set('voffset', n * PAGE); }
+      else { p.set('only', 'files'); p.set('offset', (n - vp) * PAGE); }
+      const d = await (await fetch('search.php?' + p)).json();
+      if (my !== seq) return false;                 // another search was made meanwhile
+      if (d.error || (d.moments || {}).error) throw new Error(d.error || d.moments.error);
+      if (n < vp) { part = { vids: once(d.moments.rows, videos.rows.length, videos.rows) }; videos.rows = videos.rows.concat(d.moments.rows); }
+      else { d.rows.forEach(function (r) { KNOWN[r.path] = r; }); part = { files: filesOnce(d.rows, rows) }; rows = rows.concat(d.rows); }
+    }
+  } catch (e) {
+    if (my === seq) { loading = false; foot('Could not load more (' + e.message + ').'); }
+    return false;
+  }
+  loading = false; page = n; SHOWN.push(part);
+  const out = $('out'), old = out.querySelector('.foot'); if (old) old.remove();
+  const box = document.createElement('div'); box.innerHTML = partHTML(part, n);
+  // one grid, not one a part: its tiles go on after the last ones
+  const last = out.lastElementChild, first = box.firstElementChild;
+  if (first && last && first.className === 'wall' && last.className === 'wall') { last.append.apply(last, Array.from(first.children)); first.remove(); }
+  while (box.firstChild) out.appendChild(box.firstChild);
+  foot();
+  return true;
+}
+// The foot: how many are there, of how many. It asks for the next part when it is a screen or two away, so with
+// small pictures the window fills by itself, and with large ones nothing is fetched before it is wanted.
+let footSeen = null;
+function foot(bad) {
+  const out = $('out'), all = (videos.count || 0) + total, n = Math.min(all, page < vPages() ? (page + 1) * PAGE : (videos.count || 0) + (page - vPages() + 1) * PAGE), more = page + 1 < nPages();
+  const old = out.querySelector('.foot'); if (old) old.remove();
+  if (footSeen) footSeen.disconnect();
+  if (nPages() < 1) return;
+  const f = document.createElement('div'); f.className = 'foot'; f.setAttribute('role', 'status');
+  f.innerHTML = bad ? '<span>' + esc(bad) + '</span><button type="button" class="ghost">Try again</button>'
+    : more ? '<span class="spin"></span><span>' + n.toLocaleString() + ' of ' + all.toLocaleString() + ' · more as you scroll</span>'
+    : nPages() > 1 ? '<span>All ' + all.toLocaleString() + ' shown</span>' : '';
+  out.appendChild(f);
+  if (bad) { f.querySelector('button').onclick = function () { foot(); }; return; }
+  if (!more) return;
+  footSeen = new IntersectionObserver(function (e) { if (e.some(function (x) { return x.isIntersecting; })) nextPage(); }, { root: out, rootMargin: '1200px 0px' });
+  footSeen.observe(f);
 }
 
 function fail(what, detail) {
@@ -901,8 +926,8 @@ function fileTile(r) {
     versTag(r.alike || r.versions) + acts(r.path) + '<span class="pk">✓</span></div>';
 }
 // In the list, a video found by what it shows is a row too: its picture, its name, where the match is
-function videoRows(list) {
-  return '<div class="panel shoot"><header class="sh"><div class="shn"><b>Found in the footage</b></div><span class="n">' + list.length + ' video' + (list.length === 1 ? '' : 's') + '</span></header>' +
+function videoRows(list, n) {
+  return '<div class="panel shoot">' + (n ? '' : '<header class="sh"><div class="shn"><b>Found in the footage</b></div><span class="n">' + videos.count.toLocaleString() + ' video' + (videos.count === 1 ? '' : 's') + '</span></header>') +
     list.map(function (x) {
       const m = x[0], i = x[1];
       return '<div class="row pick' + (inPull(m.path) ? ' pulled' : '') + '" tabindex="0" data-k="m' + i + '" data-p="' + esc(m.path) + '" data-t="' + (+m.start_s || 0) + '">' +
@@ -962,12 +987,21 @@ function listHTML(list) {
   return html;
 }
 
+// One part of what was found, as it is shown: videos found by what they show, or files found by name. It is one
+// list: where the first kind ends and the second begins, a line says so.
+function partHTML(x, n) {
+  if (x.vids) return view === 'list' ? videoRows(x.vids, n) : '<div class="wall">' + x.vids.map(function (v) { return videoTile(v[0], v[1]); }).join('') + '</div>';
+  let html = vPages() && n === vPages() ? '<div class="wall-h also" title="From here on: the words are in the name or the folder, not (yet) in what the footage shows">Also found by name</div>' : '';
+  if (view !== 'wall') return html + listHTML(x.files);
+  const pics = x.files.filter(function (r) { return r.kind === 'video' || r.kind === 'image'; });
+  const rest = x.files.filter(function (r) { return r.kind !== 'video' && r.kind !== 'image'; });
+  if (pics.length) html += '<div class="wall">' + pics.map(fileTile).join('') + '</div>';
+  if (rest.length) html += (pics.length ? '<div class="wall-h">Other files</div>' : '') + listHTML(rest);
+  return html;
+}
+
 function draw() {
   stopSound();                                      // a new page of results: whatever was playing stops
-  const files = DIR ? rows : pieces(rows);          // a folder shows every file in it, versions too, as Finder does
-  const vids = videos.rows.map(function (m, i) { return [m, i]; });
-  const best = pieces(videos.rows);
-  const vshow = vids.filter(function (x) { return best.indexOf(x[0]) > -1; });
   if (!total && !(videos.count || 0)) {
     quiet($('inspect')); $('inspect').hidden = true;
     $('out').innerHTML = dirBar() + '<div class="panel"><div class="empty">' +
@@ -980,20 +1014,10 @@ function draw() {
   // taking it out of the box widens it again. Offered, never applied by itself.
   if ((videos.suggest || []).length) html += '<div class="sugg">Narrow it: ' + videos.suggest.map(function (x) {
     return '<button class="fchip" data-sugg="' + esc(x[0]) + '" title="' + x[1].toLocaleString() + ' of these videos">' + esc(x[0]) + '</button>'; }).join('') + '</div>';
-  // One page, one grid: a page of videos found by what they show, or (after those) a page found by name. It is one
-  // list: where the first kind ends and the second begins, on that page only, a line says so.
-  if (vPages() && page === vPages()) html += '<div class="wall-h also" title="From here on: the words are in the name or the folder, not (yet) in what the footage shows">Also found by name</div>';
-  if (page < vPages()) {
-    html += view === 'list' ? videoRows(vshow) : '<div class="wall">' + vshow.map(function (x) { return videoTile(x[0], x[1]); }).join('') + '</div>';
-  } else if (view === 'wall') {
-    const pics = files.filter(function (r) { return r.kind === 'video' || r.kind === 'image'; });
-    const rest = files.filter(function (r) { return r.kind !== 'video' && r.kind !== 'image'; });
-    if (pics.length) html += '<div class="wall">' + pics.map(fileTile).join('') + '</div>';
-    if (rest.length) html += (pics.length ? '<div class="wall-h">Other files</div>' : '') + listHTML(rest);
-  } else html += listHTML(files);
-  html += pager();
+  SHOWN.forEach(function (x, n) { html += partHTML(x, n); });
   quiet($('out')); $('out').innerHTML = html;
-  $('out').querySelectorAll('[data-page]').forEach(function (b) { b.onclick = function () { goPage(+b.dataset.page, b); }; });
+  const walls = $('out').querySelectorAll('.wall + .wall'); walls.forEach(function (w) { const a = w.previousElementSibling; a.append.apply(a, Array.from(w.children)); w.remove(); });
+  foot();
   wireDirs();
   $('out').querySelectorAll('[data-sugg]').forEach(function (b) {
     b.onclick = function () { $('q').value = ($('q').value.trim() + ' ' + b.dataset.sugg).trim(); run(); };
@@ -1661,12 +1685,15 @@ let bigAt = -1;
 function openBig(el, dl) {
   quiet($('inspect'));                               // one place to look: what Properties was playing stops, and it steps aside (CSS) while this is open
   const all = items(); bigAt = all.indexOf(el);
-  $('bigPrev').disabled = bigAt <= 0; $('bigNext').disabled = bigAt >= all.length - 1;
+  $('bigPrev').disabled = bigAt <= 0; $('bigNext').disabled = bigAt >= all.length - 1 && page + 1 >= nPages();
   if (!$('big').open) $('big').showModal();
   $('bigBody').innerHTML = '<p class="note">Opening…</p>';
   openIn('big', itemOf(el), dl);
 }
-function stepBig(d) { const all = items(), el = all[bigAt + d]; if (el) { choose(el, null); openBig(el); } }
+async function stepBig(d) {
+  if (!items()[bigAt + d] && d > 0) await nextPage();          // past the last one there: the next ones first
+  const el = items()[bigAt + d]; if (el) { choose(el, null); openBig(el); }
+}
 $('bigPrev').onclick = function () { stepBig(-1); };
 $('bigNext').onclick = function () { stepBig(1); };
 $('bigClose').onclick = function () { $('big').close(); };

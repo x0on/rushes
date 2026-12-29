@@ -12,7 +12,9 @@ A promise is not taken away by taking its check away: changing a line here is a 
 - Cache files are not part of Search at all. — `tests/test_server.php`: “Search: a cache file is never part of it”
 - The words offered to narrow a search are single words. — `tests/test_server.php`: “Search: the words offered to narrow it are single words”
 
-- A result is on one page only, and the pages are numbered: videos found by what they show, then what was found by name. — `tests/test_server.php`: “Search: a result is on one page only”
+- A result is shown once: videos found by what they show, then what was found by name; the next ones load as you scroll. — `tests/test_server.php`: “Search: a result is on one page only”
+- Search looks words up in an index and gives exactly what reading everything would give, also while files come, move and go. — `tests/test_fast.php`: “searches give the same with the index and without”
+- Search does not grow slow unnoticed: with the index it takes less than half the time of reading everything, or the check fails. — `tests/test_fast.php`: “Search looks words up, it does not read everything”
 - A click plays a video where it is; Properties stay shut until asked for (right-click, or the i). — `tests/test_agree.py`: “test_search_plays_in_the_grid_and_keeps_properties_shut_until_asked”
 - One video plays at a time: a player is stopped before it leaves the page, and Pause pauses. — `tests/test_agree.py`: “test_a_player_is_stopped_before_it_leaves_the_page”
 

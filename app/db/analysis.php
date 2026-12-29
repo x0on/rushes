@@ -7,6 +7,7 @@
 // speech, and is safe to run as often as you like: only files written since
 // the last run are read again.
 require_once __DIR__ . '/schema.php';
+require_once __DIR__ . '/fast.php';
 
 function analysis_init(): void {
     db()->exec("CREATE TABLE IF NOT EXISTS moments (
@@ -32,8 +33,8 @@ function analysis_init(): void {
 
 // One searched word, as the words it stands for: itself whole (not "old" inside "holding"), its
 // plural or singular, and every word of its group in rules.json analysis.related ("elder" finds
-// "old", "senior", "abuelo" …). -> a pattern for wmatch().
-function word_pattern(string $word): string {
+// "old", "senior", "abuelo" …). -> every form of it.
+function word_forms(string $word): array {
     $word = mb_strtolower(trim($word));
     $one = function (string $w): array {             // kids -> kid, babies -> baby, buses -> bus
         $f = [$w];
@@ -56,7 +57,17 @@ function word_pattern(string $word): string {
     }
     $forms = [];
     foreach (array_unique($words) as $w) foreach ($all($w) as $f) $forms[$f] = true;
-    return '/(*UCP)\b(?:' . implode('|', array_map(fn($f) => preg_quote($f, '/'), array_keys($forms))) . ')\b/u';
+    return array_map('strval', array_keys($forms));
+}
+function word_pattern(string $word): string {        // for wmatch()
+    return '/(*UCP)\b(?:' . implode('|', array_map(fn($f) => preg_quote($f, '/'), word_forms($word))) . ')\b/u';
+}
+// The moments one searched word is in. -> [condition on the moments table called $t, its value]: looked up in the
+// index of words (fast.php) when that is whole, else every description read.
+function word_hit(string $word, string $t = 'moments'): array {
+    if (!fast_whole('moments')) return ["wmatch($t.hay, ?)", word_pattern($word)];
+    return ["$t.rowid IN (SELECT rowid FROM moments_fast WHERE moments_fast MATCH ?)",
+            implode(' OR ', array_map(fn($f) => '"' . str_replace('"', '""', $f) . '"', word_forms($word)))];
 }
 
 function analysis_dir(): string { return archive_dir() . '/_rushes/analysis'; }
@@ -165,14 +176,11 @@ function analysis_hide_frames(): int {
 }
 
 // Moments matching every word: shots before speech, then by file and time.
-// ponytail: LIKE over one text column — fine to a few hundred thousand rows;
-// switch to SQLite FTS5 if searches pass ~300 ms.
 function analysis_search(string $q, int $limit = 60): array {
     analysis_init();
     $w = []; $a = [];
     foreach (preg_split('/\s+/', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY) as $word) {
-        $w[] = 'wmatch(hay, ?)';
-        $a[] = word_pattern($word);
+        [$w[], $a[]] = word_hit($word);
     }
     if (!$w) return ['count' => 0, 'rows' => []];
     $where = implode(' AND ', $w);
@@ -192,31 +200,32 @@ function analysis_search(string $q, int $limit = 60): array {
 // in any of its shots or in what is said, not only all in one shot. Each video
 // comes back once, with the shot that matches best (most words; the earliest of
 // those) and when every matching moment is.
-// ponytail: a pattern per word over all moments, like analysis_search; FTS5 when it passes ~300 ms.
 // $cond: what a shot must be (search.php's content filters: shot size, people, light, mood).
 // With it, a video counts when one of its shots is all of that; words may still be anywhere in it.
 function analysis_videos(string $q, int $limit = 120, string $cond = '', array $cargs = []): array {
     analysis_init();
-    $likes = [];
+    $hits = []; $likes = [];
     foreach (preg_split('/\s+/', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY) as $word)
-        $likes[] = word_pattern($word);
+        [$hits[], $likes[]] = word_hit($word);
     if (!$likes && $cond === '') return ['count' => 0, 'moments' => 0, 'rows' => []];
     $shot = $cond === '' ? '' : "kind = 'shot' AND $cond";
-    $any = $likes ? implode(' + ', array_fill(0, count($likes), 'wmatch(hay, ?)'))
-        : '0';
-    $all = implode(' AND ', array_fill(0, count($likes), 'SUM(wmatch(hay, ?)) > 0'));
+    $any = $hits ? implode(' + ', array_map(fn($h) => "($h)", $hits)) : '0';
     $bind = function (SQLite3Stmt $s, array $vals) { foreach ($vals as $i => $v) $s->bindValue($i + 1, $v); };
     // The videos (every word somewhere in the video, and a shot the filters ask for), then their moments that
     // match, in one question: the videos are a list inside it, never thousands of names handed back in
     // (a search that found more videos than SQLite takes names for, 999 on an older one, failed), and never cut short.
+    $fast = fast_whole('moments');
     $which = $likes
-        ? "SELECT fp FROM moments WHERE kind != 'failed'" . ($shot ? " AND fp IN (SELECT fp FROM moments WHERE $shot)" : '') . " GROUP BY fp HAVING $all"
+        ? ($shot ? "SELECT fp FROM moments WHERE $shot INTERSECT " : '') . implode(' INTERSECT ', array_map(fn($h) => $fast
+            // from the index to the moments, never the other way round (CROSS JOIN: SQLite keeps the order written)
+            ? "SELECT m.fp FROM moments_fast CROSS JOIN moments m ON m.rowid = moments_fast.rowid WHERE moments_fast MATCH ? AND m.kind != 'failed'"
+            : "SELECT fp FROM moments WHERE kind != 'failed' AND $h", $hits))
         : "SELECT DISTINCT fp FROM moments WHERE $shot";
     $st = db()->prepare("SELECT fp,path,kind,shot,start_s,end_s,what,on_screen,themes,tags,shot_size,people,
         light,part_of_day,mood,language, ($any) AS hits FROM moments
-        WHERE kind != 'failed' AND fp IN ($which) AND " . ($shot ?: "($any) > 0") . " ORDER BY fp, hits DESC, kind, start_s");
+        WHERE kind != 'failed' AND +fp IN ($which) AND " . ($shot ?: ($fast ? $hits[0] : '(' . implode(' OR ', $hits) . ')')) . " ORDER BY +fp, hits DESC, kind, start_s");      // the +: from the moments the words are in, not from every moment by its file
     // in the order the question marks come: the hits, the videos (a shot's filters, then the words), the moments
-    $bind($st, array_merge($likes, $likes ? ($shot ? array_merge($cargs, $likes) : $likes) : $cargs, $shot ? $cargs : $likes)); $r = $st->execute();
+    $bind($st, array_merge($likes, $likes ? ($shot ? array_merge($cargs, $likes) : $likes) : $cargs, $shot ? $cargs : ($fast ? ['(' . implode(') OR (', $likes) . ')'] : $likes))); $r = $st->execute();
     $videos = []; $n = 0;
     while ($m = $r->fetchArray(SQLITE3_ASSOC)) {
         $n++;

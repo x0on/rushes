@@ -3,6 +3,17 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.27
+
+Search is several times faster, and its results go on as you scroll.
+
+- **Search looks words up instead of reading everything.** Every search read all the descriptions and every file name from first to last: one to two and a half seconds with 250,000 descriptions and 930,000 files. Now two indexes, like the one at the back of a book, say where each word is. On a pretend archive of that size, searches for ordinary words went from about 1.2 seconds to about 0.2, with exactly the same results. A word that a very large part of the archive has gains less.
+- **The indexes make themselves** in the background in the first minutes after the update, and are kept right as files come, move and go. Until they are whole Search works as before. They take about 170 MB.
+- **No more page numbers.** The next results load as you scroll, and with small pictures the window fills by itself. The foot of the list says how many are shown, of how many. What plays keeps playing, what is picked stays picked, and Back from a folder returns to the same place in the list.
+- In the large view, › goes on past the last result loaded.
+- A file name in a broken encoding no longer empties a whole search.
+- A new check compares Search with and without the indexes, and fails if an answer differs or if Search ever reads everything again.
+
 ## 0.18.26
 
 A goal, not a to-do list: Rushes finishes what it started, and says what it could not.

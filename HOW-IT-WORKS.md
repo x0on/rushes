@@ -285,15 +285,39 @@ match, with the still the model looked at, and lines that were spoken, with
 their time. Click one and its file's proxy plays from that moment, in a window
 over the page.
 
-**Everything found is counted and can be reached, on numbered pages** (0.13.55; pages since 0.13.60).
-A page holds 120. The first pages are the videos found by what they show, best match first (or in the
-order chosen; `search.php?only=videos&voffset=N`); the pages after them are what was found by its name or
-folder alone (`only=files&byname=1`), and say so. A result is on one page only. Search never keeps part
-of what it found to itself: the order is only an order.
+**Everything found is counted and can be reached, by scrolling** (0.18.27; numbered pages from 0.13.60).
+Results are fetched 120 at a time, and the next 120 are added under them when the foot of the list is about a
+screen away, so with small pictures the window fills by itself (`find.php` `nextPage()`, `foot()`). First come the
+videos found by what they show, best match first (or in the order chosen; `search.php?only=videos&voffset=N`);
+then what was found by its name or folder alone (`only=files&byname=1`), and a line says so. A result is shown
+once. The foot says how many are there, of how many; if the next ones do not come it says why and waits for Try
+again. What plays keeps playing and what is picked stays picked. Search never keeps part of what it found to
+itself: the order is only an order.
+
+**Search looks words up; it does not read everything** (`db/fast.php`, 0.18.27). Until then every search read
+every description and every file's path from the first to the last: with 250,000 descriptions and 930,000 files,
+one to two and a half seconds each. Two indexes, made and kept by SQLite itself (FTS5), work like the one at the
+back of a book. `moments_fast` has the words of each description; `files_fast` has each path by its runs of three
+letters, because a file name is searched by any part of it ("swim" is in it where "swi" and "wim" both are; LIKE
+then has the last word). They hold no text of their own, about 170 MB for an archive of that size.
+
+- **Kept right** by triggers: every row added, changed, replaced or removed is told to the index in the same
+  moment. When the file list is read again (`sync.php`) only what left and what is new is told to it.
+- **Filled** by the runner's minute (`import.php` → `fast_build()`), 20,000 rows at a time, at most twenty seconds
+  a minute. Until an index is whole Search reads everything as before, so nothing is ever missing from a search.
+- **From the rarest word.** `name_hits()` counts how many files each word has and starts from the fewest; the
+  others are asked of those alone. A word of one or two letters, or one that a fifth of the archive has, is read
+  for as before.
+- **The route is written out** (`CROSS JOIN`, and a `+` before a column): left to choose, SQLite once took 84
+  seconds over a search it can do in a tenth of one.
+- A PHP whose SQLite has no FTS5 (an old NAS) searches as it always did.
+
+Tests: `tests/test_fast.php` asks the same searches with the indexes and without, and fails if an answer differs or
+if the index does not at least halve the time.
 
 **Photos are found by what they show too** (0.18.2), as photos: the Images tab asks the descriptions as Videos does and
 shows only photos; Videos only videos; Everything both, each kind in its own best-match order and dealt out evenly
-through the pages (`search.php`, `moments.kinds`; `viewer.js` the same), so photos are not after every video.
+through the results (`search.php`, `moments.kinds`; `viewer.js` the same), so photos are not after every video.
 
 **A click plays a video in its tile**, from the moment found; one at a time. ⌘ or Shift only picks.
 Double-click opens it large. **Properties** (the description, the shots, the versions, the file) is a
