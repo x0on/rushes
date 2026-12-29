@@ -73,5 +73,19 @@ $add("$A/Pool/swim \xE9t\xE9.jpg"); check($ask('q=swim&byname=1')['total'] > 0, 
 $time = function () use ($ask) { $b = 9e9; for ($i = 0; $i < 3; $i++) { $t = microtime(true); $ask('q=unicorn+swim&byname=1'); $b = min($b, microtime(true) - $t); } return $b * 1000; };
 $with = $time(); $f = meta_get('fast_files'); meta_set('fast_moments', 'x'); meta_set('fast_files', 'x'); $without = $time();
 check($with < $without / 2, sprintf('Search looks words up, it does not read everything: %.0f ms, %.0f ms without the index', $with, $without));
+meta_set('fast_moments', (string)FAST_WHOLE); meta_set('fast_files', $f);
+// what a tile says (who is in it, its still, its versions) is worked out for the files shown, not for all found, and
+// who is in a file is looked up by the file (0.18.28: 2 ms for every file found, 7 seconds for a common word; the
+// pretend archive had nobody in it, so this test did not see it)
+$slow = function () use ($ask) { $b = 9e9; for ($i = 0; $i < 3; $i++) { $t = microtime(true); $ask('q=piano&byname=1&only=files'); $b = min($b, microtime(true) - $t); } return $b * 1000; };
+$none = $slow();
+$db->exec("INSERT OR IGNORE INTO person_files (name, path) SELECT 'Ana', path FROM files WHERE id % 2 = 0"); $db->exec("INSERT OR IGNORE INTO person_files (name, path) VALUES ('Ben', '" . SQLite3::escapeString("$A/Pool/swim \xE9t\xE9.jpg") . "')");
+$many = $slow(); check($many < $none * 3 + 30, sprintf('a search is as quick in an archive full of named people: %.0f ms, %.0f ms with nobody named', $many, $none));
+$people = array_filter(array_column($ask('q=piano&byname=1&only=files')['rows'], 'who')); check(count($people) > 0, 'and it still says who is in each file shown');
+// every file once, whatever the order: the parts loaded while scrolling never repeat or miss one, though thousands are the same size
+foreach (['big', 'name', 'long', 'new', ''] as $by) { $got = []; $n = $ask("q=piano&byname=1&only=files&sort=$by&limit=1")['total'];
+    for ($o = 0; $o < $n; $o += 1000) $got = array_merge($got, array_column($ask("q=piano&byname=1&only=files&sort=$by&limit=1000&offset=$o")['rows'], 'path'));
+    if (count($got) !== $n || count(array_unique($got)) !== $n) check(false, "sorted by '$by', part after part gives every file once"); }
+check(true, 'in every order, part after part gives every file once');
 $done = true; ob_end_flush();
 exec('rm -rf ' . escapeshellarg($root));

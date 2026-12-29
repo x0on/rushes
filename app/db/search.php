@@ -168,7 +168,7 @@ $sql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 // Sort by: as found (the folder order for files, best match first for videos), newest, oldest, largest, longest, name
 $sort  = (string)($_GET['sort'] ?? '');
 $order = ['new' => 'files.year IS NULL, files.year DESC, media.recorded DESC, files.path', 'old' => 'files.year IS NULL, files.year, media.recorded, files.path',
-          'big' => 'files.bytes DESC', 'long' => 'media.duration IS NULL, media.duration DESC', 'name' => 'files.name COLLATE NOCASE'][$sort]
+          'big' => 'files.bytes DESC, files.path', 'long' => 'media.duration IS NULL, media.duration DESC, files.path', 'name' => 'files.name COLLATE NOCASE, files.path'][$sort]
          ?? ($pullId ? '(SELECT pos FROM pull_items pi WHERE pi.pull_id = ' . $pullId . ' AND pi.rel IN (files.path, substr(files.path, ' . (strlen($pullRoot) + 1) . '))), files.path' : 'files.path');
 
 $bind = function (SQLite3Stmt $s, array $a) {
@@ -205,7 +205,8 @@ if ($only !== 'videos') {
             "EXISTS (SELECT 1 FROM moments m WHERE m.path = files.path AND m.kind != 'failed' AND +$h[0])", $said)) . ')';
         array_push($fargs, ...array_column($said, 1));
     }
-    // the rows
+    // the rows: first which ones, in order, then what is said of each, for those alone (0.18.28). Asked in one go,
+    // SQLite worked out who is in it, its still and its versions for every file found, to show 120 of them
     $st = $db->prepare("SELECT files.path, name, ext, kind, bytes, year, event, dept,
                                width, height, fps, codec, duration, proxy_at, recorded, timecode, reel, camera, asis,
                                (SELECT group_concat(place || '|' || present || '|' || checked, ';') FROM copies WHERE file_id = files.id) AS copies,
@@ -213,7 +214,8 @@ if ($only !== 'videos') {
                                (SELECT group_concat(name) FROM person_files pf WHERE pf.path = files.path) AS who,
                                (SELECT group_concat(name) FROM place_files lf WHERE lf.path = files.path) AS place,
                                lb.vkey, lb.vrank, (SELECT COUNT(*) FROM labels x WHERE x.vkey = lb.vkey) AS versions, lb.label AS what, lb.why AS what_why
-                        FROM files LEFT JOIN media ON media.file_id = files.id LEFT JOIN labels lb ON lb.path = files.path$fsql ORDER BY $order LIMIT ? OFFSET ?");
+                        FROM (SELECT files.id AS i FROM files LEFT JOIN media ON media.file_id = files.id$fsql ORDER BY $order LIMIT ? OFFSET ?) page
+                        CROSS JOIN files ON files.id = page.i LEFT JOIN media ON media.file_id = files.id LEFT JOIN labels lb ON lb.path = files.path ORDER BY $order");
     $bind($st, $fargs);
     $st->bindValue(count($fargs) + 1, $limit, SQLITE3_INTEGER);
     $st->bindValue(count($fargs) + 2, $offset, SQLITE3_INTEGER);

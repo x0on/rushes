@@ -64,6 +64,7 @@ function people_init(): void {
     $db->exec('CREATE TABLE IF NOT EXISTS person_not (gid INTEGER, fp TEXT, PRIMARY KEY (gid, fp)) WITHOUT ROWID');
     // what Search asks: which files a named person is in (made again whenever a name or a group changes)
     $db->exec('CREATE TABLE IF NOT EXISTS person_files (name TEXT, path TEXT, PRIMARY KEY (name, path)) WITHOUT ROWID');
+    $db->exec('CREATE INDEX IF NOT EXISTS i_person_files_path ON person_files (path)');   // who is in this file: asked for each file Search shows (0.18.28; without it, every named file was read each time)
 }
 
 // The groups as the helper last wrote them: this machine's copy first, else the archive's ('' when there is none yet)

@@ -310,6 +310,8 @@ then has the last word). They hold no text of their own, about 170 MB for an arc
   for as before.
 - **The route is written out** (`CROSS JOIN`, and a `+` before a column): left to choose, SQLite once took 84
   seconds over a search it can do in a tenth of one.
+- **Only what is shown is described.** The rows are chosen and put in order first; who is in a file, its still and its
+  versions are then worked out for those alone, each looked up by the file (0.18.28).
 - A PHP whose SQLite has no FTS5 (an old NAS) searches as it always did.
 
 Tests: `tests/test_fast.php` asks the same searches with the indexes and without, and fails if an answer differs or

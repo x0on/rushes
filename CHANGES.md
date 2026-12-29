@@ -3,6 +3,15 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.28
+
+Search by file name is as fast as it was meant to be.
+
+- **The fault.** 0.18.27 made finding by what is in the picture 30 times faster, but finding by name got no faster, and a common word took 7 seconds. For every file found, Rushes read the whole list of named people again to say who is in it, and it did that for all the files found, not only the 120 shown.
+- **Fixed twice.** Who is in a file is now looked up by the file; and who is in it, its still and its versions are worked out only for the files being shown. Measured on a copy of a real archive: 728 ms to 11 for one word, 1,136 to 71 for two, about 7 seconds to under half a second for a word 40,000 files have.
+- While scrolling, files of the same size or name are never shown twice or left out.
+- The speed check now has named people in it.
+
 ## 0.18.27
 
 Search is several times faster, and its results go on as you scroll.
