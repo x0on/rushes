@@ -3,6 +3,17 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.29
+
+The Describe page, made clear: is it working, when will it be done, does it need you.
+
+- **One place for what is going on.** The folder being worked on, two bars (previews, then descriptions) and the day the previews are ready. The bar counts the previews there already: "141 of 3,714" looked like 4% on a folder that was 70% done. Everything else that stood there is under Details.
+- **"3 things need you".** One amber line that opens into plain sentences, each with its button: previews that could not be made, older descriptions, folders not on the list. With nothing to do, it is not there. A folder left out on purpose has Not now, and is mentioned again in a month.
+- **+ Add folder** is one window, in place of three ways side by side: what is missing first, where each folder stands, a box to find one by name. One press adds it.
+- **A calmer list.** One line a folder: videos, size, roughly how long. Start now is in the ⋯ menu; finished folders are one line at the bottom.
+- **Fixed: a row's buttons did nothing** since 0.18.26 (its details, Start now, Try again, everything in ⋯). The row no longer knew its folder.
+- **Fixed:** a folder that joined the list by itself still stood under "not on the list" until the page was opened again.
+
 ## 0.18.28
 
 Search by file name is as fast as it was meant to be.

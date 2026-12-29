@@ -24,6 +24,25 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .gaps h3 { margin: 0 0 2px; font-size: 14px; color: var(--warn) } .gaps > p { margin: 0 0 8px; font-size: 12.5px; color: var(--muted) }
   .gaps .gap { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--line-soft); font-size: 13px }
   .gaps .gap span { flex: 1; min-width: 220px }
+  /* Describe's top: what runs, how far, what needs you (0.18.29) */
+  .nw { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden } .nw-in { padding: 16px 18px }
+  .nw-top { display: flex; gap: 10px; align-items: flex-start } .nw-top > div { flex: 1; min-width: 0 }
+  .nw h3 { margin: 0; font-size: 19px; font-weight: 650 } .nw-top p { margin: 3px 0 0; font-size: 13.5px; color: var(--muted) }
+  .nw-bar { display: grid; grid-template-columns: 118px 1fr 150px; gap: 14px; align-items: center; margin-top: 12px; font-size: 13.5px }
+  .nw-bar i { height: 8px; border-radius: 4px; background: var(--line); overflow: hidden } .nw-bar i b { display: block; height: 100%; background: var(--accent) }
+  .nw-bar em { font-style: normal; text-align: right } .nw-bar.off { color: var(--muted) }
+  #nwMore { margin-top: 14px; font-size: 13px; color: var(--muted) } #nwMore > summary { cursor: pointer; width: max-content } #nwMore > div { margin-top: 8px; overflow-wrap: anywhere }
+  .nw-need { border-top: 1px solid var(--warn); background: var(--warn-bg); padding: 4px 18px; font-size: 13.5px }
+  .nw-need > div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 8px 0 } .nw-need > div + div { border-top: 1px solid var(--line) }
+  .nw-need span { flex: 1; min-width: 220px } .nw-need .top::before { content: '⚠'; color: var(--warn) }
+  #adDlg { border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; width: min(600px, 92vw); max-height: 84vh; background: var(--bg); color: var(--fg) }
+  #adDlg::backdrop { background: rgba(0, 0, 0, .5) } #adDlg:not([open]) { display: none }
+  .ad-head { display: flex; align-items: center; margin-bottom: 12px } .ad-head h3 { flex: 1; margin: 0; font-size: 17px }
+  #adFind { width: 100%; box-sizing: border-box; padding: 9px 11px; font: 13.5px var(--font); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--surface); color: var(--fg) }
+  #adSaid:empty { display: none } #adList { height: 48vh; overflow: auto; margin-top: 6px } #adList h4 { margin: 16px 0 4px; font-size: 12.5px; font-weight: 500; color: var(--muted) }
+  .ad-row { display: grid; grid-template-columns: 1fr 110px 92px; gap: 12px; align-items: center; min-height: 44px; border-top: 1px solid var(--line); font-size: 13.5px }
+  .ad-row > :nth-child(n+2) { text-align: right; white-space: nowrap } .ad-row .lnk { text-align: left; color: var(--fg); text-decoration: none } .ad-row .dim { color: var(--muted) } .ad-row .ok { color: var(--ok) } .ad-row .busy { color: var(--accent-text) }
+  table.prep td.num { text-align: right; white-space: nowrap; color: var(--muted) } table.prep th.num { text-align: right }
   /* what needs a person stands out (0.18.26): amber, never green or plain */
   .goal-need { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--warn-bg); color: var(--warn); border: 1px solid var(--warn); font-size: 11.5px; font-weight: 600; white-space: nowrap }
   tr.goal-stuck > td { background: var(--warn-bg) } tr.goal-stuck > td:first-child { box-shadow: inset 3px 0 0 var(--warn) }
@@ -262,7 +281,6 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   table.prep tr.sum .lv { display: block; margin-top: 5px; max-width: 220px } table.prep tr.sum .lv i { display: block; height: 4px; border-radius: 2px; background: var(--line); overflow: hidden }
   table.prep tr.sum .lv b { display: block; height: 100%; background: var(--accent) }
   .rowtog { background: none; border: 0; padding: 0; width: 18px; color: var(--muted); cursor: pointer; font-size: 11px; text-align: left }
-  .needs { display: inline-block; margin-right: 6px; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--warn); border: 1px solid var(--warn); vertical-align: middle }
   .detbox { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 22px; padding: 4px 0 12px; font-size: 13px }
   .detbox h4 { margin: 0 0 4px; font-size: 11px; font-weight: 650; letter-spacing: .08em; text-transform: uppercase; color: var(--faint) }
   @media (max-width: 900px) { .detbox { grid-template-columns: 1fr } }
@@ -549,22 +567,27 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
 
         <!-- 2 the folders: one job per folder, proxies on Rushes, then descriptions on the helper -->
         <div class="panel" style="margin-top:14px">
-          <header><b>Folders to describe</b><?= $tip('Two steps for each folder, in order. 1 · Previews, made by Rushes: a small copy of each video (H.264) that plays in any browser, kept in their own folder, PROXIES, with the same paths as the originals; made at low priority, and a file that arrived in the last two hours waits, so nothing still being copied is touched. 2 · Descriptions, on the helper: every shot, a sentence, the text on screen, shot size, people, light, themes and tags, and everything said, in its language; the cuts and sound from the preview, the pictures from the original at full quality. Kept in _rushes/analysis; nothing in the archive changes. Folders run one at a time, top to bottom; nothing is done twice, so adding a folder again only does what is new.') ?></header>
+          <header><b>Folders to describe</b><?= $tip('Two steps for each folder, in order. 1 · Previews, made by Rushes: a small copy of each video (H.264) that plays in any browser, kept in their own folder, PROXIES, with the same paths as the originals; made at low priority, and a file that arrived in the last two hours waits, so nothing still being copied is touched. 2 · Descriptions, on the helper: every shot, a sentence, the text on screen, shot size, people, light, themes and tags, and everything said, in its language; the cuts and sound from the preview, the pictures from the original at full quality. Kept in _rushes/analysis; nothing in the archive changes. Folders run one at a time, top to bottom; nothing is done twice, so adding a folder again only does what is new.') ?>
+            <button class="btn quiet" id="prepChoose" type="button" style="margin-left:auto">+ Add folder</button></header>
           <div style="padding:14px">
-            <p class="note" style="margin:0 0 10px">Rushes makes a preview of each video (a small copy that plays in Search), then the AI describes it.</p>
-            <p class="note" id="prepMissing" style="margin:0 0 8px"></p>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <button class="btn" id="prepChoose" type="button" aria-expanded="false" aria-controls="prepBrowse">Choose folder…</button>
-              <input id="prepPath" list="prepFolders" autocomplete="off" placeholder="or type a folder, e.g. VIDEOS/Harbor Office"
-                     style="flex:1;min-width:220px;padding:8px 10px;font:13.5px var(--font);border:1px solid var(--line);
-                            border-radius:var(--radius-sm);background:var(--bg);color:var(--fg)">
-              <button class="btn quiet" id="prepGo" type="button">+ Add</button>
-              <button class="btn quiet" data-px="proxy-stop" id="pxStop" type="button" hidden>Stop</button>
+            <!-- 0.18.29: is it working, when is it done, does it need you; the rest is under Details -->
+            <div class="nw" id="nw">
+              <div class="nw-in">
+                <div class="nw-top"><div><h3 id="nwName">Reading the list…</h3><p id="nwSay"></p></div>
+                  <button class="btn" id="nwStart" type="button" hidden>Start now</button>
+                  <button class="btn quiet" data-px="proxy-stop" id="pxStop" type="button" hidden>Stop</button></div>
+                <div id="nwBars"></div>
+                <details id="nwMore"><summary>Details</summary><div id="pxState"></div><div id="nwLog"></div></details>
+              </div>
+              <div class="nw-need" id="nwNeed" hidden></div>
             </div>
-            <datalist id="prepFolders"></datalist>
-            <div id="prepBrowse" hidden style="margin-top:8px;border:1px solid var(--line);border-radius:var(--radius-sm);max-height:340px;overflow:auto"></div>
-            <p class="note" id="prepSaid" style="margin:10px 0 0"></p>
-            <div id="pxState" class="note" style="margin-top:6px"></div>
+            <p class="note" id="prepSaid" role="status" style="margin:10px 0 0"></p>
+            <dialog id="adDlg" aria-labelledby="adTitle">
+              <div class="ad-head"><h3 id="adTitle">Add folder</h3><button class="btn quiet sm" id="adClose" type="button" aria-label="Close">✕</button></div>
+              <input id="adFind" type="search" autofocus autocomplete="off" placeholder="Find a folder" aria-label="Find a folder">
+              <p class="note" id="adSaid" role="status"></p>
+              <div id="adList"></div>
+            </dialog>
             <div id="prepTable" style="margin-top:12px"></div>
           </div>
         </div>
@@ -3103,16 +3126,18 @@ function drawProxies(p) {
     : p.state === 'done'
       ? '✓ Finished · ' + n(p.ok - (+p.asis || 0)) + ' made' + (+p.asis ? ' · ' + n(p.asis) + ' light enough to play as they are (no copy needed)' : '') + (+p.failed ? ' · ' + n(p.failed) + ' could not be made (each is listed under its folder, with the reason)' : '') + (+p.later ? ' · ' + n(p.later) + ' were still being copied: tried again by themselves in two hours' : '')
     : esc(p.state || '');
+  const w = el.querySelector('.warnline'); pxWarn = w ? w.textContent : '';      // under Details nobody would see it: it goes in the amber strip
 }
+let pxWarn = '';
 // Stop proxies: a runner job, asked twice on the button.
 document.querySelectorAll('[data-px]').forEach(function (b) {
   b.onclick = async function () {
-    const what = b.dataset.px, folder = what === 'proxy-stop' ? '' : $('prepPath').value.trim().replace(/\/+$/, '');
+    const what = b.dataset.px;
     if (what === 'proxy-stop' && !(await window.askFirst({ title: 'Stop making previews?', body: 'The one being made is thrown away; everything finished is kept.', go: 'Stop previews' }))) return;
     const was = what === 'proxy-stop' ? 'Stop previews' : b.textContent; b.disabled = true; b.textContent = 'Starting…';
     try {
       const j = await (await fetch('../run.php', { method: 'POST',
-        body: new URLSearchParams({ action: what, query: folder }) })).json();
+        body: new URLSearchParams({ action: what, query: '' }) })).json();
       b.textContent = j.error ? 'Did not happen: ' + j.error : 'Started ✓';
       if (!j.error) $('pxState').innerHTML = '<span class="spin"></span> Starting — Rushes starts it within a minute.';
     } catch (e) { b.textContent = 'Could not reach the archive'; }
@@ -3216,100 +3241,185 @@ async function loadAnalysis() {
     drawPrepare(a.table, a);
   } catch (e) { $('prepTable').textContent = 'Could not read the list: ' + e.message; }
 }
-// The folders that can be described, offered in the box as you type (from the search catalogue: instant), each
-// with its videos and whether it is on the list; and under the box, the archive's departments not on it yet.
-// (0.13.54: this replaces "Choose folder…", the Mac's own window, which read every file of a folder over the
-// network before the page heard anything: a big folder never arrived.)
+// ── Add folder (0.18.29): one window, in place of quick buttons, a chooser and a box to type in. The folders come
+// from the search catalogue (instant: the share is never read), each with its videos and where it stands.
+// ponytail: as deep as the list offers (three folders into the archive, two into a drive); deeper is typed in Find
+let prepTree = [], adAt = '', adDone = {}, listKey = null, lastPrep = [[], {}], needsOpen = false;
+const upOf = function (p) { const i = p.lastIndexOf('/'); return i <= 0 ? '' : p.slice(0, i); };
+const lastOf = function (p) { return p.split('/').pop(); };
+// The archive's folders on the list or not, from its top: a folder partly on it (VIDEOS, when some departments are)
+// is looked into; a year inside a folder that is not on it is never named by itself.
+function prepSplit(tree) {
+  const off = [], on = [], arch = tree.filter(function (x) { return x.folder[0] !== '/'; });
+  (function walk(p) { arch.filter(function (x) { return upOf(x.folder) === p; }).forEach(function (x) { if (x.on === 'part') walk(x.folder); else (x.on ? on : off).push(x); }); })('');
+  return { off: off, on: on };
+}
 async function prepFolders() {
+  try { prepTree = (await (await fetch('analyze.php?folders=1')).json()).folders || []; } catch (e) { return; }     // the ones shown before stay
+  drawNeeds(); if ($('adDlg').open) drawAdd();
+}
+function drawAdd() {
+  const n = function (x) { return (+x || 0).toLocaleString(); }, has = {}; prepTree.forEach(function (x) { has[x.folder] = x; });
+  const inside = {}; prepTree.forEach(function (x) { inside[upOf(x.folder)] = 1; });
+  const state = function (f) {                   // as the list below has it
+    const r = lastPrep[0].filter(function (r) { return f === r.folder || f.indexOf(r.folder + '/') === 0; })[0];
+    return !r ? '<span class="dim">On the list</span>' : r.proxies.step === 'making' || r.describe.step === 'describing' ? '<span class="busy">Now</span>'
+      : prepDone(r) ? '<span class="ok">✓ Done</span>' : '<span class="dim">Waiting</span>';
+  };
+  const row = function (x, whole) {
+    const nm = whole ? x.folder : lastOf(x.folder);
+    return '<div class="ad-row">' + (inside[x.folder] ? '<button class="lnk" type="button" data-go="' + esc(x.folder) + '" title="Open ' + esc(x.folder) + '">▸ ' + esc(nm) + '</button>' : '<span title="' + esc(x.folder) + '">' + esc(nm) + '</span>') +
+      '<span class="dim">' + (x.videos == null ? '' : n(x.videos) + ' video' + (+x.videos === 1 ? '' : 's')) + '</span><span>' +
+      (adDone[x.folder] ? '<span class="ok">✓ Added</span>' : x.on === 'yes' ? state(x.folder) : '<button class="btn sm" type="button" data-add="' + esc(x.folder) + '">Add</button>') + '</span></div>';
+  };
+  const part = function (title, l, whole) { return l.length ? '<h4>' + title + '</h4>' + l.map(function (x) { return row(x, whole); }).join('') : ''; };
+  const q = $('adFind').value.trim().replace(/\/+$/, ''), ql = q.toLowerCase(); let html;
+  if (q) {
+    const hit = prepTree.filter(function (x) { return (q.indexOf('/') < 0 ? lastOf(x.folder) : x.folder).toLowerCase().indexOf(ql) >= 0; });
+    html = part(hit.length > 80 ? 'The first 80 of ' + n(hit.length) + ': type more of the name' : 'Found', hit.slice(0, 80), true) ||
+      (q.indexOf('/') >= 0 ? part('Not in Search yet, or deeper than this list goes', [{ folder: q, on: '' }], true) : '<p class="note">No folder with videos has “' + esc(q) + '” in its name.</p>');
+  } else if (adAt) {
+    const crumbs = []; for (let p = adAt; p && has[p]; p = upOf(p)) crumbs.unshift(p);
+    html = '<h4><button class="lnk" type="button" data-go="">All folders</button>' + crumbs.map(function (p, i) { return ' / ' + (i === crumbs.length - 1 ? esc(lastOf(p)) : '<button class="lnk" type="button" data-go="' + esc(p) + '">' + esc(lastOf(p)) + '</button>'); }).join('') + '</h4>' +
+      (prepTree.filter(function (x) { return upOf(x.folder) === adAt; }).map(function (x) { return row(x); }).join('') || '<p class="note">No folders with videos inside this one.</p>');
+  } else {
+    // added a moment ago: it stays where it was pressed, saying so, until the window is opened again
+    const s = prepSplit(prepTree.map(function (x) { return adDone[x.folder] ? Object.assign({}, x, { on: '' }) : x; }));
+    html = part('Not on the list', s.off) + part('Already on the list', s.on) +
+      part('On other drives', prepTree.filter(function (x) { return x.folder[0] === '/' && !has[upOf(x.folder)]; }), true) || '<p class="note">No folders with videos in Search yet.</p>';
+  }
+  $('adList').innerHTML = html;
+  $('adList').querySelectorAll('[data-go]').forEach(function (b) { b.onclick = function () { adAt = b.dataset.go; $('adFind').value = ''; drawAdd(); $('adList').scrollTop = 0; }; });
+  $('adList').querySelectorAll('[data-add]').forEach(function (b) { b.onclick = function () { addFolder(b.dataset.add, b); }; });
+}
+async function addFolder(f, b) {
+  b.disabled = true; b.textContent = 'Adding…'; let bad = '';
   try {
-    const r = await (await fetch('analyze.php?folders=1')).json(), f = r.folders || [];
-    $('prepFolders').innerHTML = f.map(function (x) {
-      return '<option value="' + esc(x.folder) + '" label="' + esc((+x.videos).toLocaleString() + ' videos' +
-        (x.on === 'yes' ? ' · on the list' : x.on === 'part' ? ' · partly on the list' : '')) + '"></option>';
-    }).join('');
-    // what is not on the list yet, from the archive's top: a folder not on it at all is named whole; one partly on
-    // it (VIDEOS, when some departments are) is looked into, its folders named the same way. Named from below the
-    // top folder (Harbor Office, Harbor Office/2024), whatever the archive's layout.
-    const arch = f.filter(function (x) { return !x.folder.startsWith('/'); });
-    const kids = function (p) { return arch.filter(function (x) { const i = x.folder.lastIndexOf('/'); return (i < 0 ? '' : x.folder.slice(0, i)) === p; }); };
-    const miss = [];
-    (function walk(p) { kids(p).forEach(function (x) { if (x.on === 'part') walk(x.folder); else if (!x.on) miss.push(x); }); })('');
-    const name = function (x) { const parts = x.folder.split('/'); return parts.length > 1 ? parts.slice(1).join('/') : parts[0]; };
-    $('prepMissing').innerHTML = !arch.length ? '' : !miss.length ? '✓ Every folder of the archive is on the list.'
-      : 'Not on the list yet: ' + miss.map(function (x) {
-          return '<button class="btn quiet" data-miss="' + esc(x.folder) + '" title="' + esc(x.folder) + '" type="button" style="margin:2px 4px 2px 0">' +
-            esc(name(x)) + ' <span class="dim">' + (+x.videos).toLocaleString() + '</span></button>';
-        }).join('');
-    $('prepMissing').querySelectorAll('[data-miss]').forEach(function (b) {
-      b.onclick = function () { $('prepPath').value = b.dataset.miss; planOf(b.dataset.miss); };
-    });
-    prepTree = f; if (!$('prepBrowse').hidden) drawBrowse(browseAt);
-  } catch (e) { $('prepMissing').textContent = ''; }
+    const r = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'prepare', path: f }) })).json();
+    bad = r.error || '';
+  } catch (e) { bad = 'Could not reach the archive: ' + e.message; }
+  if (bad) { b.disabled = false; b.textContent = 'Add'; $('adSaid').textContent = $('prepSaid').textContent = 'Not added: ' + bad; return; }
+  adDone[f] = 1; $('adSaid').textContent = ''; $('prepSaid').textContent = '✓ Added ' + f + ': it is at the end of the list';
+  if ($('adDlg').open) drawAdd(); loadAnalysis(); prepFolders();
 }
-// Choose folder…: the same folders, walked by clicking (0.13.58). From the search catalogue, like the box: it opens
-// at once and never reads the share (the Mac's own window, before 0.13.54, read every file of a folder first).
-// ponytail: as deep as the list offers (three folders into the archive, two into a drive); deeper is typed
-let prepTree = [], browseAt = '';
-function drawBrowse(at) {
-  browseAt = at;
-  const has = {}; prepTree.forEach(function (x) { has[x.folder] = x; });
-  const up = function (p) { const i = p.lastIndexOf('/'); return i <= 0 ? '' : p.slice(0, i); };
-  // the top: every folder whose own parent is not offered (the archive's first folders, and each drive's)
-  const rows = prepTree.filter(function (x) { return at === '' ? !has[up(x.folder)] : up(x.folder) === at; });
-  const inside = function (p) { return prepTree.some(function (x) { return up(x.folder) === p; }); };
-  const crumbs = []; for (let p = at; p && has[p]; p = up(p)) crumbs.unshift(p);
-  $('prepBrowse').innerHTML =
-    '<div class="note" style="padding:8px 10px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface)">' +
-      '<a href="#" data-go="">All folders</a>' + crumbs.map(function (p) { return ' / <a href="#" data-go="' + esc(p) + '">' + esc(p.split('/').pop()) + '</a>'; }).join('') + '</div>' +
-    (rows.length ? rows.map(function (x) {
-      const name = at === '' ? x.folder : x.folder.split('/').pop();
-      return '<div style="display:flex;gap:10px;align-items:center;padding:6px 10px;border-bottom:1px solid var(--line)">' +
-        (inside(x.folder) ? '<a href="#" data-go="' + esc(x.folder) + '" style="flex:1" title="Open ' + esc(x.folder) + '">▸ ' + esc(name) + '</a>' : '<span style="flex:1">' + esc(name) + '</span>') +
-        '<span class="dim">' + (+x.videos).toLocaleString() + ' videos' + (x.on === 'yes' ? ' · on the list' : x.on === 'part' ? ' · partly on the list' : '') + '</span>' +
-        (x.on === 'yes' ? '' : '<button class="btn quiet" type="button" data-pick="' + esc(x.folder) + '">Choose</button>') + '</div>';
-    }).join('') : '<div class="note" style="padding:10px">' + (prepTree.length ? 'No folders with videos inside this one.' : 'No folders with videos in Search yet.') + '</div>');
-  $('prepBrowse').querySelectorAll('[data-go]').forEach(function (l) { l.onclick = function (e) { e.preventDefault(); drawBrowse(l.dataset.go); }; });
-  $('prepBrowse').querySelectorAll('[data-pick]').forEach(function (b) {
-    b.onclick = function () { $('prepPath').value = b.dataset.pick; planOf(b.dataset.pick); browseShow(false); };
-  });
+function openAdd() { adAt = ''; adDone = {}; $('adFind').value = ''; $('adSaid').textContent = ''; $('adDlg').showModal(); drawAdd(); prepFolders(); }
+$('prepChoose').onclick = openAdd;
+$('adClose').onclick = function () { $('adDlg').close(); };
+$('adDlg').onclick = function (e) { if (e.target === this) this.close(); };
+$('adFind').oninput = drawAdd;
+const gb = function (b) { b = +b || 0; return b >= 1e12 ? (b / 1e12).toFixed(1) + ' TB' : Math.round(b / 1e9) + ' GB'; };
+
+// ── what is going on, and what needs you (0.18.29) ──────────────────────────────────────────────────────
+// a folder with nothing left to do: every video plays or is said not to, and what is in it is described
+const prepDone = function (r) { return ['done', 'skipped', 'away'].includes(r.proxies.step) && r.describe.step === 'done' && !(r.proxies.step === 'done' && prepRowShort(r)); };
+// when it is done, as a day; and how long, roughly: a long job is not known to the minute
+function byDay(secs) {
+  const now = new Date(), end = new Date(now.getTime() + secs * 1000);
+  const days = Math.round((new Date(end).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 864e5);
+  return secs < 3600 ? 'in about ' + Math.max(1, Math.round(secs / 60)) + ' min' : days === 0 ? 'today, around ' + end.toLocaleTimeString([], { hour: 'numeric' })
+    : days === 1 ? 'tomorrow' : 'around ' + end.toLocaleDateString([], days < 7 ? { weekday: 'long' } : { month: 'long', day: 'numeric' });
 }
-function browseShow(on) { $('prepBrowse').hidden = !on; $('prepChoose').setAttribute('aria-expanded', on ? 'true' : 'false'); if (on) drawBrowse(browseAt); }
-$('prepChoose').onclick = function () { browseShow($('prepBrowse').hidden); };
+function roughly(secs) {
+  const u = secs < 3570 ? [60, 'min'] : secs < 84600 ? [3600, 'hour'] : [86400, 'day'], k = Math.max(1, Math.round(secs / u[0]));
+  return '~ ' + k + ' ' + u[1] + (k > 1 && u[1] !== 'min' ? 's' : '');
+}
+// Previews there are, of all the folder's videos. While they are being made the count made before the run is added:
+// "141 of 3,714" read as 4% on a folder that had 8,000 of its 11,909 already.
+function prepHave(r) {
+  const p = r.plan || {}, P = r.proxies, v = +p.videos || 0;
+  return P.step === 'making' ? Math.min(v, Math.max(+p.have || 0, v - P.total - (+p.fails || 0) + P.done)) : +p.have || 0;
+}
+function drawTop(rows, a) {
+  const n = function (x) { return (+x || 0).toLocaleString(); }, why = a.why || {};
+  const px = rows.filter(function (r) { return r.proxies.step === 'making'; })[0], ds = rows.filter(function (r) { return r.describe.step === 'describing'; })[0];
+  const left = rows.filter(function (r) { return !prepDone(r); });
+  const next = left.filter(function (r) { return !r.goal && !['away', 'unplugged', 'gone', 'no-room', 'no-ffmpeg'].includes(r.proxies.step) && r.describe.step !== 'blocked'; })[0];
+  const r = px || ds || next; let name, say, start = false;
+  if (px) {
+    name = lastOf(px.folder);
+    say = (px.left_how === 'measured' ? 'Previews ready ' + byDay(px.left) + ', then the AI describes them' : 'Making previews, then the AI describes them')
+      + (ds && ds !== px ? '. Meanwhile it describes ' + lastOf(ds.folder) : '');
+  } else if (ds) { name = lastOf(ds.folder); say = 'The AI is describing it'; }
+  else if (next) {
+    name = lastOf(next.folder); const w = ['queued', 'next'].includes(next.describe.step);
+    say = w ? (descPaused ? 'Describing is paused: it is turned on again on Overview' : 'The AI describes it next')
+      : ['asked', 'starting'].includes(why.state) ? 'Starts within a minute' : next.proxies.step === 'stopped' ? 'Stopped. What is made is kept' : 'Not started yet';
+    start = !w && !['asked', 'starting'].includes(why.state) && ['waiting', 'stopped'].includes(next.proxies.step);
+  } else if (!rows.length) { name = 'Nothing on the list yet'; say = 'Add a folder: Rushes makes a preview of each video, then the AI describes it'; }
+  else if (left.length) { name = 'Nothing is running'; say = n(left.length) + (left.length === 1 ? ' folder is' : ' folders are') + ' not finished: the list says what each one waits for'; }
+  else { name = '✓ Everything on the list is described'; say = 'New videos in these folders are picked up by themselves'; }
+  $('nwName').textContent = name; $('nwSay').textContent = say; $('nwStart').hidden = !start; $('nwStart').dataset.f = start ? next.folder : '';
+  const bar = function (t, x, of, words, off) { return '<div class="nw-bar' + (off ? ' off' : '') + '"><span>' + t + '</span><i><b style="width:' + (of ? Math.max(0, Math.min(100, 100 * x / of)) : 0) + '%"></b></i><em>' + words + '</em></div>'; };
+  if (!r) { $('nwBars').innerHTML = ''; }
+  else {
+    const p = r.plan || {}, D = r.describe, have = prepHave(r);
+    $('nwBars').innerHTML = (r.proxies.step === 'skipped' || !+p.videos ? bar('1. Previews', 0, 0, 'not needed', true) : bar('1. Previews', have, p.videos, n(have) + ' of ' + n(p.videos))) +
+      (D.step === 'describing' ? bar('2. Descriptions', D.n, D.of, D.of ? n(D.n) + ' of ' + n(D.of) : 'starting') : bar('2. Descriptions', 0, 0, ['queued', 'next'].includes(D.step) ? (descPaused ? 'paused' : 'next') : 'after previews', true));
+  }
+}
+// What a person has to look at or decide, over the whole list: one line for each kind, in words, with its button.
+// What Rushes does by itself (videos not made yet, asked again later) is on the folder's own line, not here.
+function prepNeeds(rows, a, off) {
+  const n = function (x) { return (+x || 0).toLocaleString(); }, L = [];
+  const add = function (of, words, btn, act, title) { if (of.length) L.push({ of: of.map(function (r) { return r.folder; }), words: words, btn: btn, act: act, title: title || '' }); };
+  const fold = function (l) { return l.length === 1 ? lastOf(l[0].folder) : n(l.length) + ' folders'; };
+  const by = function (f) { return rows.filter(f); }, sum = function (l, f) { return l.reduce(function (t, r) { return t + f(r); }, 0); };
+  if (pxWarn) L.push({ of: [], words: pxWarn });
+  if ((a.why || {}).state === 'stuck') L.push({ of: [], words: a.why.text });
+  const nf = function (r) { return +(r.plan && r.plan.fails) || (r.failures || []).length; };
+  const stuck = by(function (r) { return r.goal && r.goal.state === 'stuck'; });
+  add(stuck, fold(stuck) + (stuck.length === 1 ? ' was' : ' were') + ' left unfinished after a week of tries', 'Try again', 'retry');
+  const room = by(function (r) { return r.proxies.step === 'no-room'; }); add(room, 'Not enough room on the archive for the previews of ' + fold(room), 'See why', 'open');
+  const mpeg = by(function (r) { return r.proxies.step === 'no-ffmpeg'; }); if (!pxWarn) add(mpeg, 'This machine cannot make previews: ffmpeg is missing', 'See why', 'open');
+  const stop = by(function (r) { return r.proxies.step === 'stopped'; }); add(stop, 'Previews were stopped part-way in ' + fold(stop), 'Try again', 'retry');
+  const gone = by(function (r) { return r.proxies.step === 'gone' || r.describe.step === 'gone'; }); add(gone, fold(gone) + (gone.length === 1 ? ' is' : ' are') + ' not where ' + (gone.length === 1 ? 'it was' : 'they were'), 'See which', 'open');
+  const block = by(function (r) { return r.describe.step === 'blocked'; }); add(block, 'Describing cannot go on in ' + fold(block), 'See why', 'open');
+  const mac = by(function (r) { return a.helper_fresh === false && ['queued', 'next', 'describing'].includes(r.describe.step); }); if (mac.length) L.push({ of: [], words: 'The helper Mac is off or asleep, so describing waits' });
+  const bad = by(nf); add(bad, n(sum(bad, nf)) + ' preview' + (sum(bad, nf) === 1 ? '' : 's') + ' could not be made, in ' + fold(bad), 'See which', 'fails', 'Mostly files that do not open: broken, or never finished copying');
+  const mute = by(function (r) { return r.describe.note && /could not|speech failed/.test(r.describe.note); }); add(mute, 'Some files could not be described, in ' + fold(mute), 'See which', 'open');
+  const read = by(function (r) { return r.read && ['stuck', 'failed'].includes(r.read.state); }); add(read, fold(read) + ' could not be read on the disk', 'See why', 'open');
+  const lost = by(function (r) { return r.read && r.read.at && +r.read.missing; }); add(lost, 'Files missing since the check before: ' + n(sum(lost, function (r) { return +r.read.missing; })) + ', in ' + fold(lost), 'See which', 'open');
+  const oldN = function (r) { return r.describe.step === 'done' ? +((/(\d+) described with an older version/.exec(r.describe.note || '') || [])[1] || 0) : 0; };
+  const old = by(oldN); add(old, n(sum(old, oldN)) + ' file' + (sum(old, oldN) === 1 ? ' has' : 's have') + ' an older description, in ' + fold(old), 'Describe again', 'again', 'Only those, each folder in its place on the list; the rest are kept. It can take hours');
+  if (off.length) L.push({ of: off.map(function (x) { return x.folder; }), btn: off.length === 1 ? 'Add' : 'Choose', act: off.length === 1 ? 'add' : 'choose', later: true,
+    words: off.length > 3 ? n(off.length) + ' folders are not on the list' : off.map(function (x) { return lastOf(x.folder); }).join(' and ') + (off.length === 1 ? ' is' : ' are') + ' not on the list' });
+  return L;
+}
+function drawNeeds() {
+  const L = prepNeeds(lastPrep[0], lastPrep[1], prepSplit(prepTree).off.filter(function (x) { return !x.later; })), el = $('nwNeed');
+  el.hidden = !L.length;
+  el.innerHTML = !L.length ? '' : '<div class="top"><span><b>' + (L.length === 1 ? '1 thing needs you' : L.length + ' things need you') + '</b></span><button class="btn quiet sm" type="button" id="nwShow" aria-expanded="' + needsOpen + '">' + (needsOpen ? 'Hide' : 'Show') + '</button></div>' +
+    (needsOpen ? L.map(function (x, i) { return '<div><span title="' + esc(x.title || x.of.join('\n')) + '">' + esc(x.words) + '</span>' +
+      (x.later ? '<button class="btn quiet sm" type="button" data-later="' + i + '" title="Said again in a month">Not now</button>' : '') +
+      (x.btn ? '<button class="btn quiet sm" type="button" data-need="' + i + '">' + x.btn + '</button>' : '') + '</div>'; }).join('') : '');
+  if (!L.length) return;
+  $('nwShow').onclick = function () { needsOpen = !needsOpen; drawNeeds(); };
+  el.querySelectorAll('[data-need]').forEach(function (b) { b.onclick = function () { needAct(L[b.dataset.need], b); }; });
+  el.querySelectorAll('[data-later]').forEach(function (b) { b.onclick = function () { needPost(L[b.dataset.later].of, 'notnow', b, 'Not now ✓ Said again in a month'); }; });
+}
+async function needPost(folders, action, b, said) {
+  b.disabled = true; b.textContent = 'Working…'; let bad = '';
+  for (const f of folders) try {
+    const r = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: action, path: f }) })).json(); bad = r.error || bad;
+  } catch (e) { bad = 'Could not reach the archive: ' + e.message; }
+  $('prepSaid').textContent = bad ? 'Did not happen: ' + bad : said;
+  await loadAnalysis(); prepFolders();
+}
+function needAct(x, b) {
+  if (x.act === 'choose') return openAdd();
+  if (x.act === 'add') return addFolder(x.of[0], b);
+  if (x.act === 'retry') return needPost(x.of, 'retry', b, 'Trying again ✓ Only what is missing');
+  if (x.act === 'again') return needPost(x.of, 'again', b, 'Describing again ✓ Only the files with an older description');
+  x.of.forEach(function (f) { openRow[f] = true; if (x.act === 'fails') openFails[f] = true; });
+  if (lastPrep[0].some(function (r) { return x.of.includes(r.folder) && prepDone(r); })) doneOpen = true;
+  drawPrepare(lastPrep[0], lastPrep[1]);
+  const at = Array.from($('prepTable').querySelectorAll('tr.sum')).filter(function (t) { return x.of.includes(t.dataset.f); })[0]; if (at) at.scrollIntoView({ block: 'center' });
+}
+$('nwStart').onclick = function () { listAct('start', this.dataset.f, this).then(function () { $('nwStart').disabled = false; }); };
 prepFolders();
 
-// What a folder holds, the moment it is chosen or typed: from the search
-// catalogue, so it is instant and starts no job.
-const gb = function (b) { b = +b || 0; return b >= 1e12 ? (b / 1e12).toFixed(1) + ' TB' : Math.round(b / 1e9) + ' GB'; };
-const planLine = function (p) {
-  const left = p.videos - p.have;
-  return (+p.videos || 0).toLocaleString() + ' videos · ' + (+p.have || 0).toLocaleString() + ' already have a preview · ' +
-    (left ? '<b>' + left.toLocaleString() + ' to make</b>, ' + gb(p.to_read) + ' to read' : '<b>nothing left to make</b>');
-};
-async function planOf(folder) {
-  const said = $('prepSaid');
-  said.innerHTML = '<span class="spin"></span> Looking at ' + esc(folder) + ' …';
-  try {
-    const p = await (await fetch('analyze.php?plan=' + encodeURIComponent(folder))).json();
-    said.innerHTML = p.error ? esc(p.error) : '✓ <b>' + esc(folder) + '</b>: ' + planLine(p) + ' — press + Add to the list.';
-  } catch (e) { said.textContent = 'Could not reach the archive: ' + e.message; }
-}
-$('prepPath').onchange = function () { const v = this.value.trim().replace(/\/+$/, ''); if (v) planOf(v); };
-
-// Prepare: one confirmation on the button itself, then say what happened.
-$('prepGo').onclick = async function () {
-  const path = $('prepPath').value.trim().replace(/\/+$/, ''), b = this;
-  if (!path) { $('prepSaid').textContent = 'Type or pick a folder first.'; return; }
-  b.disabled = true; b.textContent = 'Starting…';
-  try {
-    const r = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'prepare', path: path }) })).json();
-    $('prepSaid').textContent = r.error ? 'Did not happen: ' + r.error
-      : 'Added ✓ ' + path + ' — it is on the list below; it starts as soon as the folders before it are done.';
-    if (!r.error) $('prepPath').value = '';
-  } catch (e) { $('prepSaid').textContent = 'Could not reach the archive: ' + e.message; }
-  b.disabled = false; b.textContent = '+ Add to the list'; loadAnalysis(); prepFolders();
-};
 // The list's buttons: each asks once more on the button itself, then acts.
-let openFails = {}, openChg = {}, saidOpen = false, advOpen = false, doneOpen = false, menuOpen = '', openRow = {};
+let openFails = {}, openChg = {}, advOpen = false, doneOpen = false, menuOpen = '', openRow = {};
 async function listAct(action, folder, b, sure) {
   const key = action + '|' + folder;
   b.disabled = true;
@@ -3327,7 +3437,7 @@ async function listAct(action, folder, b, sure) {
          start: '✓ Rushes starts the previews for ' + folder + ' at its next turn, within a minute.',
          remake: '✓ Within a minute Rushes throws away the previews of ' + folder + ' and makes them again with the setting in use. The footage is not touched.'}[action];
   } catch (e) { $('prepSaid').textContent = 'Could not reach the archive: ' + e.message; }
-  loadAnalysis(); if (action === 'forget') prepFolders();
+  return loadAnalysis();           // a folder gone from the list is offered again: drawPrepare sees the list changed
 }
 const hm = function (secs) {
   secs = Math.max(60, +secs || 0); const h = Math.floor(secs / 3600), m = Math.round(secs % 3600 / 60);
@@ -3335,8 +3445,12 @@ const hm = function (secs) {
 };
 function drawPrepare(rows, a) {
   const n = function (x) { return (+x || 0).toLocaleString(); };
-  a = a || {};
-  if (!rows || !rows.length) { $('prepTable').innerHTML = '<div class="note">No folder is on the list yet.</div>'; return; }
+  a = a || {}; rows = rows || []; lastPrep = [rows, a];
+  drawTop(rows, a); drawNeeds();
+  // the list changed (here, by itself, on another Mac): what is "not on the list" is asked again (0.18.29: folders
+  // that had joined by themselves stood there as missing until the page was opened again)
+  const key = rows.map(function (r) { return r.folder; }).sort().join('\n'); if (listKey !== null && key !== listKey) prepFolders(); listKey = key;
+  if (!rows.length) { $('prepTable').innerHTML = '<div class="note">No folder is on the list yet.</div>'; return; }
   // videos that neither play nor are listed as could-not, nor are still arriving: a "done" that is not
   const short = prepRowShort;
   const px = function (r) {
@@ -3377,36 +3491,25 @@ function drawPrepare(rows, a) {
       : d.step === 'next' ? 'starting'
       : '<span class="dim">waiting for previews</span>') + off;
   };
-  const busy = function (r) { return r.proxies.step === 'making' || r.proxies.step === 'again' || ['describing', 'queued', 'next'].includes(r.describe.step); };
-  const doneRow = function (r) { return ['done', 'skipped', 'away'].includes(r.proxies.step) && r.describe.step === 'done' && !(r.proxies.step === 'done' && short(r)); };
+  const doneRow = prepDone;
   // the whole list: how much proxy time is left, at the speed measured on this machine
   const open = rows.filter(function (r) { return !doneRow(r); });
   // honest: the folder being made from its own pace; the others a guess from earlier folders, said as one
   const meas = open.filter(function (r) { return r.left_how === 'measured'; }), guess = open.filter(function (r) { return r.left_how === 'guess'; });
   const sum = function (l) { return l.reduce(function (t, r) { return t + (r.left || 0); }, 0); };
-  const head = '<p class="note" style="margin:0 0 8px">' + n(open.length) + ' of ' + n(rows.length) + ' folder' + (rows.length === 1 ? '' : 's') + ' still to finish' +
+  const head = '<p style="margin:0">' + n(open.length) + ' of ' + n(rows.length) + ' folder' + (rows.length === 1 ? '' : 's') + ' still to finish' +
     (meas.length ? ' · previews being made now: about <b>' + hm(sum(meas)) + '</b> left, from their own pace' : open.some(function (r) { return r.left_how === 'working'; }) ? ' · previews being made now: working out the time left (after 3 files)' : '') +
     (guess.length ? ' · the folders waiting: perhaps ' + hm(sum(guess)) + ' more, a guess from earlier folders (4K takes longer)' : '') + '</p>';
-  // why it is where it is, in words; Start now when it should have started and has not
-  const why = a.why || {};
-  const head2 = why.text ? '<p class="note" style="margin:0 0 8px">' + (why.state === 'stuck' ? '<span class="bad">' + esc(why.text) + '</span>'
-    : (why.state === 'making' || why.state === 'starting' || why.state === 'asked' ? '<span class="spin"></span>' : '') + esc(why.text)) + '</p>' : '';
   let place = 0;          // place in line among the folders not finished yet: 1 is the one running now
   // the proxy maker's own words, one click away — nothing it does is hidden
   const pl = a.proxy_log || {};
   const said = (pl.lines || []).length || (pl.errors || []).length
-    ? '<details id="pxSaid"' + (saidOpen ? ' open' : '') + ' style="margin:0 0 10px"><summary class="note" style="cursor:pointer">What Rushes said last' +
-      (pl.at ? ' (' + esc(clock(pl.at)) + ')' : '') + '</summary><pre style="white-space:pre-wrap;margin:6px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace">' +
-      esc((pl.lines || []).join('\n')) + ((pl.errors || []).length ? '\n\nffmpeg errors:\n' + esc(pl.errors.join('\n')) : '') + '</pre></details>'
-    : '<p class="note" style="margin:0 0 10px">Rushes has not written anything about previews yet (no proxy.log): no preview run has started there.</p>';
-  // described with an older version: said once for the page, with one button
-  const olderIn = rows.filter(function (r) { return r.describe.step === 'done' && /(\d+) described with an older version/.test(r.describe.note || ''); });
-  const older = olderIn.reduce(function (t, r) { return t + (+/(\d+) described with an older version/.exec(r.describe.note)[1]); }, 0);
-  const olderLine = older ? '<p class="note" style="margin:0 0 10px">' + n(older) + ' files in ' + n(olderIn.length) + (olderIn.length === 1 ? ' folder' : ' folders') + ' were described with an older version. ' +
-    '<button class="lnk" type="button" id="olderGo" title="Redoes only those, the newest way: one description per stretch that looks alike, with the composition. The rest are kept">Describe them again</button>' +
-    '<span id="olderSaid"></span></p>' : '';
+    ? '<p style="margin:10px 0 0">What Rushes said last' + (pl.at ? ' (' + esc(clock(pl.at)) + ')' : '') + '</p><pre style="white-space:pre-wrap;margin:4px 0 0;font:12px/1.5 ui-monospace,Menlo,monospace">' +
+      esc((pl.lines || []).join('\n')) + ((pl.errors || []).length ? '\n\nffmpeg errors:\n' + esc(pl.errors.join('\n')) : '') + '</pre>'
+    : '<p style="margin:10px 0 0">No previews have been made here yet.</p>';
+  $('nwLog').innerHTML = head + said;
   let nFold = 0;
-  const body = rows.map(function (r, i) {
+  const foldRows = [], body = rows.map(function (r, i) {
       // What is true of the row (0.18.26). "now" only while something is being made or described: before, the first
       // folder in line said "now" whether or not anything ran, for two months beside 4,570 videos nobody was making.
       // A folder under its goal says what Rushes does about it: asks again by itself, waits till when, or has left it.
@@ -3415,20 +3518,16 @@ function drawPrepare(rows, a) {
         : (++place, r.proxies.step === 'making' || r.describe.step === 'describing' ? '<span class="busy">now</span>'
           : g && g.state === 'stuck' ? '<span class="goal-need">needs you</span>'
           : g && g.state === 'later' ? '<span class="dim" title="Rushes tries again by itself ' + esc(goalDay) + '">waits</span>'
-          : place === 1 ? 'next' : '#' + place);
+          : place);
       const p = r.plan || {};
-      // one main button on a row (what it needs now); everything else it can do is in its menu (⋯)
-      const main = (place === 1 && !doneRow(r) && (['waiting', 'stopped', 'making'].includes(r.proxies.step) || why.state === 'making')
-          ? (why.state === 'making' || r.proxies.step === 'making' ? '<button class="btn" disabled title="Previews are being made now">Running</button>'
-            : why.state === 'asked' || why.state === 'starting' ? '<button class="btn" disabled title="Rushes starts it within a minute">Starting…</button>'
-            : '<button class="btn" data-l="start">Start now</button>')
-        : (['done', 'stopped', 'no-room'].includes(r.proxies.step) && (r.failures || []).length + (r.proxies.step !== 'done' ? 1 : 0) + short(r))
+      // one button on a row at most, when it needs one; everything else it can do is in its menu (⋯)
+      const main = r.describe.step !== 'describing' && (['done', 'stopped', 'no-room'].includes(r.proxies.step) && (r.failures || []).length + (r.proxies.step !== 'done' ? 1 : 0) + short(r))
           || (r.describe.step === 'done' && r.plan && r.plan.media && r.describe.files < r.plan.media)
-          ? '<button class="btn quiet" data-l="retry" title="Only what is missing: previews not made, files not described">Try again</button>'
-        // Start on this one now: what runs for other folders steps aside, keeping what is done, and carries on after
-        : !doneRow(r) && r.describe.step !== 'describing' && !(r.proxies.step === 'making') && ['waiting', 'stopped', 'done', 'again', 'skipped'].includes(r.proxies.step)
-          ? '<button class="btn" data-l="first" title="Previews being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start now</button>' : '');
-      const more = (i > 0 ? '<button data-l="up">Move up</button>' : '') +
+          ? '<button class="btn quiet" data-l="retry" title="Only what is missing: previews not made, files not described">Try again</button>' : '';
+      // Start on this one now: what runs for other folders steps aside, keeping what is done, and carries on after
+      const first = !doneRow(r) && r.describe.step !== 'describing' && ['waiting', 'stopped', 'done', 'again', 'skipped'].includes(r.proxies.step)
+          ? '<button data-l="first" title="Previews being made for another folder stop (everything finished is kept), and describing steps aside between two files once this one is ready; both carry on by themselves after">Start now</button>' : '';
+      const more = first + (i > 0 ? '<button data-l="up">Move up</button>' : '') +
         (i < rows.length - 1 ? '<button data-l="down">Move down</button>' : '') +
         (r.proxies.step === 'done' && r.describe.step !== 'describing' ? '<button data-l="remake" title="Throw its previews away and make them again with the setting in use">Remake previews</button>' : '') +
         (r.proxies.step === 'skipped' && r.describe.step !== 'done' ? '<button data-l="withpreview" title="Make its previews first again, then describe">Make previews too</button>'
@@ -3467,55 +3566,35 @@ function drawPrepare(rows, a) {
             '<span class="note">Missing: there at the reading before, not there now (moved or deleted outside Rushes, or Removed). Rushes changed nothing.</span>') + '</div></td></tr>' : '';
       const bits = r.folder.split('/'), nm = bits.pop(), at = bits.filter(function (b, k) { return b && !(k === 1 && b === 'Volumes'); }).join(' › ');
       const fold = doneRow(r) && !main; if (fold) nFold++;       // folded away only when nothing about it is left to do
-      // ── one line a folder: a figure and a bar for each step, and one mark counting what needs a look.
-      //    A problem is never hidden, only its explanation: the mark always shows; the sentences are one click away.
-      const P = r.proxies, D = r.describe, nf = (p.fails) || (r.failures || []).length;
-      const bar = function (x, of, cls) { return of ? '<div class="lv"><i><b' + (cls ? ' class="' + cls + '"' : '') + ' style="width:' + Math.max(0, Math.min(100, Math.round(100 * x / of))) + '%"></b></i></div>' : ''; };
-      const pHead = P.step === 'skipped' ? '<span class="dim">from the originals</span>'
-        : P.step === 'making' ? '<span class="busy">making · ' + n(P.done) + ' of ' + n(P.total) + '</span>' + bar(P.done, P.total)
-        : P.step === 'done' ? (p.videos ? n(p.have) + ' of ' + n(p.videos) + ' play' + bar(p.have, p.videos) : '<span class="ok">✓ ' + n(P.ok) + ' made</span>')
-        : P.step === 'again' ? '<span class="busy">making the late ones</span>'
-        : P.step === 'stopped' ? '<span class="bad">stopped</span>' : P.step === 'no-room' ? '<span class="bad">not enough room</span>'
-        : P.step === 'no-ffmpeg' ? '<span class="bad">no ffmpeg</span>' : P.step === 'unplugged' ? '<span class="dim">drive not plugged in</span>'
-        : P.step === 'away' ? '<span class="dim">not connected</span>' : P.step === 'gone' ? '<span class="bad">not here any more</span>' : '<span class="dim">waiting its turn</span>';
-      const dHead = D.step === 'describing' ? '<span class="busy">describing' + (D.of ? ' · ' + n(D.n) + ' of ' + n(D.of) : '') + '</span>' + bar(D.n, D.of)
-        : D.step === 'done' ? n(D.files) + (p.media && D.files < p.media ? ' of ' + n(p.media) : '') + ' described' + bar(Math.min(D.files, p.media || D.files), p.media || D.files)
-        : D.step === 'blocked' ? '<span class="bad">waits</span>' : D.step === 'gone' ? '<span class="bad">not here any more</span>'
-        : descPaused && ['queued', 'next'].includes(D.step) ? '<b>paused</b>' : D.step === 'away' ? '<span class="dim">waits for its drive</span>'
-        : D.step === 'queued' ? 'queued' : D.step === 'next' ? 'starting' : '<span class="dim">waiting for previews</span>';
-      const needs = [
-        g && g.state === 'stuck' ? 'left after ' + (g.tries + 1) + ' runs that made nothing new: ' + n(g.missing) + ' video' + (g.missing === 1 ? ' has' : 's have') + ' no preview. Try again starts afresh' : '',
-        g && g.state === 'later' ? 'Rushes tries again by itself ' + goalDay : '',
-        g && g.state === 'due' ? 'asked for again by itself: starts within a minute' : '',
-        nf ? n(nf) + ' previews could not be made' : '',
-        P.step === 'done' && short(r) ? n(short(r)) + ' previews not made yet' : '',
-        ['stopped', 'no-room', 'no-ffmpeg', 'gone'].includes(P.step) ? 'previews: ' + P.step.replace('-', ' ') : '',
-        D.note && /could not|speech failed/.test(D.note) ? D.note.replace(/asked=\d+;? ?/, '').replace(/;? ?\d+ described with an older version/, '') : '',
-        D.step === 'done' && p.media && D.files < p.media ? n(p.media - D.files) + ' not described yet' : '',
-        D.step === 'blocked' || D.step === 'gone' ? 'describing waits' : '',
-        a.helper_fresh === false && ['queued', 'next', 'describing'].includes(D.step) ? 'the helper Mac is off or asleep' : '',
-        rd.state === 'stuck' || rd.state === 'failed' ? 'the folder could not be read' : '',
-        rd.at && (rd.missing || rd.added) ? 'files changed on the disk' : ''].filter(Boolean);
+      // ── one line a folder: what it is, how big, how it stands. What needs a person is said on top, in words
+      //    (drawNeeds); the sentences are a click away.
+      const P = r.proxies, D = r.describe, bad = function (t) { return '<span class="bad">' + t + '</span>'; }, dim = function (t, h) { return '<span class="dim"' + (h ? ' title="' + esc(h) + '"' : '') + '>' + t + '</span>'; };
+      const stand = P.step === 'making' ? '<span class="busy">making previews</span>' : D.step === 'describing' ? '<span class="busy">describing</span>'
+        : P.step === 'stopped' ? bad('stopped') : P.step === 'no-room' ? bad('not enough room') : P.step === 'no-ffmpeg' ? bad('no ffmpeg') : P.step === 'gone' || D.step === 'gone' ? bad('not here any more')
+        : P.step === 'unplugged' ? dim('drive not plugged in') : P.step === 'away' && D.step !== 'done' ? dim('not connected') : D.step === 'blocked' ? bad('describing waits')
+        : g && g.state === 'later' ? dim('tries again ' + esc(goalDay)) : g && g.state === 'due' ? 'starts within a minute'
+        : P.step === 'done' && short(r) ? n(short(r)) + ' preview' + (short(r) === 1 ? '' : 's') + ' to make' : D.step === 'done' ? (p.media && D.files < p.media ? n(p.media - D.files) + ' to describe' : n(D.files) + ' described')
+        : ['queued', 'next'].includes(D.step) ? (descPaused ? 'describing is paused' : 'descriptions next')
+        : r.left_how === 'guess' && r.left ? '<span title="For the previews, a guess from earlier folders (4K takes longer); the descriptions come after">' + roughly(r.left) + '</span>' : dim('waiting');
       const isOpen = !!openRow[r.folder] || !!openFails[r.folder] || !!openChg[r.folder];
-      const mark = needs.length ? '<span class="needs" title="' + esc(needs.join(' · ')) + ' — click the row to see">⚠ ' + needs.length + '</span>' : '';
-      const line = '<tr class="sum' + (fold ? ' isdone' : '') + (isOpen ? ' on' : '') + (g && g.state === 'stuck' ? ' goal-stuck' : '') + '" data-f=""' + esc(r.folder) + '" title="' + (isOpen ? 'Click to close' : 'Click for the details') + '">' +
-        '<td>' + (doneRow(r) && needs.length ? '' : where) + '</td>' +
-        '<td><button class="rowtog" type="button" aria-expanded="' + isOpen + '" aria-label="Details of ' + esc(nm) + '">' + (isOpen ? '▾' : '▸') + '</button><b title="' + esc(r.folder) + '">' + esc(nm) + '</b>' + (at ? '<div class="note" style="margin-left:18px">' + esc(at) + '</div>' : '') + '</td><td>' +
-        (p.photos ? n(p.photos) + ' photos · ' + (p.videos ? n(p.videos) + ' videos · ' + gb(p.bytes) : 'no videos') : p.videos || !p.media ? n(p.videos) + ' videos · ' + gb(p.bytes) : n(p.media) + ' sound files') + (r.left_how === 'measured' ? ' · <b>about ' + hm(r.left) + ' left</b>' : r.left_how === 'working' ? ' · <span class="dim">working out the time left</span>' : r.left_how === 'guess' && r.left ? ' · <span class="dim">perhaps ' + hm(r.left) + ' (a guess)</span>' : '') +
-        '</td><td>' + pHead + '</td><td>' + dHead + '</td>' +
-        '<td style="text-align:right;white-space:nowrap" class="ltools">' + mark + tools + '</td></tr>';
+      const line = '<tr class="sum' + (fold ? ' isdone' : '') + (isOpen ? ' on' : '') + (g && g.state === 'stuck' ? ' goal-stuck' : '') + '" data-f="' + esc(r.folder) + '" title="' + (isOpen ? 'Click to close' : 'Click for the details') + '">' +
+        '<td>' + where + '</td>' +
+        '<td><button class="rowtog" type="button" aria-expanded="' + isOpen + '" aria-label="Details of ' + esc(nm) + '">' + (isOpen ? '▾' : '▸') + '</button><b title="' + esc(r.folder) + '">' + esc(nm) + '</b>' + (r.folder[0] === '/' && at ? '<div class="note" style="margin-left:18px">' + esc(at) + '</div>' : '') + '</td>' +
+        '<td class="num">' + (p.photos ? n(p.photos) + ' photos' + (p.videos ? ', ' + n(p.videos) + ' videos' : '') : p.videos || !p.media ? n(p.videos) + ' videos' : n(p.media) + ' sound files') + '</td>' +
+        '<td class="num">' + (p.videos ? gb(p.bytes) : '') + '</td><td>' + stand + '</td>' +
+        '<td style="text-align:right;white-space:nowrap" class="ltools">' + tools + '</td></tr>';
       // the details, as they were written on the row before: nothing is left out of them
       const det = isOpen ? '<tr class="det' + (fold ? ' isdone' : '') + '"><td></td><td colspan="5"><div class="detbox">' +
         '<div><h4>What is in it</h4>' + readSaid + chg + '</div>' +
         '<div><h4>1 · Previews</h4>' + px(r) + '</div>' +
         '<div><h4>2 · Descriptions</h4>' + ds(r.describe, r) + '</div></div></td></tr>' : '';
-      return line + det + (fold ? (chgList + fails).replace(/<tr>/g, '<tr class="isdone">') : chgList + fails);
+      const all = line + det + (fold ? (chgList + fails).replace(/<tr>/g, '<tr class="isdone">') : chgList + fails);
+      if (fold) { foldRows.push(all); return ''; }
+      return all;
     }).join('');
   // finished folders fold into one line; a folder that still needs something is never folded away
-  const doneLine = nFold ? '<tr class="donefold"><td colspan="6"><button class="lnk" type="button" id="doneTog" aria-expanded="' + doneOpen + '">' + (doneOpen ? '▾ ' : '▸ ') + n(nFold) + (nFold === 1 ? ' folder' : ' folders') + ' done' + (doneOpen ? '' : ': show') + '</button></td></tr>' : '';
-  $('prepTable').innerHTML = head + head2 + said + olderLine + '<table class="prep' + (doneOpen ? '' : ' folddone') + '"><tr><th>#</th><th>Folder</th><th>What is in it</th><th>1 · Previews</th><th>2 · Descriptions</th><th></th></tr>' + doneLine + body + '</table>';
-  const ps = document.getElementById('pxSaid');
-  if (ps) ps.ontoggle = function () { saidOpen = ps.open; };    // stays as you left it when the list refreshes
+  const doneLine = nFold ? '<tr class="donefold"><td colspan="6"><button class="lnk" type="button" id="doneTog" aria-expanded="' + doneOpen + '">' + (doneOpen ? '▾ ' : '▸ ') + '✓ ' + n(nFold) + (nFold === 1 ? ' folder' : ' folders') + ' done</button></td></tr>' : '';
+  $('prepTable').innerHTML = '<table class="prep' + (doneOpen ? '' : ' folddone') + '"><tr><th>#</th><th>Folder</th><th class="num">Videos</th><th class="num">Size</th><th>Time or state</th><th></th></tr>' + body + doneLine + foldRows.join('') + '</table>';
   $('prepTable').querySelectorAll('.ltools > button').forEach(function (b) { b.style.cssText = 'padding:3px 9px;font-size:12px;margin-left:4px'; });
   if ($('doneTog')) $('doneTog').onclick = function () { doneOpen = !doneOpen; drawPrepare(rows, a); };
   $('prepTable').querySelectorAll('tr.sum').forEach(function (tr) {
@@ -3530,15 +3609,6 @@ function drawPrepare(rows, a) {
   $('prepTable').querySelectorAll('details.rmenu').forEach(function (m) {
     m.ontoggle = function () { const f = m.closest('tr').dataset.f; if (m.open) { menuOpen = f; $('prepTable').querySelectorAll('details.rmenu[open]').forEach(function (o) { if (o !== m) o.open = false; }); } else if (menuOpen === f) menuOpen = ''; };
   });
-  if ($('olderGo')) $('olderGo').onclick = async function () {
-    const b = this; if (!sure(b, 'Only the ' + older.toLocaleString() + ' files described with an older version are described again, folder by folder, in their place on the list. It can take hours.', 'older')) return;
-    b.disabled = true; let done = 0;
-    for (const r of olderIn) {
-      $('olderSaid').textContent = ' Starting… ' + r.folder.split('/').pop();
-      try { const x = await (await fetch('analyze.php', { method: 'POST', body: new URLSearchParams({ action: 'again', path: r.folder }) })).json(); if (!x.error) done++; } catch (e) {}
-    }
-    $('olderSaid').textContent = ' ✓ ' + done + ' of ' + olderIn.length + (olderIn.length === 1 ? ' folder' : ' folders') + '.'; loadAnalysis();
-  };
   $('prepTable').querySelectorAll('[data-l]').forEach(function (b) {
     b.onclick = function () { listAct(b.dataset.l, b.closest('tr').dataset.f, b, ['forget', 'retry', 'start', 'remake', 'first', 'nopreview', 'again'].includes(b.dataset.l)); };
   });
