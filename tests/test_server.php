@@ -241,6 +241,14 @@ $c = json_decode(file_get_contents(web_dir() . '/prepare-plan.json'), true); $c[
 file_put_contents(web_dir() . '/prepare-plan.json', json_encode($c));
 check(prepare_plan('PARKS', true)['have'] === 0, 'but not for more than an hour: previews really removed are said');
 rename("$root/archive/PROXIES/PARKS.x", "$root/archive/PROXIES/PARKS");
+// 0.18.26: most of them gone at once is not believed either (7,085 read as 136 while the share was busy)
+$good = prepare_plan('PARKS', true); $c = json_decode(file_get_contents(web_dir() . '/prepare-plan.json'), true);
+$c['PARKS']['previews'] = 40; $c['PARKS']['have'] = 40; $c['PARKS']['at'] -= 700; unset($c['PARKS']['zero_since']);
+file_put_contents(web_dir() . '/prepare-plan.json', json_encode($c));
+check(prepare_plan('PARKS', true)['have'] === 40, 'a count where most previews vanish at once is not believed for an hour: the last one stands');
+$c = json_decode(file_get_contents(web_dir() . '/prepare-plan.json'), true); $c['PARKS']['zero_since'] -= 3700; $c['PARKS']['at'] -= 700;
+file_put_contents(web_dir() . '/prepare-plan.json', json_encode($c));
+check(prepare_plan('PARKS', true)['have'] === $good['have'], 'and after the hour what is really there is said');
 file_put_contents("$root/app/proxy-speed.tsv", "100000000\t10\tvideo chip\n300000000\t10\tvideo chip\n5\t0\tsoftware\n");
 check(abs(proxy_rate() - 20000000) < 1, 'the speed is measured from the proxies really made (bytes per second)');
 file_put_contents("$root/app/proxy-failed.tsv", "$root/archive/PARKS/day1/b.mxf\t1\tmoov atom not found\n$root/archive/PARKS/day1/a.MOV\t1\told failure\n$root/archive/OTHER/c.mov\t1\tx\n"
@@ -489,7 +497,12 @@ check($sg && !array_filter($sg, fn($w) => !preg_match('/^[\p{L}\p{N}]+$/u', is_a
 // goes on the list once, whole, never one that is on it already (or inside one, or around one), never one left out
 $rel = fn(string $l, string $f) => $f === $l || str_starts_with($f, "$l/") || str_starts_with($l, "$f/");
 @unlink("$root/app/folders-offered.json"); prepare_save(['PARKS/day1' => 1]);
-check(prepare_advance()['auto_added'] === [] && array_keys(prepare_list()) === ['PARKS/day1'], 'the drive\'s switch is off until someone turns it on: nothing is added by itself');
+// 0.18.26: the archive's switch is on until someone turns it off (the goal is the whole shelf: a department nobody
+// put on the list is part of it); a drive's is off until it is turned on
+@unlink("$root/app/prepare-auto.json");
+check(!empty(prepare_auto()['']['on']) && count(prepare_auto()) === 1, 'the archive is kept described by itself unless someone turns that off; a drive only when it is turned on');
+prepare_auto(['' => ['on' => 0, 'out' => []]]);
+check(prepare_advance()['auto_added'] === [] && array_keys(prepare_list()) === ['PARKS/day1'], 'the switch turned off: nothing is added by itself');
 @mkdir("$arch/Library/Parks", 0777, true); file_put_contents("$arch/Library/Parks/a.mov", str_repeat('z', 5000)); landed("$arch/Library/Parks/a.mov", 5000);
 @unlink("$root/app/folders-offered.json");
 prepare_auto(['' => ['on' => time(), 'out' => ['Find']]]);
@@ -507,6 +520,43 @@ check(shelf_name() === 'Library' && in_array('Library/Parks', $added, true) && !
 prepare_auto(['' => ['on' => 0, 'out' => []]]); @unlink("$root/app/folders-offered.json");
 $n = count(prepare_list());
 check(prepare_advance()['auto_added'] === [] && count(prepare_list()) === $n, 'the switch off again: nothing more is added, and what is on the list stays');
+
+// ── The goal (0.18.26, prepare.php): a folder is not done because its run ended. Two departments closed with
+// thousands of videos unmade and the page said "now" beside them for two months; footage filed into a department
+// later was never seen again. A finished folder with a gap is asked for again by itself, with patience.
+$PX = ['step' => 'done']; $DS = ['step' => 'done']; $T = 2000000000; $F = 'PARKS/day1';
+$plan = fn(int $v, int $h, int $m) => ['videos' => $v, 'have' => $h, 'media' => $m, 'from' => 'disk'];
+$was = fn(int $tries, int $missing, int $media = 10) => [$F => ['at' => $T, 'tries' => $tries, 'missing' => $missing, 'media' => $media]];
+check(prepare_goal_of($F, $PX, $DS, $plan(10, 10, 10), [], $T) === null, 'the goal: every video plays and nothing is new: nothing to do');
+$g = prepare_goal_of($F, $PX, $DS, $plan(10, 6, 10), [], $T);
+check($g && $g['state'] === 'due' && $g['missing'] === 4, 'the goal: a folder marked done with videos that have no preview is asked for again by itself');
+check(prepare_goal_of($F, ['step' => 'making'], $DS, $plan(10, 6, 10), [], $T) === null && prepare_goal_of($F, $PX, ['step' => 'describing'], $plan(10, 6, 10), [], $T) === null
+      && prepare_goal_of($F, ['step' => 'stopped'], $DS, $plan(10, 6, 10), [], $T) === null && prepare_goal_of($F, ['step' => 'away'], $DS, $plan(10, 6, 10), [], $T) === null,
+      'the goal: a folder on its way, stopped by someone, or away is left alone');
+check(prepare_goal_of($F, $PX, $DS, ['from' => 'search'] + $plan(10, 6, 10), [], $T) === null, 'the goal: nothing is concluded from a folder not read on the disk yet');
+$g1 = prepare_goal_of($F, $PX, $DS, $plan(10, 8, 10), $was(0, 4), $T + 599); $g2 = prepare_goal_of($F, $PX, $DS, $plan(10, 8, 10), $was(0, 4), $T + 600);
+check($g1['state'] === 'later' && $g2['state'] === 'due' && $g2['tries'] === 0, 'the goal: the last run made some: it carries on ten minutes later, not in a loop');
+$waits = [3600, 86400, 604800];
+foreach ($waits as $i => $w) {
+    $a = prepare_goal_of($F, $PX, $DS, $plan(10, 6, 10), $was($i, 4), $T + $w - 1); $b = prepare_goal_of($F, $PX, $DS, $plan(10, 6, 10), $was($i, 4), $T + $w);
+    check($a['state'] === 'later' && $a['next'] === $T + $w && $b['state'] === 'due' && $b['tries'] === $i + 1, 'the goal: a run that made nothing new is followed ' . ['an hour', 'a day', 'a week'][$i] . ' later');
+}
+$g = prepare_goal_of($F, $PX, $DS, $plan(10, 6, 10), $was(3, 4), $T + 90 * 86400);
+check($g['state'] === 'stuck' && $g['missing'] === 4, 'the goal: after that the folder is left, and said to need a person: never tried for ever');
+$g = prepare_goal_of($F, $PX, $DS, $plan(12, 8, 12), $was(3, 4), $T + 700);
+check($g['state'] === 'due' && $g['new'] === 2 && $g['tries'] === 0, 'the goal: footage filed into a folder later starts it afresh, even one that was left');
+// asked again: the list's own date moves, as Try again does, and what was asked is kept; at its goal, forgotten
+prepare_save([$F => 5, 'Find' => 6]); prepare_goal(['Find' => ['at' => 1, 'tries' => 2, 'missing' => 1, 'media' => 1]]);
+$did = prepare_goal_fill([
+    ['folder' => $F, 'plan' => $plan(10, 6, 10), 'proxies' => $PX, 'describe' => $DS, 'goal' => ['state' => 'due', 'missing' => 4, 'new' => 0, 'tries' => 1, 'next' => 0]],
+    ['folder' => 'Find', 'plan' => $plan(3, 3, 3), 'proxies' => $PX, 'describe' => $DS, 'goal' => null]]);
+$l = prepare_list(); $gs = prepare_goal();
+check($did === [$F] && $l[$F] >= time() - 5 && $l['Find'] === 6 && $gs[$F]['tries'] === 1 && $gs[$F]['missing'] === 4 && !isset($gs['Find']),
+      'the goal: a folder that is due goes back on the list as if Try again were pressed; one at its goal is forgotten');
+check(prepare_goal_fill([['folder' => $F, 'plan' => $plan(10, 6, 10), 'proxies' => $PX, 'describe' => $DS, 'goal' => ['state' => 'later', 'missing' => 4, 'new' => 0, 'tries' => 2, 'next' => time() + 99]],
+                         ['folder' => $F, 'plan' => $plan(10, 6, 10), 'proxies' => $PX, 'describe' => $DS, 'goal' => ['state' => 'stuck', 'missing' => 4, 'new' => 0, 'tries' => 3, 'next' => 0]]]) === [],
+      'the goal: a folder waiting for its next try, or left, is not asked for');
+prepare_goal([]);
 
 // ── People: groups of faces from the helper, and a person's say over them (people.php) ──
 require_once web_dir() . "/db/people.php"; require_once web_dir() . "/db/auth.php";

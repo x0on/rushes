@@ -24,7 +24,10 @@ A promise is not taken away by taking its check away: changing a line here is a 
 
 ## Drives
 
-- A drive is kept playable and described from its own card: one switch, off until someone turns it on. — `tests/test_server.php`: “switch is off until someone turns it on”
+- The archive is kept playable and described by itself unless someone turns that off; a drive only when its switch is turned on. — `tests/test_server.php`: “the archive is kept described by itself unless someone turns that off”
+- A folder is not done because its run ended: one with videos that have no preview is asked for again by itself. — `tests/test_server.php`: “a folder marked done with videos that have no preview is asked for again by itself”
+- Rushes never tries for ever: an hour, a day, a week, then the folder is left and said to need a person. — `tests/test_server.php`: “after that the folder is left, and said to need a person”
+- Footage filed into a folder that was already done is taken up. — `tests/test_server.php`: “footage filed into a folder later starts it afresh”
 - The switch puts every folder with videos on the list once, never one that is on it already or was left out. — `tests/test_server.php`: “the switch on: folders go on the list whole”
 - The switch passes by footage that is waiting to be filed. — `tests/test_server.php`: “the switch on: footage waiting to be filed is passed by”
 - Nothing is taken away in the version that brings its replacement: Describe stays while the drive's page learns to do its work. — `tests/test_folders_offered.sh`: “Choose folder… walks the offered folders by clicking”

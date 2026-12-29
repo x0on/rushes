@@ -599,7 +599,8 @@ $happening = (function () use ($WEB, $running, $running_said, $progress, $mac, $
         $fs = $q . ' folder' . ($q === 1 ? '' : 's') . ' waiting';
         if ($q && !empty($c['describe_paused'])) $h[] = $one('describe', 'Describing is off', $fs . ' · switch Describe footage on, in Overview', null, '/db/admin.php#overview');
         elseif ($q && $day) $h[] = $one('describe', 'Describing waits for the night', $fs . ' · starts at 10 pm', null, '/db/admin.php#describe');
-        elseif ($q) $h[] = $one('describe', 'Describing', $q . ' folder' . ($q === 1 ? '' : 's') . ' with previews ready · starts beside any copying', null, '/db/admin.php#describe');
+        // not "Describing": nothing is being described at this moment (0.18.26; it said so for days while the helper was idle)
+        elseif ($q) $h[] = $one('describe', 'Waiting to describe', $q . ' folder' . ($q === 1 ? '' : 's') . ' with previews ready · next in line for the helper', null, '/db/admin.php#describe');
     }
     // 4. the helper's copying and checking
     $ph = $mac && !$mac_stale ? ($mac['phase'] ?? '') : '';
@@ -615,6 +616,18 @@ echo json_encode([
     'happening' => $happening,
     'drives_in' => $drives_in, 'drives_other' => $drives_other, 'helper_seen' => (int)($hv['at'] ?? 0),
     'in_place' => (settings()['organise']['shape'] ?? '') === 'in_place',
+    // the goal of the Describe list (prepare.php, 0.18.26): how far the videos on it are from all playing, and how
+    // many folders Rushes has left because nothing more could be made (those need a person). The side menu's mark.
+    'goal' => (function () {
+        require_once __DIR__ . '/prepare.php';
+        $g = ['videos' => 0, 'have' => 0, 'stuck' => 0, 'folders' => 0];
+        foreach (prepare_table(false) as $r) {
+            if (in_array($r['proxies']['step'], ['skipped', 'gone'], true)) continue;      // described from the originals; moved away
+            $g['folders']++; $g['videos'] += (int)$r['plan']['videos']; $g['have'] += min((int)$r['plan']['have'], (int)$r['plan']['videos']);
+            if (($r['goal']['state'] ?? '') === 'stuck') $g['stuck']++;
+        }
+        return $g;
+    })(),
     'can_make_archive' => helper_mode() !== 'external', 'can_preview_drives' => can_preview_drives(), 'archive_name' => settings()['archive']['label'] ?? basename(archive_dir()), 'archive_root' => rtrim(archive_dir(), '/'),
     'repeats'  => $repeats,
     'backup'   => backup_said(),

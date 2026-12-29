@@ -174,6 +174,23 @@ class BringIn(unittest.TestCase):
         self.assertIn("b.dataset.go === which && !(dctx && ['transfers', 'duplicates', 'cache'].includes(which))", read("db", "admin.php"))
 
 
+class TheGoal(unittest.TestCase):
+    """The Describe page says what is true (0.18.26). "now" stood beside the first folder in line whether or not
+    anything ran: for two months beside 4,570 videos nobody was making."""
+    def test_now_only_while_something_is_made_or_described(self):
+        js = read("db", "admin.php")
+        self.assertNotIn("busy(r) || place === 1 ? '<span class=\"busy\">now</span>'", js, "the first in line is not 'now' by its place")
+        self.assertIn("r.proxies.step === 'making' || r.describe.step === 'describing' ? '<span class=\"busy\">now</span>'", js)
+        self.assertIn("g.state === 'stuck' ? '<span class=\"goal-need\">needs you</span>'", js, "a folder Rushes has left stands out")
+        self.assertIn("goal-stuck", js)
+
+    def test_the_top_bar_does_not_say_describing_when_nothing_is(self):
+        self.assertNotIn("$one('describe', 'Describing', $q", read("db", "state.php"))
+
+    def test_a_date_in_the_future_is_not_still_arriving(self):
+        self.assertIn("if 0 <= time.time() - os.path.getmtime(src) < RECENT:", read("runner.py"))
+
+
 class Players(unittest.TestCase):
     """Search plays one video at a time. A player taken off the page still playing plays on unseen: sound over
     sound, and its shots written into the description of whatever is shown (0.13.58 and before)."""

@@ -3,6 +3,21 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.26
+
+A goal, not a to-do list: Rushes finishes what it started, and says what it could not.
+
+- **The fault.** Two departments were marked done in the autumn with thousands of videos that had no preview (the share dropped during the run; that part was fixed in 0.13.58), and nothing ever took them up again. Footage filed into a department later, like a shoot brought in this month, was never made playable or described. The page said "now" beside them the whole time.
+- **Each folder on the Describe list has a goal:** every video plays and is described. Once a minute Rushes measures the gap, and a finished folder that is short of it is asked for again by itself. Try again is no longer needed for that.
+- **New footage in a department already done is taken up** within minutes of Search seeing it.
+- **Patient, never for ever.** After a run that made nothing new, the next is an hour later, then a day, then a week. After that the folder is left, and its row says **needs you**, with how many videos have no preview and why.
+- **The whole shelf is the goal.** The archive's "Playable and described" switch is now on unless you turn it off, so a department nobody put on the list goes on it by itself. A drive kept where it is stays off until you switch it on.
+- **The page says what is true.** "now" only while something is being made or described; "next", "waits" (with the date of the next try) and "needs you" for the rest. The top bar says "Waiting to describe" when nothing is being described.
+- **Not finished**, on top of Overview: what was started and left part-way, each with one button: a server brought in and not filed yet (named, with how many files wait), folders the list had to leave, a late backup.
+- **What needs you stands out:** amber pills in the side menu and an amber row or panel on the pages. Describe has a mark too: a tick at the goal, a percentage on the way, amber only for folders Rushes had to leave.
+- A video with a date in the future (a camera's clock set wrong) is no longer "still arriving" on every run.
+- A folder's count of previews no longer drops for a moment while the share is busy (7,085 read as 136 during a long run): a count where most vanish at once is not believed for an hour.
+
 ## 0.18.25
 
 Bring in, as one page.

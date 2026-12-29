@@ -59,7 +59,8 @@ function drive_levels(string $root, string $in = '', bool $fresh = false): array
         if ($isArch && $in === '') {
             $one['is'] = archive_folder_is($x['seg']);
             if ($one['is'] === 'own') continue;                    // proxies, the bin, Rushes' records: not footage
-            if ($one['is'] === 'waiting' && isset($t['wait'])) { $t['wait']['n'] += $one['n']; $t['wait']['b'] += $one['b']; }
+            if ($one['is'] === 'waiting' && isset($t['wait'])) { $t['wait']['n'] += $one['n']; $t['wait']['b'] += $one['b'];
+                                                                 $t['wait']['from'][] = ['name' => (string)$x['seg'], 'n' => $one['n']]; }   // which ones (Overview: Not finished)
         }
         $one['i'] = (int)$x['i']; $one['id'] = (int)$x['idd']; $t['i'] += $one['i']; $t['id'] += $one['id'];
         foreach (['n', 'b', 'v', 'p', 'd'] as $k) $t[$k] += $one[$k];
@@ -80,6 +81,7 @@ function drive_levels(string $root, string $in = '', bool $fresh = false): array
             if ($f === '' || strpbrk($f[0], '_@.#') !== false || $f === 'Projects' || dept_of_folder($f) !== null
                 || in_array(strtolower($f), $names, true) || in_array(strtolower($f), $keep, true)) continue;
             $t['wait']['n'] += (int)$x['n']; $t['wait']['b'] += (int)$x['b'];
+            $t['wait']['from'][] = ['name' => $f, 'n' => (int)$x['n']];
         }
     }
     $out = ['for' => $for, 'at' => time(), 'root' => $root, 'in' => $in, 'total' => $t, 'folders' => $folders];

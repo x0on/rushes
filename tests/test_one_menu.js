@@ -44,6 +44,13 @@ ok(!/<nav/.test(el('bar').innerHTML) && /T7/.test(el('bar').innerHTML) && /Copy/
 window.railGo(null);
 ok(line(el('railDrives').innerHTML, 'Copy<'), 'and it stays open when you go to a page that is no drive\'s');
 
+// Describe's mark (0.18.26): the distance to the goal. A tick at it, a percentage on the way (Rushes is working:
+// nothing to do), amber only for folders Rushes has left, which need a person
+const goal = g => { const s = state(0, 0, null); s.goal = g; draw(s); return el('railGoal').innerHTML; };
+ok(/rmk-ok/.test(goal({ videos: 10, have: 10, stuck: 0, folders: 2 })), 'Describe: every video on the list plays: a green tick');
+ok(/rmk-way[^>]*>50%</.test(goal({ videos: 10, have: 5, stuck: 0, folders: 2 })) && !/rmk-need/.test(el('railGoal').innerHTML), 'Describe: on its way: a percentage, not amber (Rushes is making the rest by itself)');
+ok(/rmk-need[^>]*>2</.test(goal({ videos: 10, have: 5, stuck: 2, folders: 2 })), 'Describe: folders Rushes has left need a person: amber, with how many');
+
 // Show in Finder is one thing, in head.php, used by every page that offers it
 const all = ['db/find.php', 'db/admin.php'].map(f => fs.readFileSync(app + f, 'utf8'));
 ok(all.every(s => !/op: 'reveal'/.test(s) && /showInFinder\(/.test(s)), 'Search and Manage show a file or folder in Finder through the one in head.php');
