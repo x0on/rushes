@@ -40,6 +40,8 @@ if ($busy) $result['video'] = 'busy: the last look at VIDEO has not finished';
 if ($video) try { $result['analysis'] = analysis_import(); } catch (Throwable $e) { $result['analysis'] = ['error' => $e->getMessage()]; }
 // Proxies made since last time: what each original is, into the media ledger.
 if ($web) try { $result['media'] = media_import(); } catch (Throwable $e) { $result['media'] = ['error' => $e->getMessage()]; }
+// Search's indexes (fast.php): what is not in them yet, twenty seconds of it a minute.
+if ($web) try { $result['fast'] = fast_build(); } catch (Throwable $e) { $result['fast'] = ['error' => $e->getMessage()]; }
 // Folders being prepared: start the next proxies, or queue the next describing.
 if ($video) try { $result['prepare'] = prepare_advance(); } catch (Throwable $e) { $result['prepare'] = ['error' => $e->getMessage()]; }
 // Once a day: the database checked, and a good one copied (HOW-IT-WORKS.md → Rushes' own backups).

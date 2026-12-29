@@ -209,7 +209,11 @@ class Players(unittest.TestCase):
         self.assertIn("if (e.target.closest('video')) return;", js, "a click on the player's controls picks nothing and starts nothing")
         self.assertIn("function playTile(el)", js); self.assertIn("let PROPS = false;", js, "the panel is shut until Properties is asked for")
         self.assertIn('data-do="props"', js, "right-click offers Properties"); self.assertIn('data-act="info"', js, "and so does the i on a tile")
-        self.assertNotIn("show 200 more", js); self.assertIn("function pager()", js, "pages, not a longer and longer page")
+        # 0.18.27: the results go on as they are scrolled (numbered pages before); the next part is added under what is
+        # there, so nothing playing stops and nothing picked is lost, and a failure waits for Try again
+        body = js[js.index("async function nextPage()"):js.index("let footSeen")]
+        self.assertNotIn("function pager()", js); self.assertNotIn("draw()", body); self.assertNotIn("clearSel()", body)
+        self.assertIn("new IntersectionObserver", js); self.assertIn("if (bad) { f.querySelector('button').onclick", js, "after a failure nothing is asked again by itself")
 
 
 class PremierePanel(unittest.TestCase):

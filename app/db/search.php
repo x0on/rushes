@@ -32,7 +32,7 @@ if (meta_get('label_rules', '') !== LABEL_RULES) labels_refresh();
 
 // shots=<fingerprint>: every shot of one video, for the panel and the big view
 if (preg_match('/^[0-9a-f]{24}$/', (string)($_GET['shots'] ?? ''))) {
-    echo json_encode(['shots' => analysis_shots($_GET['shots'])], JSON_UNESCAPED_SLASHES); exit;
+    echo json_encode(['shots' => analysis_shots($_GET['shots'])], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE); exit;
 }
 // facets=1: what the Filters panel can offer from this archive: its years, and the moods the AI used most
 if (!empty($_GET['facets'])) {
@@ -74,13 +74,9 @@ $where = []; $args = [];
 // file itself names (a search for "FX6" or "A001"). ESCAPE goes on every LIKE, so
 // a search for "50%" or "a_b" looks for those characters rather than acting
 // as a wildcard.
-foreach (preg_split('/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY) as $word) {
-    // the camera and reel are looked up once in the media ledger (a small table), not joined to every file:
-    // with "OR media.camera LIKE" in the same condition, each of the catalogue's rows waited for its media row
-    $where[] = "(files.path LIKE ? ESCAPE '\\' OR files.id IN (SELECT file_id FROM media WHERE camera LIKE ? ESCAPE '\\' OR reel LIKE ? ESCAPE '\\'))";
-    $like = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\%', '\_'], $word) . '%';
-    array_push($args, $like, $like, $like);
-}
+// The camera and reel are looked up once in the media ledger (a small table), not joined to every file:
+// with "OR media.camera LIKE" in the same condition, each of the catalogue's rows waited for its media row.
+[$where, $args] = name_hits(preg_split('/\s+/', $q, -1, PREG_SPLIT_NO_EMPTY));     // fast.php: looked up, not read through
 $words = count($where); $wargs = count($args);     // the conditions after these are filters: moments obey them too
 // +kind: not by the kind index (a quarter of the catalogue fetched out of order is slower than reading it through)
 if ($kind !== '' && $kind !== 'all') { $where[] = '+kind = ?'; $args[] = $kind; }
@@ -164,6 +160,10 @@ if ($in !== '') {
 $nothing = $where === [];
 // A cache (an app's previews and renders, rebuilt by itself: labels.php) is not footage: never part of Search
 if (!$nothing) $where[] = "NOT EXISTS (SELECT 1 FROM labels c WHERE c.path = files.path AND c.label = 'cache')";   // asked per file by its path (indexed): NOT IN made the whole list of cache files again each time it ran
+// With a word the index of paths knows (fast.php), the few files it gives are where the search starts, and the
+// filters are asked of those: the + keeps SQLite from starting at a filter's list instead (a mood is on 80,000 videos)
+if (strpos(implode(' ', array_slice($where, 0, $words)), 'files_fast') !== false)
+    foreach ($where as $i => $w) if ($i >= $words) $where[$i] = preg_replace('/^(NOT )?files\.path IN \(/', '$1+files.path IN (', $w);
 $sql = $where ? ' WHERE ' . implode(' AND ', $where) : '';
 // Sort by: as found (the folder order for files, best match first for videos), newest, oldest, largest, longest, name
 $sort  = (string)($_GET['sort'] ?? '');
@@ -198,9 +198,12 @@ if ($only !== 'videos') {
     $typed = preg_split('/\s+/', mb_strtolower($q), -1, PREG_SPLIT_NO_EMPTY);
     if (($_GET['byname'] ?? '') === '1' && $typed) {
         analysis_init();
-        $fsql .= ($fsql ? ' AND ' : ' WHERE ') . 'NOT (' . implode(' AND ', array_fill(0, count($typed),
-            "EXISTS (SELECT 1 FROM moments m WHERE m.path = files.path AND m.kind != 'failed' AND wmatch(m.hay, ?))")) . ')';
-        foreach ($typed as $w) $fargs[] = word_pattern($w);
+        // the + keeps SQLite on the file's own moments (by its path): without it, it walked every moment the word is
+        // in, again for each file (84 seconds for one search of a pretend archive as large as a real one)
+        $said = array_map(fn($w) => word_hit($w, 'm'), $typed);
+        $fsql .= ($fsql ? ' AND ' : ' WHERE ') . 'NOT (' . implode(' AND ', array_map(fn($h) =>
+            "EXISTS (SELECT 1 FROM moments m WHERE m.path = files.path AND m.kind != 'failed' AND +$h[0])", $said)) . ')';
+        array_push($fargs, ...array_column($said, 1));
     }
     // the rows
     $st = $db->prepare("SELECT files.path, name, ext, kind, bytes, year, event, dept,
@@ -337,4 +340,4 @@ echo json_encode([
     'ms'       => round((microtime(true) - $t0) * 1000, 1),
     'indexed'  => (int)meta_get('files_imported', '0'),
     'imported' => (int)meta_get('imported_at', '0'),
-], JSON_UNESCAPED_SLASHES);
+], JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);      // one name in a broken encoding never empties the whole answer
