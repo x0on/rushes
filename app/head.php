@@ -151,6 +151,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
     // Back up, once one is set: late (a nightly one with no good run for two days) wants you, else it is fine
     var bk = arch && s && s.backup;
     t.push(['copy', arch ? 'Back up' : 'Copy', '/db/admin.php#copy=' + r, bk && bk.late ? 1 : 0].concat(bk ? ['backup is late', '!'] : []));
+    if (!arch && s && s.in_place) t[t.length - 1][1] = 'Bring in';      // drives left on their own: their folders are brought in (0.18.25)
     return t;
   };
   // the drives Rushes covers; the archive always among them (a helper that has not said which drives it sees yet,
@@ -264,7 +265,7 @@ if (/iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (/Mac/.test(navigat
   <h2>Manage</h2>
   <?= $m('Overview', '/db/admin.php#overview', 'overview') ?>
   <h2>Transfer</h2>
-  <?= $m('Copying', '/db/admin.php#transfers', 'transfers') ?><?= $m('Reorganize', '/structure.php#filein') ?><?= $m('Tidy up', '/structure.php#tidy') ?><?= $m('Rescue', '/rescue.php') ?>
+  <?= $m((settings()['organise']['shape'] ?? '') === 'in_place' ? 'Bring in' : 'Copying', '/db/admin.php#transfers', 'transfers') ?><?= $m('Reorganize', '/structure.php#filein') ?><?= $m('Tidy up', '/structure.php#tidy') ?><?= $m('Rescue', '/rescue.php') ?>
   <?= $m('Duplicates', '/db/admin.php#duplicates', 'duplicates') ?><?= $m('Cache', '/db/admin.php#cache', 'cache') ?>
   <h2>Footage</h2>
   <?= $m('Describe', '/db/admin.php#describe', 'describe') ?><?= $m("Editors' projects", '/db/admin.php#projects', 'projects') ?>

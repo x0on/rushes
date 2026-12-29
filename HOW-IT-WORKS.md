@@ -566,14 +566,28 @@ in through Ingest, not here.
 
 #### Folders of a drive kept where it is: Bring in (0.18.5)
 
-A drive in Rushes that stays where it is (a USB drive of jobs) has no From → To: on its page, **Copy** is **Bring
-folders into the archive**. Three boxes (0.18.7; before, ticks, a drag and proposals at once): in the middle, one
-level of the drive from the catalogue (`db/tidy.php ?bring=<folder>`); a click on a folder puts it in **What to
-copy**, on the left, with the year Rushes proposes (the year in its name, or the latest its files were worked on: project files first,
-read from the drive; 0.18.8, before it was the earliest, which a camera with no clock set sent years back), which
-can be changed; on the right, **Where it goes**: one department, chosen from the list (first, marked "suggested",
-the one `dept_guess()` gives most of the chosen folders). **+ Another department** sets the pair aside in a line
-under the boxes and empties them, so several departments can be asked for at once, each with its own folders.
+**Bring in** is one page (0.18.25; three boxes from 0.18.7 to 0.18.24). Where Setup says drives are left on
+their own it is the line **Bring in** under Across all drives, and each drive's own line; where drives are copied
+in whole that line stays **Copying** (From → To, above) and Bring in is a kept drive's own line.
+
+- **From** lists every drive, server and folder of photos Rushes sees, whatever Setup says of it (`state.php`
+  `drives_in`, `drives_other`); a card is listed greyed, pointing to Ingest. Before 0.18.25, where drives are left
+  on their own, From → To offered only the archive, and **Bring in…** on a drive Rushes only saw opened a page
+  that could not show it.
+- A drive that is not in Search yet cannot show its folders (they are read from Search, not from the drive): the
+  page says so and offers **Add to Search** (`backup.php action=source how=in_place`: kept where it is, nothing
+  copied or moved); its folders appear once Rushes has read it.
+- Under From, one level of the drive from the catalogue (`db/tidy.php ?bring=<folder>`), a row a folder: a tick,
+  its name, files and size, **Open** (to bring only some of what is in it), and where it will go: the department
+  Rushes proposes (`bring_dept()`; "choose…" when its name says none) and the year (the year in its name, or the
+  latest its files were worked on: project files first, read from the drive; 0.18.8, before it was the earliest,
+  which a camera with no clock set sent years back). Both can be changed, and choosing either ticks the row.
+  Each row has its own department, so folders for several departments go in one Copy.
+- Amber only where a ticked row still needs a department or a year; the status line counts the ticked folders,
+  their size and the room the archive has, and Copy stays grey until nothing is missing.
+- Folders asked for before are folded into one green line, so nothing is brought in twice by mistake.
+- Ticks are kept while folders are opened; choosing another drive under From starts again.
+
 A folder keeps its own name in the archive. **Copy** (`POST bring=1 picks=…`)
 checks each again (a folder of a drive in Rushes, a department of the plan, a year, a name fit for a folder) and
 asks the helper with the line a card's Ingest uses: `ingest <folder> <archive>/<department>/<year>/<name>`
