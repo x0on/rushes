@@ -20,8 +20,9 @@ A promise is not taken away by taking its check away: changing a line here is a 
 
 ## Describe
 
-- A folder is added by clicking, never only by typing. — `tests/test_folders_offered.sh`: “Choose folder… walks the offered folders by clicking”
-- The buttons for folders not on the list are never covered by the box's suggestions. — `tests/test_folders_offered.sh`: “Not on the list yet: above the box”
+- A folder is added by clicking, never only by typing. — `tests/test_folders_offered.sh`: “+ Add folder walks the offered folders by clicking”
+- A folder left out on purpose is not brought up again for a month. — `tests/test_folders_offered.sh`: “Not now: left alone for a month, then said again”
+- A row's buttons act on that row's folder. — `tests/test_describe_page.js`: “every row knows its folder: its buttons act on it”
 - The page and the runner count what could not be made the same way. — `tests/test_server.php`: “the page counts what could not be made the way the runner does”
 
 ## Drives
@@ -32,7 +33,7 @@ A promise is not taken away by taking its check away: changing a line here is a 
 - Footage filed into a folder that was already done is taken up. — `tests/test_server.php`: “footage filed into a folder later starts it afresh”
 - The switch puts every folder with videos on the list once, never one that is on it already or was left out. — `tests/test_server.php`: “the switch on: folders go on the list whole”
 - The switch passes by footage that is waiting to be filed. — `tests/test_server.php`: “the switch on: footage waiting to be filed is passed by”
-- Nothing is taken away in the version that brings its replacement: Describe stays while the drive's page learns to do its work. — `tests/test_folders_offered.sh`: “Choose folder… walks the offered folders by clicking”
+- Nothing is taken away in the version that brings its replacement: Describe stays while the drive's page learns to do its work. — `tests/test_folders_offered.sh`: “+ Add folder walks the offered folders by clicking”
 
 ## Previews and describing
 

@@ -2159,6 +2159,12 @@ with one button for every folder that has such files. The two tests are under Ad
 From and To, the kind chosen explained under them. Editors' projects says its relinking in one line, the rest
 behind the ⓘ.
 
+Since 0.18.29 the top of Describe says what is worked on, how far it is and the day its previews are ready
+(`drawTop`), then, in one amber line that opens, what needs a person (`prepNeeds`: one sentence for each kind, over
+every folder; what Rushes tries again by itself is not among them). Folders not on the list are one of those
+sentences; Not now leaves them out for a month (`prepare-notnow.json`). + Add folder is one window (`drawAdd`). The
+list under it is one line a folder, with no marks. Before that:
+
 Since 0.15.11 a folder on Describe is one line: a figure and a bar for each step, and one mark (⚠ and a count)
 for what needs a look. A click on the row opens what was written on it before (the sentences, see why, when it
 was checked on the disk). A problem is never hidden, only its explanation; "✓ done" is said only when nothing is left.

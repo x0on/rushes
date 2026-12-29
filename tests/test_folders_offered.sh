@@ -41,37 +41,36 @@ assert not any(k.startswith(("PROXIES", "_rushes")) for k in f), "Rushes own fol
 assert f[d + "/Gala"]["videos"] == 1 and f[d + "/Gala/Cam A"]["on"] == "", "a kept drive: by its full path"
 ' && ok "the folders offered: counted from Search, marked on the list or not, Rushes' own left out" || no "folders: $F"
 P=$(cat "$W/db/admin.php")
-# A folder is added by clicking, never only by typing (0.13.58: the button came back, walking the same list; what
-# went for good is the Mac's own folder window, which read a whole folder over the network first)
-case "$P" in *webkitdirectory*) no "the Mac's folder window is gone" ;; *'id="prepChoose"'*data-pick*) ok "Choose folder… walks the offered folders by clicking, without the Mac's window" ;; *) no "no way to add a folder by clicking" ;; esac
-case "$P" in *'list="prepFolders"'*) ok "and the box still offers them as you type" ;; *) no "admin box" ;; esac
-# the buttons for folders not on the list sit above the box, where the box's own suggestions cannot cover them
-[ "$(printf '%s' "$P" | grep -n 'id="prepMissing"' | cut -d: -f1 | head -1)" -lt "$(printf '%s' "$P" | grep -n 'id="prepPath"' | cut -d: -f1 | head -1)" ] && ok "Not on the list yet: above the box" || no "prepMissing is under the box"
+# A folder is added by clicking, never only by typing (0.13.58), in one window (0.18.29: quick buttons, a chooser and
+# a box to type in stood side by side); what went for good is the Mac's own folder window, which read a whole folder first
+case "$P" in *webkitdirectory*) no "the Mac's folder window is gone" ;; *'id="prepChoose"'*'data-add="'*) ok "+ Add folder walks the offered folders by clicking, without the Mac's window" ;; *) no "no way to add a folder by clicking" ;; esac
+case "$P" in *'id="prepPath"'*|*'id="prepMissing"'*) no "a second way to add a folder" ;; *'id="adFind"'*) ok "and finds one by its name, in the same window" ;; *) no "no Find" ;; esac
+# Not now: a folder left alone on purpose is not named among what needs a person, for a month; still offered
+curl -s -d pass=rushes -d action=notnow --data-urlencode "path=VIDEOS/Picnic Shelter" "$U/db/analyze.php" | grep -q '"ok":"notnow"' || no "notnow"
+curl -s -d pass=rushes -d action=notnow --data-urlencode "path=../etc" "$U/db/analyze.php" | grep -q error || no "notnow takes only a folder it offers"
+curl -s -G -d pass=rushes -d folders=1 "$U/db/analyze.php" | python3 -c '
+import json, sys
+f = {x["folder"]: x for x in json.load(sys.stdin)["folders"]}
+assert f["VIDEOS/Picnic Shelter"]["later"] and f["VIDEOS/Picnic Shelter"]["on"] == "" and not f["VIDEOS/Harbor Office"]["later"], f' || no "later"
+python3 - "$W/prepare-notnow.json" <<'PY'
+import json, sys, time
+t = json.load(open(sys.argv[1]))["VIDEOS/Picnic Shelter"]; assert 29 * 86400 < t - time.time() < 31 * 86400
+json.dump({"VIDEOS/Picnic Shelter": int(time.time()) - 5}, open(sys.argv[1], "w"))
+PY
+curl -s -G -d pass=rushes -d folders=1 "$U/db/analyze.php" | grep -q '"later":true' && no "said again after a month" || ok "Not now: left alone for a month, then said again"
 # The "not on the list yet" row: the page's own code, run on two layouts (this archive, and one with no VIDEOS level)
 cat > "$R/row.js" <<'JS'
-const fs = require('fs');
-const src = fs.readFileSync(process.argv[2], 'utf8');
-const a = src.indexOf('async function prepFolders()'), b = src.indexOf('\nprepFolders();', a);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'})[c]);
-async function row(folders) {
-  const el = {}; const $ = id => (el[id] = el[id] || { innerHTML: '', textContent: '', querySelectorAll: () => [] });
-  const fetch = async () => ({ json: async () => ({ folders }) });
-  eval(src.slice(a, b) + '\n; prepFolders_ = prepFolders;'); await prepFolders_();
-  return el.prepMissing.innerHTML.replace(/<span class="dim">[^<]*<\/span>/g, '').replace(/<[^>]+>/g, '|').replace(/\|+/g, '|');
-}
-var prepFolders_;
-(async () => {
-  const mine = JSON.parse(process.argv[3]).folders;
-  const r1 = await row(mine);
-  if (!/Harbor Office/.test(r1) || !/Picnic Shelter/.test(r1) || /Meadow Park/.test(r1) || /\|VIDEOS \|/.test(r1)) throw new Error('row: ' + r1);
-  const flat = [ {folder: 'Harbor', videos: 9, on: 'part'}, {folder: 'Harbor/2023', videos: 4, on: ''}, {folder: 'Harbor/2024', videos: 5, on: 'yes'},
-                 {folder: 'Parks', videos: 3, on: ''}, {folder: 'Parks/2024', videos: 3, on: ''} ];
-  const r2 = await row(flat);
-  if (r2 !== 'Not on the list yet: |2023 |Parks |') throw new Error('flat row: ' + r2);
-  const r3 = await row(flat.map(x => Object.assign({}, x, { on: 'yes' })));
-  if (!/Every folder/.test(r3)) throw new Error('all: ' + r3);
-  console.log('ok');
-})().catch(e => { console.error(e.message); process.exit(1); });
+const src = require('fs').readFileSync(process.argv[2], 'utf8');
+const a = src.indexOf('const upOf ='), b = src.indexOf('\nasync function prepFolders()', a);
+const split = new Function(src.slice(a, b) + '; return prepSplit;')();
+const row = f => split(f).off.map(x => x.folder).join('|');
+const r1 = row(JSON.parse(process.argv[3]).folders);
+if (r1 !== 'VIDEOS/Harbor Office|VIDEOS/Picnic Shelter') throw new Error('row: ' + r1);
+const flat = [ {folder: 'Harbor', videos: 9, on: 'part'}, {folder: 'Harbor/2023', videos: 4, on: ''}, {folder: 'Harbor/2024', videos: 5, on: 'yes'},
+               {folder: 'Parks', videos: 3, on: ''}, {folder: 'Parks/2024', videos: 3, on: ''} ];
+if (row(flat) !== 'Harbor/2023|Parks') throw new Error('flat row: ' + row(flat));
+if (row(flat.map(x => Object.assign({}, x, { on: 'yes' }))) !== '') throw new Error('all');
+console.log('ok');
 JS
 O=$(node "$R/row.js" "$W/db/admin.php" "$F" 2>&1)
-[ "$O" = ok ] && ok "the not-on-the-list row: a partly listed folder looked into, never a row of 2024s, all listed said" || no "row: $O"
+[ "$O" = ok ] && ok "what is not on the list: a partly listed folder looked into, never a row of 2024s, nothing when all are" || no "row: $O"

@@ -564,6 +564,14 @@ function prepare_nopreview(?string $set = null, bool $on = true): array {
     return $r;
 }
 
+// Folders someone said Not now to (0.18.29): folder => said again from then on, a month later.
+function prepare_notnow(?string $set = null): array {
+    $f = web_dir() . '/prepare-notnow.json';
+    $r = array_filter(json_decode((string)@file_get_contents($f), true) ?: [], fn($t) => $t > time());
+    if ($set !== null) { $r[$set] = time() + 30 * 86400; if (@file_put_contents($f, json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) === false) return []; }
+    return $r;
+}
+
 // Folders whose proxies were stopped for one started first (analyze.php action=first): they carry on
 // by themselves, in their place, instead of waiting for Try again.
 function prepare_resume(?string $add = null, bool $on = true): array {

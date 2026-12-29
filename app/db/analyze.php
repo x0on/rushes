@@ -27,6 +27,7 @@ require_once __DIR__ . '/prepare.php';      // folders_offered(): the folders th
 if (isset($_GET['folders'])) {
     require_once __DIR__ . '/prepare.php';
     $listed = array_map('strval', array_keys(prepare_list()));
+    $notnow = prepare_notnow(); $leftout = (array)(prepare_auto()['']['out'] ?? []);
     $out = [];
     foreach (folders_offered() as $f) {
         $on = '';
@@ -34,7 +35,9 @@ if (isset($_GET['folders'])) {
             if ($l === $f['folder'] || str_starts_with($f['folder'], "$l/")) { $on = 'yes'; break; }
             if (str_starts_with($l, $f['folder'] . '/')) $on = 'part';
         }
-        $out[] = $f + ['on' => $on];
+        // left alone on purpose: Not now (for a month), or left out of the archive's switch
+        $later = ($notnow[$f['folder']] ?? 0) > time() || in_array($f['folder'], $leftout, true);
+        $out[] = $f + ['on' => $on, 'later' => $later];
     }
     out(['folders' => $out]);
 }
@@ -194,6 +197,12 @@ QUERY=
         }
         prepare_advance();
         out(['ok' => $_POST['action'], 'folder' => $rel]);
+    }
+    // Not now (0.18.29): a folder not on the list is not named among what needs a person for a month
+    if (($_POST['action'] ?? '') === 'notnow') {
+        if (!in_array($rel, array_column(folders_offered(), 'folder'), true)) bail(400, 'Pick a folder.');
+        if (!prepare_notnow($rel)) bail(500, 'Could not save — is the web folder writable?');
+        out(['ok' => 'notnow', 'folder' => $rel]);
     }
     // Remake: its proxies thrown away and made again (a new Proxy setting). On the
     // archive machine itself, which may delete them; never while they are being
