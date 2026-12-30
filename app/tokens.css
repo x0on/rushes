@@ -181,6 +181,14 @@ a:hover { text-decoration: underline }
 .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--line); border-top-color: var(--accent);
         border-radius: 50%; animation: spin .9s linear infinite; vertical-align: -1px; margin-right: 4px }
 @keyframes spin { to { transform: rotate(360deg) } }
+/* Loading, the same on every page (0.18.31): a box still empty shows grey lines where its rows will be, never nothing;
+   after three seconds it says what it waits for. It goes by itself when the box is filled, so only a box that is always
+   filled carries it. */
+.load:empty { display: block; padding: 14px 16px; min-height: 96px }
+.load:empty::before { content: ''; display: block; height: 78px; border-radius: 4px; animation: throb 1.4s ease-in-out infinite;
+  background: linear-gradient(var(--line), var(--line)) 0 4px / 46% 12px, linear-gradient(var(--line), var(--line)) 0 32px / 72% 12px, linear-gradient(var(--line), var(--line)) 0 60px / 58% 12px; background-repeat: no-repeat }
+.load:empty::after { content: 'Still waiting for an answer. A drive that was asleep or is busy takes a moment…'; display: block; margin-top: 6px; font-size: 12.5px; color: var(--muted); animation: later .3s 3s both }
+@keyframes later { from { opacity: 0 } }
 
 /* ══ rail ═══════════════════════════════════════════════════════════════ */
 .with-rail { display: grid; grid-template-columns: var(--rail-w) 1fr; min-height: 0 }

@@ -72,8 +72,12 @@ function session_begin(): void {
 function pass_gen(): string { return substr(hash('sha256', stored_pass()), 0, 16); }
 
 function signed_in(): bool {
-    session_begin();
-    return !empty($_SESSION['rushes_in']) && ($_SESSION['rushes_gen'] ?? '') === pass_gen();
+    // Read once and let go at once (0.18.31). PHP keeps a session locked until the page is done, so one slow request
+    // made every other one from the same browser wait behind it: Tidy up stood empty until File in's reading was over.
+    if (!isset($_SESSION)) session_begin();
+    $in = !empty($_SESSION['rushes_in']) && ($_SESSION['rushes_gen'] ?? '') === pass_gen();
+    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+    return $in;
 }
 
 // Someone at the Mac Rushes runs on (a request from the Mac itself, on a Mac). Like a

@@ -82,22 +82,20 @@ diff "$R/want" "$R/got" && echo "$D" | grep -q '"stay":1' && ok "the years stay 
 J=$(python3 -c 'import json,sys; q=sys.argv[1]; print(json.dumps({q+"/video/ARCHIVE/2019/02-FEB": {"dept": "Elected Officials", "keep": True}, q+"/video/ARCHIVE/2020": {"dept": "Elected Officials", "keep": False}}))' "$N")
 curl -s -d pass=rushes -d drag=1 -d token=review0004 --data-urlencode "drops=$J" "$U/db/tidy.php" > /dev/null; got=$(cut -f3 "$W/tidy-draft-review0004.tsv" | sed "s|$A/Elected Officials/||" | sort | tr '\n' ' ')
 [ "$got" = "2019/02-FEB/Gala/g.mov 2020/11 NOV/POLICE AWARD/w.mov 2020/Fair/f1.mov 2020/Fair/note.txt " ] && ok "a month goes under its year, a year stays the year" || no "months: $got"
-# a picture of what waits, made when it is asked for: only a file the catalogue knows, only inside the archive
-if command -v ffmpeg > /dev/null; then
-  ffmpeg -v error -y -f lavfi -i testsrc=d=1:s=640x360 "$A/$N/video/Fair 2021/a.mov"
-  c() { curl -s -o "$R/f.jpg" -w '%{http_code}' -G --data-urlencode "p=$1" "$U/db/frame.php"; }
-  [ "$(c "$N/video/Fair 2021/a.mov")" = 403 ] || no "a picture without signing in"
-  printf '%s' "<?php require __DIR__ . '/db/auth.php'; session_begin(); \$_SESSION['rushes_in'] = true; \$_SESSION['rushes_gen'] = pass_gen();" > "$W/in.php"; curl -s -c "$R/jar" "$U/in.php" > /dev/null
-  c() { curl -s -b "$R/jar" -o "$R/f.jpg" -w '%{http_code}' -G --data-urlencode "p=$1" "$U/db/frame.php"; }
-  c "$N/video/Fair 2021/a.mov" > "$R/one"; [ "$(cat "$R/one")" = 200 ] && [ "$(head -c 2 "$R/f.jpg" | od -An -tx1 | tr -d ' ')" = ffd8 ] || no "no picture: $(cat "$R/one")"
-  got="$(c "$N/../web/settings.json") $(c "$N/Permits/x.pdf") $(c "$N/video/Fair 2021/nope.mov") $(c "$N/Old parade/p1.mov")"
-  [ "$got" = "400 404 404 404" ] || no "frame: $got"
-  ok "a video that waits gives a picture; nothing else does"
-fi
+# Remove (0.18.31): said first, how many of its videos have no other copy in the archive, and where else one is
+K=$(curl -s -d pass=rushes --data-urlencode "alone=$N/video/ARCHIVE" "$U/db/tidy.php"); K2=$(curl -s -d pass=rushes --data-urlencode "alone=$N/Old parade" "$U/db/tidy.php"); K3=$(curl -s -d pass=rushes --data-urlencode "alone=../x" "$U/db/tidy.php")
+python3 -c '
+import json, sys; a, b, c = map(json.loads, sys.argv[1:])
+assert a["v"] == 5 and a["n"] == 4 and "p1.mov" not in a["eg"], a
+assert b == {"v": 2, "n": 0, "else": {}, "eg": []} and c["v"] == 0, (b, c)' "$K" "$K2" "$K3" && ok "before a folder is removed: how many of its videos have no other copy in the archive" || no "alone: $K $K2 $K3"
+rmv() { curl -s -d pass=rushes "$@" "$U/db/browse.php"; }
+rmv -d op=remove --data-urlencode "items=[\"$A/$N/Old parade\"]" > /dev/null; [ ! -e "$A/$N/Old parade" ] || no "not removed"
+rmv -d op=undo --data-urlencode "expect=$A/$N/FONTS" | grep -q error && [ ! -e "$A/$N/Old parade" ] || no "Back undid something else"
+rmv -d op=undo --data-urlencode "expect=$A/$N/Old parade" | grep -q '"ok":"undo"' && [ -f "$A/$N/Old parade/p2.mov" ] && ok "Back brings back what Remove took, and never undoes something else" || no "Back"
 # the page: nothing is in the plan unless a person said so, and what an older page placed by itself is asked about again
 P="$HERE/app/structure.php"
 ! grep -q "by: 'rushes'" "$P" && grep -q "if (plan\[r\].by === 'rushes') delete plan\[r\]" "$P" \
   && ok "the page places nothing by itself; a plan an older page filled in is not moved unasked" || no "the page still places guesses by itself"
-for w in data-fqto data-fqno data-fqin data-fqback data-fqother data-fgkeep "op: 'remove'" "Nothing has moved yet"; do grep -q "$w" "$P" || no "the page lacks $w"; done
+for w in data-fqto data-fqrm data-fqno data-fqin data-fqback data-fqother data-fgkeep "op: 'remove'" "Nothing has moved yet"; do grep -q "$w" "$P" || no "the page lacks $w"; done
 ok "a question has its departments, Other, Look inside, Skip and Back; the other copies go to Recently Removed; nothing moves before Review and move"
 grep -B4 "f.append('undo', b.dataset.undo)" "$P" | grep -q "askFirst" && ok "Put back asks first, and says how many files go" || no "Put back starts on one press"

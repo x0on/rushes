@@ -291,6 +291,7 @@ function paintSource() {
   // Cards only. A drive can hold years of footage; splitting it by day would
   // make hundreds of folders. Drives and folders come in through Transfers.
   const list = vols().filter(function (v) { return v.card; });
+  if (!S) { $('src').hidden = true; $('srcName').textContent = 'Looking for cards…'; $('srcMeta').textContent = ''; return; }      // not known yet is not "not running"
   if (!h.at || !h.fresh) {
     $('src').hidden = true;
     const where = HELPER.external ? 'the ' + HELPER.label : 'this machine';

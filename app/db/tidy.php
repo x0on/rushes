@@ -510,6 +510,23 @@ function on_shelf(array $want, ?array &$tops = null): array {
     arsort($per); $tops = array_values(array_filter(array_map('dept_of_folder', array_map('strval', array_keys($per)))));
     return $has;
 }
+// Before a folder is removed (0.18.31): its videos with no other copy in the archive, by name and size, and where
+// else Search knows one (a server, a drive). -> ['v' => its videos, 'n' => with none, 'else' => [place => how many], 'eg' => names]
+function only_here(string $rel): array {
+    $A = rtrim(archive_dir(), '/'); $in = "$A/$rel/"; $L = strlen($A) + 1; $mine = []; $v = 0;
+    if ($rel === '' || str_contains("/$rel/", '/../')) return ['v' => 0, 'n' => 0, 'else' => (object)[], 'eg' => []];
+    $q = db()->prepare("SELECT name, bytes FROM files WHERE path >= :a AND path < :b AND kind = 'video'");
+    $q->bindValue(':a', $in); $q->bindValue(':b', substr($in, 0, -1) . '0'); $r = $q->execute();
+    while ($x = $r->fetchArray(SQLITE3_NUM)) { $v++; $mine["$x[0]\t$x[1]"] = ['n' => ($mine["$x[0]\t$x[1]"]['n'] ?? 0) + 1, 'at' => '']; }
+    $r = $mine ? db()->query("SELECT name, bytes, path FROM files WHERE kind = 'video'") : null;
+    while ($r && ($x = $r->fetchArray(SQLITE3_NUM))) {
+        $k = "$x[0]\t$x[1]"; if (!isset($mine[$k]) || str_starts_with($x[2], $in)) continue;
+        if (str_starts_with($x[2], "$A/")) { if (!in_array(substr($x[2], $L, 1), ['_', '.', '@', '#'], true)) unset($mine[$k]); }      // not what is in Recently Removed
+        elseif ($mine[$k]['at'] === '') $mine[$k]['at'] = explode('/', $x[2])[2] ?? '';
+    }
+    $else = []; foreach ($mine as $m) if ($m['at'] !== '') $else[$m['at']] = ($else[$m['at']] ?? 0) + $m['n'];
+    return ['v' => $v, 'n' => array_sum(array_column($mine, 'n')), 'else' => (object)$else, 'eg' => array_map(fn($k) => strstr($k, "\t", true), array_slice(array_keys($mine), 0, 4))];
+}
 function file_asks(string $in = ''): array {
     $A = rtrim(archive_dir(), '/'); $L = strlen($A) + 1;
     $F = []; $want = [];
@@ -577,7 +594,7 @@ function file_asks(string $in = ''): array {
         // the likeliest departments: the one its name says, then where its videos are already
         $sg = array_slice(array_values(array_unique(array_merge($d === '' ? [] : [$d], array_keys($x['to'])))), 0, 3);
         $of = array_values(array_filter($vids, fn($p) => str_starts_with($p, "$r/"))) ?: array_values(array_filter($pics, fn($p) => str_starts_with($p, "$r/")));
-        $eg = []; for ($i = 0; $i < min(4, count($of)); $i++) $eg[] = $of[intdiv($i * count($of), min(4, count($of)))];     // four, from all over it
+        $eg = []; for ($i = 0; $i < min(6, count($of)); $i++) $eg[] = $of[intdiv($i * count($of), min(6, count($of)))];     // six names, from all over it
         $out[] = ['rel' => $r, 'dept' => $d, 'sure' => $sure, 'named' => $named, 'n' => $x['n'], 'b' => $x['b'], 'v' => $x['v'], 'c' => $x['c'],
                   'year' => year_in($r) ?? '', 'in' => !empty($kids[$r]), 'subs' => !empty($kids[$r]) && !name_is_date(basename($r)), 'same' => $same[$r] ?? [], 'sg' => $sg, 'there' => $x['to'][$sg[0] ?? ''] ?? 0, 'eg' => $eg];
     }
@@ -781,6 +798,7 @@ if (isset($_REQUEST['runs'])) {                             // the drag view's l
     out(['runs' => runs(), 'waiting' => $waiting, 'helper' => helper_name()]);
 }
 if (isset($_REQUEST['tree'])) out(['folders' => drag_tree(trim((string)$_REQUEST['tree'], '/'))]);
+if (isset($_REQUEST['alone'])) out(only_here(trim(str_replace('\\', '/', (string)$_REQUEST['alone']), '/')));
 if (isset($_REQUEST['matches'])) out(file_asks(trim(str_replace('\\', '/', (string)($_REQUEST['in'] ?? '')), '/')) + ['depts' => array_column(departments(), 'name'),
                                   'shelf' => !shelf_chosen() ? '' : (shelf_is_top() ? (settings()['archive']['label'] ?? 'the archive') : shelf_name())]);
 // The review and the move are one plan: the review writes it (tidy-draft-<token>.tsv) while saying how far it
@@ -798,7 +816,6 @@ if (($_POST['drag'] ?? '') === '1') {
     if (helper_archive() === '') bail(400, 'Setup does not know where the helper finds the archive yet.');
     if (!shelf_chosen()) bail(400, 'Choose the folder ' . strtolower(shelf_word(true)) . ' live in first: Setup → Archive structure.');
     $t = drag_token(); $draft = web_dir() . "/tidy-draft-$t.tsv"; $said = web_dir() . "/drag-$t.json";
-    if (session_status() === PHP_SESSION_ACTIVE) session_write_close();   // so the page can ask how far it is meanwhile
     if (($_POST['go'] ?? '') === '1') {
         // Yes: exactly the plan that was reviewed, not worked out again
         if (!is_file($draft)) bail(400, 'That review is gone (more than a day old, or moved already): press Move… again.');
