@@ -27,7 +27,7 @@ function archive_folder_is(string $top): string {
     if (!shelf_is_top()) return $top === shelf_name() ? 'filed' : 'waiting';
     // the archive itself is the shelf: a department's folder is filed; any other folder at the top (a whole
     // drive copied in, "VIDEO from QNAP") waits, as tidy.php here_files() offers it
-    return $top === 'Projects' || dept_of_folder($top) !== null || in_array(strtolower($top), array_map(fn($d) => strtolower($d['name']), departments()), true)
+    return in_array($top, ['Projects', SHARED], true) || dept_of_folder($top) !== null || in_array(strtolower($top), array_map(fn($d) => strtolower($d['name']), departments()), true)
         ? 'filed' : 'waiting';
 }
 
@@ -78,7 +78,7 @@ function drive_levels(string $root, string $in = '', bool $fresh = false): array
         $r2 = $q2->execute();
         while ($x = $r2->fetchArray(SQLITE3_ASSOC)) {
             $f = (string)$x['seg'];
-            if ($f === '' || strpbrk($f[0], '_@.#') !== false || $f === 'Projects' || dept_of_folder($f) !== null
+            if ($f === '' || strpbrk($f[0], '_@.#') !== false || in_array($f, ['Projects', SHARED], true) || dept_of_folder($f) !== null
                 || in_array(strtolower($f), $names, true) || in_array(strtolower($f), $keep, true)) continue;
             $t['wait']['n'] += (int)$x['n']; $t['wait']['b'] += (int)$x['b'];
             $t['wait']['from'][] = ['name' => $f, 'n' => (int)$x['n']];

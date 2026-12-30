@@ -81,17 +81,19 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
   .views button:hover { color: var(--fg) }
   .views button.on { color: var(--fg); border-bottom-color: var(--accent) }
   .views .infotip { position: relative; font-weight: 400 }
-  /* Check guesses (0.18.24): one row a folder Rushes is not sure of; what needs a person first, the rest folded */
-  .cg { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 10px 12px; margin: 0 0 8px; background: var(--bg) }
-  .cg.dup { border-color: var(--warn) }
-  .cg .top { display: flex; gap: 10px; align-items: flex-start; flex-wrap: wrap }
-  .cg .st { display: flex; gap: 4px } .cg .st img { width: 72px; height: 42px; object-fit: cover; border-radius: 4px; background: var(--raised) }
-  .cg .wh { flex: 1; min-width: 200px } .cg .wh b { font-size: 13.5px } .cg .wh small { display: block; color: var(--muted); font-size: 12.5px }
-  .cg .go { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; font-size: 13px }
-  .cg .go select { width: auto; max-width: 260px; padding: 5px 8px }
-  .cg .go .to { color: var(--muted) }
-  #cgSure { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 10px; font-size: 13px }
-  #cgEnd { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin: 2px 0 14px; font-size: 12.5px; color: var(--muted) }
+  /* File in (0.18.30): one question at a time, with pictures; big groups answered once; what is ready, always in view */
+  .fq { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; background: var(--bg) }
+  .fq h3 { margin: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere } .fq .hd { display: flex; gap: 12px; align-items: flex-start } .fq .hd > div { flex: 1; min-width: 0 }
+  .fq small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 3px } .fq small.dup { color: var(--warn) }
+  .fq .pix { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0 }
+  .fq .pix span { aspect-ratio: 16 / 9; border-radius: 6px; background: var(--raised); overflow: hidden; display: flex; align-items: flex-end; font-size: 11px; color: var(--muted); position: relative }
+  .fq .pix img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover } .fq .pix em { font-style: normal; padding: 6px 8px; overflow-wrap: anywhere }
+  .fq .qs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0 0 } .fq select { width: auto; max-width: 270px; padding: 6px 8px; font-size: 13px }
+  .fq .ft { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line-soft); margin-top: 14px; padding-top: 12px }
+  #fqTop { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin: 0 0 10px; font-size: 13.5px; min-height: 22px } #fqTop > :first-child { flex: 1 }
+  .fg { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 0; border-top: 1px solid var(--line-soft); font-size: 13.5px } .fg > span { flex: 1; min-width: 220px } .fg small { display: block; color: var(--muted); font-size: 12.5px }
+  #fgHead { margin: 22px 0 4px; font-size: 14.5px; font-weight: 650 }
+  #dvReady { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 18px; margin: 18px 0 0; background: var(--surface); position: sticky; bottom: 10px; z-index: 2 } #dvReady > div { flex: 1; min-width: 220px; font-size: 14px }
   #dvHand { margin: 14px 0 0; border-top: 1px solid var(--line-soft); padding-top: 10px }
   #dvHand > summary { cursor: pointer; font-size: 13.5px; font-weight: 600; margin-bottom: 10px }
   #dvHand > summary small { font-weight: 400; color: var(--muted); margin-left: 8px }
@@ -205,22 +207,23 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
 
       <!-- ══ Drag and drop: folders from the left onto a <?= $e($one) ?> on the right. Nothing moves until Move. ══ -->
       <div id="dragView" hidden>
-        <!-- Check guesses (0.18.24): what needs a person, each with its buttons; what is fine is one line -->
-        <div id="cgStat" class="banner" hidden><div class="txt"></div></div>
-        <div id="cgSure" hidden></div>
-        <div id="cgRows"></div>
-        <div id="cgEnd"></div>
-        <details id="dvHand"><summary>By hand <small id="dvHandN"></small></summary>
+        <!-- one question at a time (0.18.30), then the big groups, then what is ready to move -->
+        <div id="fqTop"></div>
+        <div id="fqCard"><p class="note" style="margin:0"><span class="spin"></span> Looking at what is not filed yet &hellip;</p></div>
+        <div id="fgHead" hidden>Big groups, answered once</div>
+        <div id="fgRows"></div>
+        <details id="dvHand"><summary>Place yourself <small id="dvHandN"></small></summary>
+        <p class="note" style="margin:0 0 10px">Every folder that is not filed yet, and what you answered so far. Drag a folder from the left to where it belongs.</p>
         <div class="dv">
           <div class="pane" id="dvL"><header><b>Where it is now</b><small>Folders in the archive that are not organized yet. Open one to see what is inside; drag any folder to the right. Once placed, it leaves this side.</small><small id="dvLeft" style="color:var(--fg);margin-top:4px"></small></header>
             <div id="dvTree"><p class="note" style="margin:10px 12px">Looking &hellip;</p></div></div>
-          <div class="pane" id="dvR"><header><b>Where it will go &middot; <?= $e($shelf) ?></b><small>The new structure, before anything moves. Whatever is under a <?= $e($one) ?> moves there when you press Move: Rushes put in what matches, marked <i>guess</i> where the name is only similar. <b>Take out</b> what does not belong; drop more from the left.</small></header>
+          <div class="pane" id="dvR"><header><b>Where it will go &middot; <?= $e($shelf) ?></b><small><b>Nothing has moved yet.</b> What is under a <?= $e($one) ?> moves there when you press Review and move. Take out what does not belong.</small></header>
             <div id="dvDepts"></div></div>
         </div>
         <p class="note" style="margin:10px 0 0">The same, worked out for every folder at once: <a href="#list">As a list</a>.</p>
         </details>
-        <div class="btns" style="margin-top:14px"><button class="btn" type="button" id="dvAsk" disabled>Nothing checked yet</button>
-          <span class="note" id="dvSum">Nothing moves until you press it, and it shows what it will do first.</span></div>
+        <div id="dvReady"><div><b id="dvReadyN"></b><br><span class="note" id="dvSum">Nothing has moved yet</span></div>
+          <button class="btn" type="button" id="dvAsk" disabled>Review and move</button></div>
         <!-- the review: a calm summary, not a warning; the examples folded, labelled for what they are -->
         <div id="dvSure" class="review" hidden>
           <div class="rh">Ready to move</div>
@@ -385,7 +388,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
             return '<div class="run"><span>' + esc(r.ago) + ' &mdash; ' + num(r.moved) + ' moved (' + size(r.bytes) + ')'
               + (r.left ? ', ' + num(r.left) + ' left where they were' : '') + '<small>' + esc(r.record) + '</small></span>'
               + (r.undone ? '<span class="note">put back</span>'
-                          : '<button class="btn quiet sm" type="button" data-undo="' + esc(r.record) + '">Put back</button>') + '</div>';
+                          : '<button class="btn quiet sm" type="button" data-undo="' + esc(r.record) + '" data-what="' + num(r.moved) + ' files (' + size(r.bytes) + ')">Put back</button>') + '</div>';
           }).join('') : '';
         if (d.groups.length) sum(); else $('tGo').hidden = true;
       }
@@ -428,9 +431,13 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       };
       $('tRuns').onclick = function (ev) {
         var b = ev.target.closest('[data-undo]'); if (!b) return;
-        var f = new FormData(); f.append('undo', b.dataset.undo);
-        b.disabled = true; b.textContent = 'Queuing…';
-        post(f, function () { b.textContent = 'Queued ✓'; });
+        // one press started 318,793 files on their way back, months later (before 0.18.30)
+        window.askFirst({ title: 'Put ' + b.dataset.what + ' back?', body: 'Every file of that move goes back to the folder it was in before. Use it only to undo the whole move.', go: 'Put back' }).then(function (yes) {
+          if (!yes) return;
+          var f = new FormData(); f.append('undo', b.dataset.undo);
+          b.disabled = true; b.textContent = 'Queuing…';
+          post(f, function () { b.textContent = 'Queued ✓'; });
+        });
       };
       window.tidyList = load;          // the list works out every row's year: read only when it is shown
     })();
@@ -776,12 +783,12 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); };
       var size = function (b) { return b >= 1e12 ? (b / 1e12).toFixed(1) + ' TB' : b >= 1e9 ? Math.round(b / 1e9) + ' GB' : Math.max(1, Math.round(b / 1e6)) + ' MB'; };
       var num = function (n) { return Number(n).toLocaleString(); };
-      var ONE = <?= json_encode($one) ?>, KEY = 'rushes-drag-plan';
-      var plan = {}, no = {}, kids = {}, open = {}, depts = [], sugg = [], dragging = null;
-      try { var kept = JSON.parse(localStorage.getItem(KEY) || '{}'); plan = kept.plan || {}; no = kept.no || {}; } catch (e) {}
+      var ONE = <?= json_encode($one) ?>, KEY = 'rushes-drag-plan', SHARED = <?= json_encode(SHARED) ?>, SHELF = <?= json_encode($shelf, JSON_UNESCAPED_UNICODE) ?>;
+      var plan = {}, no = {}, look = {}, kids = {}, open = {}, depts = [], sugg = [], big = {}, tops = [], dragging = null;
+      try { var kept = JSON.parse(localStorage.getItem(KEY) || '{}'); plan = kept.plan || {}; no = kept.no || {}; look = kept.look || {}; } catch (e) {}
       // only what a person said yes to is in the plan (0.18.24): what an older version placed by itself is asked about again
       Object.keys(plan).forEach(function (r) { if (plan[r].by === 'rushes') delete plan[r]; });
-      var save = function () { try { localStorage.setItem(KEY, JSON.stringify({plan: plan, no: no})); } catch (e) {} };
+      var save = function () { try { localStorage.setItem(KEY, JSON.stringify({plan: plan, no: no, look: look})); } catch (e) {} };
       var ARCH = <?= json_encode(rtrim(archive_dir(), '/')) ?>;
       var last = function (rel) { return rel.split('/').pop(); };
       var parent = function (rel) { return rel.indexOf('/') < 0 ? '' : rel.slice(0, rel.lastIndexOf('/')); };
@@ -805,7 +812,6 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       };
       var finder = window.finder;                  // departments folded or open on the right (open while they hold something)
       var SMALL = 20;                  // fewer files than this: listed under "small ones", not in the way
-      var sopen = {}, ssmall = {};
       // placed: the folder itself or one above it is on the right (then it is not on the left any more)
       var placed = function (rel) { for (var r = rel; r; r = parent(r)) if (plan[r]) return true; return false; };
       // files already given a place, under a folder: taken off its count on the left, so the left side shrinks
@@ -822,7 +828,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
         // a folder whose own name says a department gives up its name (PARKS → Parks & Recreation); any other keeps it
         var named = info && info.dept && info.named !== false;     // only the department's own words: its name goes
         var was = plan[rel] && plan[rel].dept;
-        plan[rel] = {dept: dept, keep: !named, named: !!named, n: (info && info.n) || 0, b: (info && info.b) || 0, by: by || 'you'};
+        plan[rel] = {dept: dept, keep: !named, named: !!named, n: (info && info.n) || 0, b: (info && info.b) || 0, subs: info && info.subs, by: by || 'you'};
         delete no[rel]; save(); soft(rel, was && was !== dept ? [was, dept] : [dept]);
       }
       function unplace(rel) { no[rel] = 1; delete plan[rel]; save(); draw(); }   // taken out: Rushes does not put it back
@@ -846,19 +852,9 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
         var k = kids[parent(rel)]; var f = k && k.filter(function (x) { return x.rel === rel; })[0];
         if (f) return f;
         var m = sugg.filter(function (x) { return x.rel === rel; })[0];
-        return m ? {n: m.n, b: m.b, dept: m.dept, named: m.named} : null;
+        return m ? {n: m.n, b: m.b, dept: m.dept, named: m.named, subs: m.subs} : null;
       }
 
-      function groups(list) {
-        var by = {}, out = [];
-        list.forEach(function (m) {
-          var nm = last(m.rel), k = nm.toLowerCase();
-          if (!by[k]) { by[k] = {name: nm, items: [], n: 0, b: 0}; out.push(by[k]); }
-          by[k].items.push(m); by[k].n += m.n; by[k].b += m.b;
-        });
-        out.forEach(function (g) { g.items.sort(function (a, b) { return b.b - a.b; }); });
-        return out.sort(function (a, b) { return b.b - a.b; });
-      }
       // Show it: open the left side down to that folder, and point at it
       function reveal(rel) {
         peek = rel; clearTimeout(reveal.t); reveal.t = setTimeout(function () { peek = ''; draw(); }, 8000);
@@ -892,6 +888,12 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
         var back = scrolled();
         try { paint(); } finally { back(); }
       }
+      // where it will be, as the plan works it out (db/tidy.php drag_plan): one shoot goes under its year; a folder of
+      // folders keeps its name, each folder in it under its own year; a department's old folder gives up its name
+      function whereTo(d, p, nm) {
+        var yr = p.year ? esc(p.year) : 'its year';
+        return esc(d) + ' › ' + (d === SHARED ? esc(nm) : !p.keep ? yr + ' › what is inside it' : p.subs === undefined ? esc(nm) + ', by year' : p.subs ? esc(nm) + ' › ' + yr + ' › what is inside it' : yr + ' › ' + esc(nm));
+      }
       // one department's block on the right
       function deptHtml(d) {
           // what is under a department is what moves there: Rushes places what matches, you take out what does not belong
@@ -903,9 +905,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
             + (has ? '<button type="button" class="tw" data-dopen="' + esc(d) + '">' + (o ? '▾' : '▸') + '</button>' : '<span style="width:20px"></span>') + ICON('d') + esc(d)
             + '<small>' + (has ? here.length + ' folder' + (here.length > 1 ? 's' : '') + ' &middot; ' + num(hn) + ' files' : 'drop folders here') + '</small></div>'
             + (o && has ? '<div class="kids">' + here.map(function (r) {
-                var p = plan[r], nm = p.name || last(r),
-                    yr = p.year ? esc(p.year) : 'year',
-                    what = (p.keep ? esc(d) + ' / ' + esc(nm) + ' / ' + yr + ' / each folder in it' : esc(d) + ' / ' + yr + ' / what is inside it')
+                var p = plan[r], nm = p.name || last(r), what = whereTo(d, p, nm)
                       + (p.drop && p.drop.length ? ' &middot; one of ' + (p.drop.length + 1) + ' kept' : '');
                 return '<div class="tr pl" draggable="true" data-rel="' + esc(r) + '">' + ICON() + '<span class="nm"><b>' + esc(last(r)) + '</b>'
                   + '<small>' + crumbs(r) + '</small>'
@@ -924,84 +924,104 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
         top().forEach(function (r) { n += plan[r].n; b += plan[r].b; });
         var all = (kids[''] || []).reduce(function (s, f) { return s + (f.name ? f.n : 0); }, 0);
         $('dvLeft').textContent = all ? (all - n > 0 ? num(all - n) + ' of ' + num(all) + ' files still to place' : 'Everything has a place ✓') + (n ? ' · ' + num(n) + ' placed' : '') : '';
-        $('dvAsk').disabled = !c;
-        $('dvAsk').textContent = c ? 'Move checked' : 'Nothing checked yet';
-        if (!$('dvAsk').disabled || !c) $('dvSum').textContent = c ? (n ? num(n) + ' files (' + size(b) + ') from ' : '') + c + ' folder' + (c > 1 ? 's' : '') + '. It shows what it will do first.' : 'Nothing moves until you press it, and it shows what it will do first.';
+        $('dvAsk').disabled = !c; $('dvAsk').textContent = 'Review and move';
+        $('dvReadyN').textContent = c ? 'Ready to move: ' + num(c) + ' folder' + (c > 1 ? 's' : '') + (n ? ', ' + num(n) + ' file' + (n > 1 ? 's' : '') + ', ' + size(b) : '') : 'Nothing is ready to move yet';
+        $('dvSum').textContent = 'Nothing has moved yet';
         $('dvHandN').textContent = $('dvLeft').textContent;
         $('dvSure').hidden = true;
       }
-      // ── Check guesses ── a folder whose name looks like a department's: Rushes proposes, a person says yes.
-      // Nothing is in the plan until then (before 0.18.24 a guess was placed at once and moved with the rest).
-      var CG = 8, cgAll = false, handSet = false, busyNow = false, suggRead = false;
-      var waits = function (m) { return !plan[m.rel] && !no[m.rel] && !placed(m.rel); };
+      // ── one question at a time (0.18.30) ── sugg is what is asked (db/tidy.php file_asks): a folder, as high up as its
+      // name means something. Looked inside, its own folders take its place. An answer goes in the plan; nothing moves.
+      var busyNow = false, asked = false, past = [], saidLast = '', lookBusy = '';
+      var waits = function (m) { return !plan[m.rel] && !no[m.rel] && !look[m.rel] && !placed(m.rel); };
       var years = function (sel) {
-        var o = '<option value="">year: from its clips</option>';
+        var o = '<option value="">its year, from its clips</option>';
         for (var y = new Date().getFullYear() + 1; y >= 1995; y--) o += '<option' + (String(y) === sel ? ' selected' : '') + '>' + y + '</option>';
         return o;
       };
-      function cgRow(m) {
-        var same = m.same || [], up = parent(m.rel);
-        return '<div class="cg' + (same.length ? ' dup' : '') + '" data-cg="' + esc(m.rel) + '"><div class="top">'
-          + (m.stills && m.stills.length ? '<div class="st">' + m.stills.map(function (s) { var p = s.split(':');
-              return '<img loading="lazy" alt="" src="/db/thumb.php?fp=' + esc(p[0]) + '&shot=' + esc(p[1]) + '" onerror="this.remove()">'; }).join('') + '</div>' : '')
-          + '<div class="wh"><b>' + esc(last(m.rel)) + '</b><small>' + num(m.n) + ' file' + (m.n > 1 ? 's' : '') + ' &middot; ' + size(m.b)
-          + (same.length ? ' &middot; <span style="color:var(--warn)">found in ' + (same.length + 1) + ' places, with the same file names and sizes</span>' : '') + '</small>'
-          + '<small>' + (up ? 'in ' + crumbs(up).replace('class="crumb"', 'class="crumb" style="display:inline"') : 'at the top of the archive') + '</small>'
-          + same.map(function (r) { return '<small>also in ' + crumbs(parent(r) || r).replace('class="crumb"', 'class="crumb" style="display:inline"') + '</small>'; }).join('')
-          + '</div></div><div class="go"><span class="to">Goes to</span>'
-          + '<select data-cgdept aria-label="Department">' + depts.map(function (d) { return '<option' + (d === m.dept ? ' selected' : '') + '>' + esc(d) + '</option>'; }).join('') + '</select>'
-          // its own name goes (PARKS): each folder in it is filed by its own year; kept as a folder: one year for it
-          + (m.named ? '<span class="to">each folder in it by its year</span>' : '<select data-cgyear aria-label="Year">' + years(m.year || '') + '</select>')
-          + '<button type="button" class="btn sm" data-cgyes>' + (same.length ? 'Yes, keep one' : 'Yes') + '</button>'
-          + '<button type="button" class="btn quiet sm" data-cgno title="It stays where it is and is not asked about again">Skip</button>'
-          + (window.FINDER ? '<button type="button" class="btn quiet sm" data-cgshow>Show in Finder</button>' : '')
-          + '</div>' + (same.length ? '<small class="note" style="display:block;margin-top:6px">The other ' + (same.length > 1 ? same.length + ' copies go' : 'copy goes') + ' to Recently Removed when you press Move. Nothing is deleted.</small>' : '')
-          + '</div>';
+      var queue = function () { return sugg.filter(function (m) { return !m.sure && waits(m); }); };
+      function fqCard(m, left) {
+        var up = parent(m.rel), same = m.same || [], first = m.dept || m.there > 0;
+        var film = m.v ? num(m.v) + ' video' + (m.v > 1 ? 's' : '') + (m.n > m.v ? ' and ' + num(m.n - m.v) + ' other files' : '') : num(m.n) + ' file' + (m.n > 1 ? 's' : '');
+        var sg = m.sg.slice(); tops.concat(depts).forEach(function (d) { if (sg.length < 3 && sg.indexOf(d) < 0) sg.push(d); });      // then the ones with the most in them
+        return '<div class="fq" data-fq="' + esc(m.rel) + '"><div class="hd"><div><h3>' + esc(last(m.rel)) + '</h3>'
+          + '<small>' + film + ', ' + size(m.b) + ', ' + (up ? 'in ' + crumbs(up).replace('class="crumb"', 'class="crumb" style="display:inline"') : 'at the top of the archive') + '</small>'
+          + same.map(function (r) { return '<small class="dup">The same folder is also in ' + esc(parent(r) || r) + '</small>'; }).join('')
+          + (m.c ? '<small>' + num(m.c) + ' of its videos are in a ' + ONE + ' already: those stay where they are</small>' : '') + '</div>'
+          + (window.FINDER ? '<button type="button" class="btn quiet sm" data-fqshow>Show in Finder</button>' : '') + '</div>'
+          + (m.eg.length ? '<div class="pix">' + m.eg.map(function (p) { return '<span title="' + esc(p) + '"><em>' + esc(last(p)) + '</em><img alt="" src="/db/frame.php?p=' + encodeURIComponent(p) + '" onerror="this.remove()"></span>'; }).join('') + '</div>' : '')
+          + '<div>Where does it go?' + (m.dept ? '' : m.there ? ' <span class="note">' + num(m.there) + ' of its videos are in ' + esc(m.sg[0]) + ' already</span>' : '') + '</div>'
+          + '<div class="qs">' + sg.map(function (d, i) { return '<button type="button" class="btn' + (first && !i ? '' : ' quiet') + '" data-fqto="' + esc(d) + '">' + esc(d) + '</button>'; }).join('')
+          + '<select data-fqother aria-label="Another ' + esc(ONE) + '"><option value="">Other…</option>' + depts.concat([SHARED]).filter(function (d) { return sg.indexOf(d) < 0; }).map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('') + '</select></div>'
+          + '<small data-fqwhere style="margin-top:10px">' + fqWhere(m, first ? sg[0] : '', m.year) + '</small>'
+          + '<div class="ft">' + (m.in ? '<button type="button" class="btn quiet sm" data-fqin title="It holds more than one thing: answer for each folder in it">' + (lookBusy === m.rel ? 'Looking…' : 'Look inside') + '</button>' : '')
+          + '<button type="button" class="btn quiet sm" data-fqno title="It stays where it is">Skip</button>'
+          + (m.named ? '' : '<span style="flex:1"></span><label class="note">Year <select data-fqyear>' + years(m.year || '') + '</select></label>')
+          + '</div></div>';
       }
-      function cgPaint() {
-        var g = sugg.filter(function (m) { return !m.sure && waits(m); }), s = sugg.filter(function (m) { return m.sure && waits(m); });
-        var skipped = sugg.filter(function (m) { return no[m.rel] && !plan[m.rel]; }).length, done = Object.keys(plan).length;
-        var need = g.length + (s.length ? 1 : 0);
-        $('cgStat').hidden = false; $('cgStat').className = 'banner ' + (need || busyNow ? 'warn' : 'ok');
-        $('cgStat').querySelector('.txt').innerHTML = need
-          ? '<b>' + (g.length ? num(g.length) + ' guess' + (g.length > 1 ? 'es' : '') + ' to check' : 'Nothing to check') + '</b>' + (s.length ? ' &middot; ' + num(s.length) + ' Rushes is sure of' : '') + (done ? ' &middot; ' + num(done) + ' checked' : '')
-          : busyNow ? '<b>A tidy-up is waiting for the helper.</b> What it moves is still listed here, so Rushes proposes nothing until it is done.'
-          : '<b>Nothing to check ✓</b>' + (done ? ' ' + num(done) + ' checked: press Move checked.' : ' Rushes has no guess left. What still waits has no department in its name: place it by hand, below.');
-        $('cgSure').hidden = !s.length;
-        var sn = 0; s.forEach(function (m) { sn += m.n; });
-        $('cgSure').innerHTML = s.length ? '<span><b>' + num(s.length) + ' folder' + (s.length > 1 ? 's carry' : ' carries') + ' a department’s own name</b> &middot; ' + num(sn) + ' file' + (sn > 1 ? 's' : '') + '</span>'
-          + '<button type="button" class="btn quiet sm" data-cgall title="They are placed in their departments; nothing moves until you press Move">Place them</button>' : '';
-        var show = cgAll ? g : g.slice(0, CG);
-        $('cgRows').innerHTML = show.map(cgRow).join('');
-        $('cgEnd').innerHTML = (g.length > show.length ? '<span>' + num(g.length - show.length) + ' more below</span><button type="button" class="lnk2" data-cgmore>Show all</button>' : '')
-          + (skipped ? '<span>' + num(skipped) + ' skipped</span><button type="button" class="lnk2" data-cgback>Ask again</button>' : '');
-        // by hand: open by itself only when nothing is left to check; after that it is the person's
-        if (!handSet && kids[''] && suggRead) { handSet = true; $('dvHand').open = !need || done > 0; }
+      function fqWhere(m, d, y) { return 'It will be in ' + esc(SHELF) + ' › ' + whereTo(d || '(' + ONE + ')', {keep: !m.named, subs: m.subs, year: y}, last(m.rel)); }
+      var fl = function (n) { return num(n) + ' file' + (n === 1 ? '' : 's'); };
+      var GROUPS = { graphics: ['Motion graphics, fonts and branding', 'no ' + ONE + '’s footage: kept together in ' + SHELF + ' › ' + SHARED, true], photos: ['Photos', '', false], cache: ['CACHE', '', false] };
+      function fqPaint() {
+        var q = queue(), m = q[0], skipped = Object.keys(no).filter(function (r) { return !plan[r]; }).length, done = Object.keys(plan).length;
+        if (!asked && !busyNow) return;
+        $('fqTop').innerHTML = '<span>' + (saidLast ? '<span class="ok">✓</span> ' + saidLast : '') + '</span>'
+          + (past.length ? '<button type="button" class="lnk2" data-fqback>‹ Back</button>' : '') + (skipped ? '<button type="button" class="lnk2" data-fqagain>Ask the ' + num(skipped) + ' skipped again</button>' : '')
+          + (q.length ? '<span class="note">' + num(q.length) + ' folder' + (q.length > 1 ? 's' : '') + ' left to answer</span>' : '');
+        var html = m ? fqCard(m, q.length)
+          : busyNow ? '<div class="fq"><h3>A move is under way</h3><small>What it moves is still listed here, so nothing is asked until it is done.</small></div>'
+          : '<div class="fq"><h3>✓ Nothing left to answer</h3><small>' + (done ? 'Press Review and move when you are ready.' : 'Every folder with videos has its answer.') + '</small></div>';
+        // the same question is not drawn again: its pictures would load again, and a year being chosen would be lost
+        if ($('fqCard').dataset.k !== (m ? m.rel + lookBusy : html)) { $('fqCard').dataset.k = m ? m.rel + lookBusy : html; $('fqCard').innerHTML = html; }
+        var s = sugg.filter(function (x) { return x.sure && waits(x); }), sum = function (l, k) { return l.reduce(function (t, x) { return t + x[k]; }, 0); }, L = [];
+        if (s.length) L.push(['Folders named after a ' + ONE, num(s.length) + ' folder' + (s.length > 1 ? 's' : '') + ', ' + fl(sum(s, 'n')), '<button type="button" class="btn quiet sm" data-fgsure>Place them</button>']);
+        Object.keys(GROUPS).forEach(function (g) {
+          var l = (big[g] || []).filter(waits); if (!l.length) return; var v = sum(l, 'v');
+          L.push([GROUPS[g][0], fl(sum(l, 'n')) + ', ' + size(sum(l, 'b')) + (v ? ', ' + num(v) + (v > 1 ? ' of them videos' : ' of them a video') : '') + (GROUPS[g][1] ? '; ' + GROUPS[g][1] : ''),
+            (GROUPS[g][2] ? '<button type="button" class="btn quiet sm" data-fgkeep="' + g + '">Keep together</button>' : '') + '<button type="button" class="btn quiet sm" data-fgin="' + g + '">' + (lookBusy === g ? 'Looking…' : 'Look inside') + '</button><button type="button" class="btn quiet sm" data-fgno="' + g + '">Leave there</button>']);
+        });
+        if (big.copies && big.copies.n) L.push(['Probably in your ' + ONE + 's already', fl(big.copies.n) + ', ' + size(big.copies.b) + ': every video in these folders has the name and size of one that is filed', '<a class="btn quiet sm" href="/db/admin.php#dup=' + encodeURIComponent(ARCH) + '">Review copies</a>']);
+        $('fgHead').hidden = !L.length || busyNow;
+        $('fgRows').innerHTML = busyNow ? '' : L.map(function (x) { return '<div class="fg"><span>' + x[0] + '<small>' + x[1] + '</small></span>' + x[2] + '</div>'; }).join('');
+      }
+      // an answer: remembered so Back takes back exactly it
+      function answer(rels, said, change) {
+        past.push(JSON.stringify([plan, no, look, saidLast])); if (past.length > 50) past.shift();
+        rels.forEach(change); saidLast = said; save(); draw();
+      }
+      function put(m, d, y) { plan[m.rel] = {dept: d, keep: d === SHARED || !m.named, named: d !== SHARED && !!m.named, n: m.n, b: m.b, subs: m.subs, by: 'you', year: y || '', drop: m.same || []}; delete no[m.rel]; }
+      // a folder (or a group's folders) opened: its own folders are asked about, in its place
+      function inside(rels, key) {
+        lookBusy = key; fqPaint();
+        return Promise.all(rels.map(function (r) { return ask({matches: 1, in: r}).then(function (d) { return d.matches; }); })).then(function (l) {
+          lookBusy = ''; sugg = [].concat.apply([], l).filter(function (m) { return !sugg.some(function (x) { return x.rel === m.rel; }); }).concat(sugg);
+        });
       }
       $('dragView').addEventListener('click', function (ev) {
-        var t = ev.target, row = t.closest('[data-cg]');
-        if (t.closest('[data-cgmore]')) { cgAll = true; return draw(); }
-        if (t.closest('[data-cgback]')) { sugg.forEach(function (m) { delete no[m.rel]; }); save(); return draw(); }
-        if (t.closest('[data-cgall]')) {
-          sugg.forEach(function (m) { if (m.sure && waits(m)) plan[m.rel] = {dept: m.dept, keep: !m.named, named: !!m.named, n: m.n, b: m.b, by: 'you'}; });
-          save(); $('dvHand').open = true; return draw();
-        }
-        if (!row) return;
-        var m = sugg.filter(function (x) { return x.rel === row.dataset.cg; })[0]; if (!m) return;
-        if (t.closest('[data-cgshow]')) return window.showInFinder(ARCH + '/' + m.rel, t.closest('[data-cgshow]'));
-        if (t.closest('[data-cgno]')) { no[m.rel] = 1; save(); return draw(); }
-        if (t.closest('[data-cgyes]')) {
-          var y = row.querySelector('[data-cgyear]');
-          plan[m.rel] = {dept: row.querySelector('[data-cgdept]').value, keep: !m.named, named: !!m.named, n: m.n, b: m.b, by: 'you',
-                         year: y ? y.value : '', drop: m.same || []};
-          save(); draw();
-        }
+        var t = ev.target, x, card = t.closest('[data-fq]'), m = card && sugg.filter(function (q) { return q.rel === card.dataset.fq; })[0];
+        if (t.closest('[data-fqback]')) { var w = JSON.parse(past.pop()); plan = w[0]; no = w[1]; look = w[2]; saidLast = w[3]; save(); return draw(); }
+        if (t.closest('[data-fqagain]')) return answer(Object.keys(no), 'Asked again', function (r) { delete no[r]; });
+        if (t.closest('[data-fgsure]')) { var s = sugg.filter(function (q) { return q.sure && waits(q); }); return answer(s, num(s.length) + ' folders placed', function (q) { put(q, q.dept); }); }
+        if ((x = t.closest('[data-fgkeep]'))) return answer(big[x.dataset.fgkeep].filter(waits), 'Kept together in ' + SHARED, function (q) { put(q, SHARED); });
+        if ((x = t.closest('[data-fgno]'))) return answer(big[x.dataset.fgno].filter(waits), esc(GROUPS[x.dataset.fgno][0]) + ' stay where they are', function (q) { no[q.rel] = 1; });
+        if ((x = t.closest('[data-fgin]'))) { var g = big[x.dataset.fgin].filter(waits); return inside(g.map(function (q) { return q.rel; }), x.dataset.fgin).then(function () { answer(g, 'Looking inside', function (q) { look[q.rel] = 1; }); }).catch(function (e) { lookBusy = ''; saidLast = 'Could not look inside: ' + esc(e.message); fqPaint(); }); }
+        if (!m) return;
+        if ((x = t.closest('[data-fqto]'))) return fqGo(m, x.dataset.fqto, card);
+        if (t.closest('[data-fqshow]')) return window.showInFinder(ARCH + '/' + m.rel, t.closest('[data-fqshow]'));
+        if (t.closest('[data-fqno]')) return answer([m], esc(last(m.rel)) + ' stays where it is', function () { no[m.rel] = 1; });
+        if (t.closest('[data-fqin]')) return inside([m.rel], m.rel).then(function () { answer([m], 'Looking inside ' + esc(last(m.rel)), function () { look[m.rel] = 1; }); }).catch(function (e) { lookBusy = ''; saidLast = 'Could not look inside: ' + esc(e.message); fqPaint(); });
+      });
+      function fqGo(m, d, card) { var y = card.querySelector('[data-fqyear]'); answer([m], '<b>' + esc(last(m.rel)) + '</b> goes to ' + esc(d), function () { put(m, d, y ? y.value : ''); }); }
+      $('dragView').addEventListener('change', function (ev) {
+        var card = ev.target.closest('[data-fq]'), m = card && sugg.filter(function (q) { return q.rel === card.dataset.fq; })[0]; if (!m) return;
+        if (ev.target.matches('[data-fqother]') && ev.target.value) return fqGo(m, ev.target.value, card);
+        if (ev.target.matches('[data-fqyear]')) card.querySelector('[data-fqwhere]').innerHTML = fqWhere(m, m.dept || m.there ? m.sg[0] : '', ev.target.value);
       });
       function paint() {
         $('dvTree').innerHTML = kids[''] ? (kids[''].map(node).join('')
           || '<p class="note" style="margin:10px 12px">Nothing waits to be filed.</p>') : '<p class="note" style="margin:10px 12px">Looking &hellip;</p>';
-        $('dvDepts').innerHTML = depts.map(deptHtml).join('');
-        counts(); cgPaint();
+        $('dvDepts').innerHTML = depts.concat(Object.keys(plan).some(function (r) { return plan[r].dept === SHARED; }) ? [SHARED] : []).map(deptHtml).join('');
+        counts(); fqPaint();
       }
       // A folder placed with Move to… (or dropped): only what changed is touched, so nothing jumps or flashes. The
       // folder's row leaves the left side, the folders above it count again, and only its department is drawn again.
@@ -1022,7 +1042,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
           if (!old) return;
           var t = document.createElement('div'); t.innerHTML = deptHtml(d); old.replaceWith(t.firstElementChild);
         });
-        counts(); back();
+        counts(); fqPaint(); back();
       }
 
       function openFolder(rel) {
@@ -1037,17 +1057,8 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
         var t = ev.target, x;
         if ((x = t.closest('[data-open]'))) return openFolder(x.dataset.open);
         if ((x = t.closest('[data-put]'))) return place(x.dataset.put, x.dataset.dept, info(x.dataset.put));
-        if ((x = t.closest('[data-yes]'))) { var m = sugg.filter(function (s) { return s.rel === x.dataset.yes; })[0]; return place(m.rel, m.dept, m); }
-        if ((x = t.closest('[data-nah]'))) { no[x.dataset.nah] = 1; save(); return draw(); }
         if ((x = t.closest('[data-dopen]'))) { var dd = x.dataset.dopen; dopen[dd] = !(dopen[dd] !== undefined ? dopen[dd] : true); return draw(); }
-        if ((x = t.closest('[data-sg]'))) { sopen[x.dataset.sg] = !sopen[x.dataset.sg]; return draw(); }
-        if ((x = t.closest('[data-small]'))) { ssmall[x.dataset.small] = 1; return draw(); }
         if ((x = t.closest('[data-show]'))) return FINDER ? finder(x, x.dataset.show, 'archive') : reveal(x.dataset.show);
-        if ((x = t.closest('[data-yesall]'))) {
-          var k = x.dataset.yesall, d = k.slice(0, k.indexOf('|')), nm = k.slice(k.indexOf('|') + 1).toLowerCase();
-          sugg.forEach(function (m) { if (m.dept === d && last(m.rel).toLowerCase() === nm && !plan[m.rel] && !no[m.rel] && !placed(m.rel)) plan[m.rel] = {dept: d, keep: false, n: m.n, b: m.b, by: 'you'}; });
-          save(); return draw();
-        }
         if ((x = t.closest('[data-off]'))) return unplace(x.dataset.off);
         if ((x = t.closest('[data-to]'))) {
           var sel = document.createElement('select');
@@ -1093,7 +1104,9 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       });
       $('dragView').addEventListener('dragend', function () { dragging = null; document.querySelectorAll('.over').forEach(function (o) { o.classList.remove('over'); }); });
 
-      var drops = function () { var o = {}; Object.keys(plan).forEach(function (r) { o[r] = {dept: plan[r].dept, keep: plan[r].keep, name: plan[r].name || '', year: plan[r].year || ''}; }); return JSON.stringify(o); };
+      var drops = function () { var o = {}; Object.keys(plan).forEach(function (r) { o[r] = {dept: plan[r].dept, keep: plan[r].keep, name: plan[r].name || '', year: plan[r].year || ''}; });
+        Object.keys(no).forEach(function (r) { if (!plan[r] && placed(r)) o[r] = {skip: 1}; });          // skipped, inside a folder that moves: it stays
+        return JSON.stringify(o); };
       // the other copies of a folder kept once (Yes, keep one): they go to Recently Removed when the move is said yes to
       var others = function () { var o = []; Object.keys(plan).forEach(function (r) { (plan[r].drop || []).forEach(function (x) { o.push(ARCH + '/' + x); }); }); return o; };
       // Move…: the plan is worked out once, on the archive, and said as it goes ("Reading clip dates: 120 of 316
@@ -1115,10 +1128,11 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
           $('dvSureWhat').textContent = num(d.files) + ' files (' + size(d.bytes) + ') from ' + Object.keys(d.per).length + ' folders, into ' + <?= json_encode($shelf, JSON_UNESCAPED_UNICODE) ?>;
           var yrs = {}; Object.keys(d.per).forEach(function (r) { d.per[r].years.forEach(function (y) { yrs[y] = 1; }); });
           $('dvSureMore').textContent = (Object.keys(yrs).length ? 'Filed under the years ' + Object.keys(yrs).sort().join(', ') + ' where you chose one, or a folder’s name or its clips agree on one; the others go in without a year.' : 'No folder has a year its clips agree on: each goes in without one.')
+            + (d.stay ? ' ' + num(d.stay) + ' video' + (d.stay > 1 ? 's' : '') + ' in these folders stay where they are: a ' + ONE + ' has the same already.' : '')
             + (others().length ? ' ' + num(others().length) + (others().length > 1 ? ' other copies of folders kept once go' : ' other copy of a folder kept once goes') + ' to Recently Removed first.' : '');
           $('dvEg').innerHTML = d.eg.map(function (e) { return esc(e[0]) + '<br>&nbsp;&nbsp;&rarr; ' + esc(e[1]); }).join('<br>');
           draw(); $('dvSure').hidden = false; $('dvYes').focus();
-          $('dvSum').textContent = 'Worked out in ' + Math.round((Date.now() - t0) / 1000) + ' s. Nothing has moved yet.';
+          $('dvSum').textContent = 'Nothing has moved yet'; $('dvSure').scrollIntoView({block: 'center'});
         }).catch(function (e) {
           clearInterval(poll); draw(); $('dvSum').textContent = '';
           $('tWait').hidden = false; $('tWait').className = 'banner bad'; $('tWait').querySelector('.txt').innerHTML = '<b>Nothing was worked out.</b> ' + esc(e.message);
@@ -1134,7 +1148,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
             .then(function (x) { if (x.error) throw new Error('The other copies were not removed: ' + x.error); Object.keys(plan).forEach(function (r) { delete plan[r].drop; }); save(); })
           : Promise.resolve()).then(function () { return ask({drag: 1, go: 1, token: token}); }).then(function (d) {
           b.disabled = false; b.textContent = 'Yes, move them';
-          plan = {}; save(); kids = {}; open = {}; $('dvSure').hidden = true; $('dvSum').textContent = '';
+          plan = {}; look = {}; past = []; saidLast = ''; save(); kids = {}; open = {}; $('dvSure').hidden = true; $('dvSum').textContent = '';
           $('tWait').className = 'banner ok'; $('tWait').hidden = false;
           $('tWait').querySelector('.txt').innerHTML = '<b>Queued ✓</b> ' + num(d.files) + ' files (' + size(d.bytes) + '). The helper moves them one at a time, never over another file &mdash; '
             + 'the top bar shows how far it is, and Done so far below shows the result. It can be paused and carries on where it stopped.';
@@ -1147,27 +1161,26 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
           document.querySelectorAll('.tHelper').forEach(function (x) { x.textContent = d.helper; });
           if (d.waiting.length && $('tWait').className.indexOf('ok') < 0) {
             $('tWait').hidden = false; $('tWait').className = 'banner warn';
-            $('tWait').querySelector('.txt').innerHTML = '<b>A tidy-up is waiting for the helper.</b> It runs next, before any copy. Moving more now adds another one behind it.';
+            $('tWait').querySelector('.txt').innerHTML = '<b>A move is waiting for the helper.</b> It runs next, before any copy. Moving more now adds another one behind it.';
           }
           $('tRuns').innerHTML = d.runs.length ? '<p style="margin:18px 0 6px;color:var(--fg);font-size:13px"><b>Done so far</b></p>'
             + d.runs.map(function (r) {
               return '<div class="run"><span>' + esc(r.ago) + ' &mdash; ' + num(r.moved) + ' moved (' + size(r.bytes) + ')'
                 + (r.left ? ', ' + num(r.left) + ' left where they were' : '') + '<small>' + esc(r.record) + '</small></span>'
-                + (r.undone ? '<span class="note">put back</span>' : '<button class="btn quiet sm" type="button" data-undo="' + esc(r.record) + '">Put back</button>') + '</div>';
+                + (r.undone ? '<span class="note">put back</span>' : '<button class="btn quiet sm" type="button" data-undo="' + esc(r.record) + '" data-what="' + num(r.moved) + ' files (' + size(r.bytes) + ')">Put back</button>') + '</div>';
             }).join('') : '';
           return d.waiting.length > 0;
         }).catch(function () { return false; });
       }
       function load() {
         runs().then(function (busy) { return ask({matches: 1}).then(function (d) { return [busy, d]; }); }).then(function (x) {
-          var busy = x[0], d = x[1];
-          depts = d.depts; sugg = d.matches;
-          // nothing is placed by Rushes: a guess waits for Yes, the sure ones for Place them (Check guesses).
-          // While a tidy-up waits for the helper, what it moves is still listed: not asked about until it is done
-          busyNow = busy; suggRead = true; if (busy) sugg = [];
-          Object.keys(plan).forEach(function (r) { if (depts.indexOf(plan[r].dept) < 0) delete plan[r]; });   // a department taken out of Setup
-          save(); draw();
-        }).catch(function (e) { $('dvDepts').innerHTML = '<div class="banner bad" style="margin:10px"><div class="txt">' + esc(e.message) + '</div></div>'; });
+          var d = x[1]; busyNow = x[0]; depts = d.depts; tops = d.tops || []; sugg = busyNow ? [] : d.matches; big = busyNow ? {} : Object.assign({copies: d.copies}, d.groups);
+          Object.keys(plan).forEach(function (r) { if (plan[r].dept !== SHARED && depts.indexOf(plan[r].dept) < 0) delete plan[r]; });   // a department taken out of Setup
+          // what was opened before is opened again; a folder that is gone since is forgotten
+          var L = busyNow ? [] : Object.keys(look);
+          return Promise.all(L.map(function (r) { return inside([r], '').then(function () { if (!sugg.some(function (m) { return parent(m.rel) === r; })) delete look[r]; }).catch(function () {}); }));
+        }).then(function () { asked = true; $('fqCard').dataset.k = ''; save(); draw(); })
+          .catch(function (e) { $('fqCard').innerHTML = '<div class="banner bad"><div class="txt"><b>Could not read what waits.</b> ' + esc(e.message) + '</div></div>'; });
         ask({tree: ''}).then(function (d) { kids[''] = d.folders; draw(); })
           .catch(function (e) { $('dvTree').innerHTML = '<div class="banner bad" style="margin:10px"><div class="txt"><b>Could not read the archive&rsquo;s folders.</b> ' + esc(e.message) + '</div></div>'; });
       }
@@ -1176,7 +1189,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       var listRead = false, tuRead = false;
       function show(v) {
         window.driveBar($('dvBar'), DRV, v === 'tidy' ? 'tidy' : 'filein');
-        $('pgWhat').innerHTML = { drag: 'Folders in the archive that are not in a department’s folder yet. Rushes proposes where each goes and you say yes. Nothing moves until you press Move checked.',
+        $('pgWhat').innerHTML = { drag: 'Folders in the archive that are not in a department’s folder yet. Rushes asks where each one goes. Nothing moves until you press Review and move.',
           tidy: 'The archive as Finder shows it: drag to move, right-click to rename or remove. Each change happens at once, and Undo puts it back.',
           list: 'The same as File in, worked out for every folder at once, as a list to tick.' }[v];
         try { localStorage.setItem('rushes-reorg-view', v); } catch (e) {}
