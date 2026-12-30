@@ -18,11 +18,17 @@ A promise is not taken away by taking its check away: changing a line here is a 
 - A click plays a video where it is; Properties stay shut until asked for (right-click, or the i). — `tests/test_agree.py`: “test_search_plays_in_the_grid_and_keeps_properties_shut_until_asked”
 - One video plays at a time: a player is stopped before it leaves the page, and Pause pauses. — `tests/test_agree.py`: “test_a_player_is_stopped_before_it_leaves_the_page”
 
+## Speed
+
+- One slow request never holds up another. — `tests/test_no_waiting.sh`: “a slow request does not make the next one of the same browser wait”
+- No page opens empty. — `tests/test_no_waiting.sh`: “a page still loading shows it, the same way everywhere”
+
 ## File in
 
 - Nothing moves before Review and move. — `tests/test_check_guesses.sh`: “nothing moves before Review and move”
 - Years and months are one question, never one each. — `tests/test_check_guesses.sh`: “years and months are one question, not one each”
 - What a department has already is not filed there twice. — `tests/test_check_guesses.sh`: “a video a department has already, stay where they are”
+- Removing a folder says first how many of its videos have no other copy. — `tests/test_check_guesses.sh`: “before a folder is removed: how many of its videos have no other copy in the archive”
 - Putting a whole move back asks first. — `tests/test_check_guesses.sh`: “Put back asks first”
 
 ## Describe

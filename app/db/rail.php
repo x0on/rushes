@@ -20,7 +20,7 @@ $railItem = function (string $id, string $label, string $ico, string $href, bool
 
     <!-- The drives: each opens its own page, where everything done to it is; right click for the same as a menu -->
     <h2>Drives</h2>
-    <div id="railDrives"></div>
+    <div id="railDrives" class="load"></div>
 
     <!-- What works between drives, or on no drive at all. What works on one drive (Tidy up, File in, Rescue,
          Duplicates, Cache) is on that drive: its page, the side menu, its right-click menu. -->
@@ -95,8 +95,11 @@ window.railFoot = function (s) {
     if (rg && G && G.folders) rg.innerHTML = G.stuck ? mark(G.stuck, 'folder' + (G.stuck > 1 ? 's' : '') + ' Rushes could not finish: they need you')
       : G.have >= G.videos ? mark(0)
       : '<span class="rmk rmk-way" title="' + G.have.toLocaleString() + ' of ' + G.videos.toLocaleString() + ' videos on the list play. Rushes is making the rest by itself">' + Math.floor(100 * G.have / G.videos) + '%</span>';
+    try { localStorage.setItem('rushes-rail', el.innerHTML.replace(/ aria-current="page"/g, '')); } catch (x) {}
     el.querySelectorAll('[data-di]').forEach(function (a) { a.oncontextmenu = function (ev) { window.driveMenu(ev, ds[+a.dataset.di], s); }; });
   };
+  // the menu as it was last time, at once; the drives as they are now a moment later (0.18.31)
+  try { if (!window.topState) document.getElementById('railDrives').innerHTML = localStorage.getItem('rushes-rail') || ''; } catch (x) {}
   if (window.topState) draw(window.topState);
   document.addEventListener('rushes-state', function (ev) { draw(ev.detail); });
   document.addEventListener('rushes-rail', function () { if (window.topState) draw(window.topState); });

@@ -318,6 +318,8 @@ try {
         out(['ok' => 'mkdir', 'path' => "$dir/$name"]);
     }
     if ($op === 'undo') {
+        // from File in: only if the last change is the one it means to take back
+        if (isset($_POST['expect']) && (string)(end($undo)['from'] ?? end($undo)['dir'] ?? '') !== rtrim((string)$_POST['expect'], '/')) bail(409, 'something else was changed after it: use Undo in Tidy up.');
         // the last change, put back; it leaves the list only once it is back
         $u = end($undo);
         if (!$u) bail(400, 'Nothing to undo here.');

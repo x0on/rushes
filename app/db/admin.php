@@ -311,6 +311,8 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
   .spin { display:inline-block; width:10px; height:10px; border:2px solid var(--line); border-top-color:var(--accent);
           border-radius:50%; animation:spin .9s linear infinite; vertical-align:-1px }
   @keyframes spin { to { transform: rotate(360deg) } }
+  /* opened at a drive's page: only the loading lines until its drive is known */
+  .pad > #pgLoad { display: none } .pad.reading > #pgLoad { display: block } .pad.opening > * { display: none !important } .pad.opening > #pgLoad, .pad.opening > #err:not([hidden]) { display: block !important }
 </style>
 
 <div class="app" style="grid-template-rows:1fr">
@@ -328,6 +330,8 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
       </div>
 
       <div id="err" class="banner bad" hidden></div>
+      <!-- a drive's page opened by its address: its drive comes with the state, and until then it is not Overview -->
+      <div id="pgLoad" class="load"></div>
       <?php if (pass_is_default()): ?>
       <div class="banner warn" id="pwBanner">
         <div class="txt"><b>The admin password is still the default</b>
@@ -375,7 +379,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
           <p class="note" id="brWhat" style="margin:8px 0 0">Copy folders from a drive or a server into the archive. Nothing is removed from where it came from. A camera card comes in through <a href="/ingest.php">Ingest</a>.</p>
           <div class="panel" style="margin-top:10px">
             <div style="padding:14px">
-              <div class="cp-route"><label>From <select id="brFrom" aria-label="From"></select></label><span class="arrow">&rarr;</span><span id="brTo" class="note"></span></div>
+              <div class="cp-route"><label>From <select id="brFrom" aria-label="From"><option>Looking for drives…</option></select></label><span class="arrow">&rarr;</span><span id="brTo" class="note"></span></div>
               <div id="brAdd" class="banner warn" style="margin:12px 0 0" hidden><div class="txt"></div></div>
               <div id="brMain" hidden>
                 <div id="brStat" class="banner" style="margin:12px 0 10px"><div class="txt"></div></div>
@@ -437,11 +441,11 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px" id="panes">
           <div class="panel">
             <header><b>Not copied yet</b><span class="n" id="leftSum"></span></header>
-            <div class="scroll" id="todo"></div>
+            <div class="scroll load" id="todo"></div>
           </div>
           <div class="panel">
             <header><b>Already copied</b><span class="n" id="rightSum"></span></header>
-            <div class="scroll" id="landed"></div>
+            <div class="scroll load" id="landed"></div>
           </div>
         </div>
         <p class="note" id="queuenote" style="margin:12px 0 0"></p>
@@ -497,7 +501,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <div id="rrDrive"></div>
         <div class="panel" style="margin-top:12px" id="dvSetBox"><header><b>This drive in Rushes</b></header><div class="dv-set" id="dvSet"></div></div>
         <!-- what wants looking after on this drive, each a count, each opened where it is fixed -->
-        <div class="panel" style="margin-top:12px" id="dvHealthBox"><header><span class="hico"><?= icon('health') ?></span><b>Health</b><span class="n">what needs you on this drive</span></header><div class="hl" id="dvHealth"></div></div>
+        <div class="panel" style="margin-top:12px" id="dvHealthBox"><header><span class="hico"><?= icon('health') ?></span><b>Health</b><span class="n">what needs you on this drive</span></header><div class="hl load" id="dvHealth"></div></div>
         <!-- folded until asked for (0.18.13): a long table that pushed what matters off the page -->
         <details class="panel" style="margin-top:12px" id="dvFoldersBox">
           <summary style="padding:10px 14px;cursor:pointer;display:flex;gap:10px;align-items:baseline;list-style:none"><span class="chev" aria-hidden="true">›</span><b>Folders</b><span class="note" id="dvFoldN">what is on it, folder by folder</span><span class="n" id="dvAt" style="margin-left:auto"></span></summary>
@@ -541,7 +545,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <div class="panel" style="margin-top:8px">
           <header><b>What has happened, and who did it</b>
             <span class="actk" id="actKinds"><button data-k="all" aria-pressed="true">Everything</button><button data-k="in">In</button><button data-k="out">Out</button><button data-k="changed">Changes</button><button data-k="check">Checks</button><button data-k="problem">Problems</button></span></header>
-          <div id="events"></div>
+          <div id="events" class="load"></div>
         </div>
         <details style="margin-top:16px">
           <summary class="note" style="cursor:pointer">Show the technical log — Rushes' jobs and the helper's work (its lines say helper), in the order they happened:
@@ -557,7 +561,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <div class="panel" style="margin-top:8px">
           <header><b>AI</b> <span class="note">· describes every shot, on the helper; nothing is sent anywhere</span></header>
           <div style="padding:14px">
-            <div id="anTools"></div>
+            <div id="anTools" class="load"></div>
             <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px">
               <button class="btn quiet" id="anPause" type="button" hidden></button>
               <span class="note" id="anPauseSaid"></span>
@@ -622,12 +626,12 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         <!-- 4 what has been described -->
         <div class="panel" style="margin-top:14px">
           <header><b>Described so far</b></header>
-          <div style="padding:14px"><div class="tiles" id="anTiles"></div></div>
+          <div style="padding:14px"><div class="tiles load" id="anTiles"></div></div>
         </div>
 
         <div class="panel" style="margin-top:14px">
           <header><b>Latest described</b> <span class="note">· to check the quality, shot by shot</span></header>
-          <div id="anLatest" class="mgrid" style="padding:14px"><div class="note">Nothing described yet.</div></div>
+          <div id="anLatest" class="mgrid load" style="padding:14px"></div>
         </div>
       </section>
 
@@ -645,7 +649,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
         </div>
         <div class="panel" style="margin-top:14px">
           <header><b>Spots with no name yet</b><span class="n" id="plSum"></span></header>
-          <div id="plSpots"></div>
+          <div id="plSpots" class="load"></div>
         </div>
       </section>
 
@@ -662,7 +666,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
             </div>
             <p class="note" id="ppSaid" role="status" style="margin:10px 0 0;min-height:1.3em"></p>
             <datalist id="ppNames"></datalist>
-            <div id="ppList"></div>
+            <div id="ppList" class="load"></div>
             <button class="btn quiet" id="ppMore" type="button" hidden style="margin-top:12px">Show more</button>
             <div id="ppOne" hidden></div>
             <dialog id="ppDlg" aria-labelledby="ppDlgName">
@@ -940,6 +944,7 @@ function show(which) {
   document.querySelector('.with-side').classList.toggle('no-side', which === 'activity');
   if ($('pwBanner')) $('pwBanner').hidden = which !== 'overview';      // said where it is acted on: Overview (Setup has the form itself)
   $('tiles').hidden = (which !== 'overview');
+  $('pgLoad').parentNode.classList.toggle('reading', which === 'overview' && !window.lastState);
   $('drivesNow').hidden = which !== 'overview' || !$('drivesNow').innerHTML;
   $('worth').hidden = which !== 'overview' || !$('worth').innerHTML;
   $('ovNow').hidden = which !== 'overview';
@@ -984,8 +989,9 @@ function route(h) {
   // Cache is the archive's, however it was opened (0.18.23: from Overview it had no drive, so it looked like another page)
   if (h === '#cache') h = '#cache=archive';
   const m = /^#(drive|dup|cache|copy)=(.+)$/.exec(h || '');
-  if (!m) { show((h || '#overview').slice(1)); return; }
-  if (!window.lastState) { wantRoute = h; return; }
+  if (!m) { const p = (h || '#overview').slice(1); show(TITLES[p] ? p : 'overview'); return; }
+  document.querySelector('.work > .pad').classList.toggle('opening', !window.lastState);
+  if (!window.lastState) { wantRoute = h; const on = document.querySelector('.rail .nav[aria-current]'); if (on) on.removeAttribute('aria-current'); return; }
   wantRoute = null;
   const x = window.driveOf(window.lastState, decodeURIComponent(m[2]));
   if (!x) { show('overview'); return; }
@@ -2908,7 +2914,7 @@ async function load() {
 
   drawTiles(d);
   drawNow(d);
-  window.lastState = d; drawHelper(d);
+  window.lastState = d; drawHelper(d); $('pgLoad').parentNode.classList.remove('reading');
   brFromDraw();                                       // Bring in's From: a drive plugged in, added or read meanwhile
   drawGaps(d);
   if (wantRoute) route(wantRoute);

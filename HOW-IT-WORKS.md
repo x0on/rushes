@@ -1611,8 +1611,9 @@ when (001 VIDEO, 02-FEB, 2019) are gone through, except that a folder of years o
 inside** (`in=`) asks about its own folders instead. A folder whose name looks like a department's (`dept_guess()`) is
 asked about by itself, wherever it is, and first. The buttons are the department its name says, then the ones where
 videos of the same name and size are already (`on_shelf()`), then the ones with the most videos; **Other…** has them all.
-The pictures are made as they are looked at (`db/frame.php`: ffmpeg, one frame, kept in `frames/`), because what waits
-has no previews. The year is the one in its path, else "its year, from its clips"; one chosen there is the year
+Six names from all over it say what is in it (0.18.31; 0.18.30 had pictures: they said less, and were slow). **Remove**
+moves it to Recently Removed (`browse.php op=remove`), after saying how many of its videos have no other copy in the
+archive (`?alone=`, `only_here()`: name and size); Back undoes exactly that one (`op=undo` with `expect=`). The year is the one in its path, else "its year, from its clips"; one chosen there is the year
 everything in the folder is filed under. **Skip** leaves it, also when a folder around it moves. **Back** takes the last
 answer back. Answers are kept in this browser; nothing moves before **Review and move**.
 

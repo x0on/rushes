@@ -78,7 +78,7 @@ $tip = fn($t) => '<span class="infotip" tabindex="0" data-tip="' . htmlspecialch
       <button class="btn quiet rAll" type="button">Tick all</button>
     </div>
     <p class="note" id="rMsg" aria-live="polite"></p>
-    <div id="rOut"><p class="note">Looking at what was found…</p></div>
+    <div id="rOut" class="load"></div>
     <div class="rbar rAct" hidden>
       <button class="btn rGo" type="button" disabled>Rescue the ticked</button>
       <button class="btn quiet rAll" type="button">Tick all</button>

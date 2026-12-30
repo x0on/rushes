@@ -3,6 +3,17 @@
 One number for all of Rushes: the pages, the helper's code, Rushes Helper and
 Rushes Watcher (`app/VERSION`; see [DEVELOPING.md](DEVELOPING.md#versions)).
 
+## 0.18.31
+
+Nothing waits behind something else, and nothing opens empty.
+
+- **Pages no longer queue up.** Rushes kept the sign-in locked until a page was done, so every click waited for the slowest thing still running: Tidy up stood empty for seconds while File in's questions were worked out. The lock is let go at once. In a test with a 4 second job running, a page came after 0.004 seconds instead of 3.7.
+- **Tidy up no longer starts File in's reading.** It is done when File in is opened.
+- **Loading looks the same on every page:** grey lines where the rows will be, and after three seconds a line that says it is still waiting. The drives in the side menu are there at once, as they were last time.
+- **Nothing untrue while loading.** A drive's page opened by its address was called Overview, and Ingest said the helper was not running, before Rushes knew.
+- **File in shows names, not pictures.** In an old folder of finished videos they say more, and come at once.
+- **File in: Remove.** The folder goes to Recently Removed; Back brings it back. If any of its videos has no other copy in the archive, Rushes says how many first, and where else it knows one.
+
 ## 0.18.30
 
 File in asks one question at a time, with pictures.

@@ -81,13 +81,11 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
   .views button:hover { color: var(--fg) }
   .views button.on { color: var(--fg); border-bottom-color: var(--accent) }
   .views .infotip { position: relative; font-weight: 400 }
-  /* File in (0.18.30): one question at a time, with pictures; big groups answered once; what is ready, always in view */
+  /* File in (0.18.30): one question at a time; big groups answered once; what is ready, always in view */
   .fq { border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; background: var(--bg) }
   .fq h3 { margin: 0; font-size: 18px; font-weight: 650; overflow-wrap: anywhere } .fq .hd { display: flex; gap: 12px; align-items: flex-start } .fq .hd > div { flex: 1; min-width: 0 }
   .fq small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 3px } .fq small.dup { color: var(--warn) }
-  .fq .pix { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 14px 0 }
-  .fq .pix span { aspect-ratio: 16 / 9; border-radius: 6px; background: var(--raised); overflow: hidden; display: flex; align-items: flex-end; font-size: 11px; color: var(--muted); position: relative }
-  .fq .pix img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover } .fq .pix em { font-style: normal; padding: 6px 8px; overflow-wrap: anywhere }
+  .fq .names { margin: 12px 0; padding: 10px 14px; list-style: none; background: var(--raised); border-radius: 6px; font-size: 13px; line-height: 1.7; overflow-wrap: anywhere } .fq .names .note { margin: 0 }
   .fq .qs { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0 0 } .fq select { width: auto; max-width: 270px; padding: 6px 8px; font-size: 13px }
   .fq .ft { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-top: 1px solid var(--line-soft); margin-top: 14px; padding-top: 12px }
   #fqTop { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin: 0 0 10px; font-size: 13.5px; min-height: 22px } #fqTop > :first-child { flex: 1 }
@@ -209,7 +207,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       <div id="dragView" hidden>
         <!-- one question at a time (0.18.30), then the big groups, then what is ready to move -->
         <div id="fqTop"></div>
-        <div id="fqCard"><p class="note" style="margin:0"><span class="spin"></span> Looking at what is not filed yet &hellip;</p></div>
+        <div id="fqCard" class="load"></div>
         <div id="fgHead" hidden>Big groups, answered once</div>
         <div id="fgRows"></div>
         <details id="dvHand"><summary>Place yourself <small id="dvHandN"></small></summary>
@@ -246,7 +244,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
           <span class="note" id="fSaid">Drag onto a folder to move, as in Finder. Right-click for more; ⌘⌫ moves to Recently Removed (pick it in a window’s list to drag things back); Space plays a clip with a preview.</span>
         </div>
         <div id="fAsk" class="banner warn" hidden><div class="txt"></div></div>
-        <div class="fwins" id="fWins"></div>
+        <div class="fwins load" id="fWins"></div>
       </div>
 
       <div id="listView" hidden>
@@ -531,7 +529,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
             var m = 0; c.querySelectorAll('.fr').forEach(function (r) { var n = r.querySelector('.n'); if (n) m = Math.max(m, n.scrollWidth + r.offsetWidth - n.offsetWidth); });
             cw[k] = Math.max(120, Math.min(900, m + 12)); c.style.width = cw[k] + 'px'; saveSize();
           };
-          c.innerHTML = '<div class="fr empty"><span class="n">Looking…</span></div>';
+          c.innerHTML = '<div class="load"></div>';
           list(dir).then(function (d) { w.col(c, d, k); }).catch(function (e) {
             c.innerHTML = '<div class="fr empty"><span class="n" style="white-space:normal">' + esc(e.message) + '</span></div>'; });
           dropOn(c, function () { return dir; });
@@ -933,7 +931,8 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       // ── one question at a time (0.18.30) ── sugg is what is asked (db/tidy.php file_asks): a folder, as high up as its
       // name means something. Looked inside, its own folders take its place. An answer goes in the plan; nothing moves.
       var busyNow = false, asked = false, past = [], saidLast = '', lookBusy = '';
-      var waits = function (m) { return !plan[m.rel] && !no[m.rel] && !look[m.rel] && !placed(m.rel); };
+      var gone = {};               // removed here a moment ago: the list is not read again for it
+      var waits = function (m) { return !gone[m.rel] && !plan[m.rel] && !no[m.rel] && !look[m.rel] && !placed(m.rel); };
       var years = function (sel) {
         var o = '<option value="">its year, from its clips</option>';
         for (var y = new Date().getFullYear() + 1; y >= 1995; y--) o += '<option' + (String(y) === sel ? ' selected' : '') + '>' + y + '</option>';
@@ -949,13 +948,15 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
           + same.map(function (r) { return '<small class="dup">The same folder is also in ' + esc(parent(r) || r) + '</small>'; }).join('')
           + (m.c ? '<small>' + num(m.c) + ' of its videos are in a ' + ONE + ' already: those stay where they are</small>' : '') + '</div>'
           + (window.FINDER ? '<button type="button" class="btn quiet sm" data-fqshow>Show in Finder</button>' : '') + '</div>'
-          + (m.eg.length ? '<div class="pix">' + m.eg.map(function (p) { return '<span title="' + esc(p) + '"><em>' + esc(last(p)) + '</em><img alt="" src="/db/frame.php?p=' + encodeURIComponent(p) + '" onerror="this.remove()"></span>'; }).join('') + '</div>' : '')
+          // names, not pictures (0.18.31): in an old folder of finished videos the name says more, and at once
+          + (m.eg.length ? '<ul class="names">' + m.eg.map(function (p) { return '<li title="' + esc(p) + '">' + esc(last(p)) + '</li>'; }).join('') + ((m.v || m.n) > m.eg.length ? '<li class="note">and ' + num((m.v || m.n) - m.eg.length) + ' more</li>' : '') + '</ul>' : '')
           + '<div>Where does it go?' + (m.dept ? '' : m.there ? ' <span class="note">' + num(m.there) + ' of its videos are in ' + esc(m.sg[0]) + ' already</span>' : '') + '</div>'
           + '<div class="qs">' + sg.map(function (d, i) { return '<button type="button" class="btn' + (first && !i ? '' : ' quiet') + '" data-fqto="' + esc(d) + '">' + esc(d) + '</button>'; }).join('')
           + '<select data-fqother aria-label="Another ' + esc(ONE) + '"><option value="">Other…</option>' + depts.concat([SHARED]).filter(function (d) { return sg.indexOf(d) < 0; }).map(function (d) { return '<option>' + esc(d) + '</option>'; }).join('') + '</select></div>'
           + '<small data-fqwhere style="margin-top:10px">' + fqWhere(m, first ? sg[0] : '', m.year) + '</small>'
           + '<div class="ft">' + (m.in ? '<button type="button" class="btn quiet sm" data-fqin title="It holds more than one thing: answer for each folder in it">' + (lookBusy === m.rel ? 'Looking…' : 'Look inside') + '</button>' : '')
           + '<button type="button" class="btn quiet sm" data-fqno title="It stays where it is">Skip</button>'
+          + '<button type="button" class="btn quiet sm" data-fqrm title="Into Recently Removed: Back brings it back; the space comes back with Delete All">Remove</button>'
           + (m.named ? '' : '<span style="flex:1"></span><label class="note">Year <select data-fqyear>' + years(m.year || '') + '</select></label>')
           + '</div></div>';
       }
@@ -978,7 +979,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
         Object.keys(GROUPS).forEach(function (g) {
           var l = (big[g] || []).filter(waits); if (!l.length) return; var v = sum(l, 'v');
           L.push([GROUPS[g][0], fl(sum(l, 'n')) + ', ' + size(sum(l, 'b')) + (v ? ', ' + num(v) + (v > 1 ? ' of them videos' : ' of them a video') : '') + (GROUPS[g][1] ? '; ' + GROUPS[g][1] : ''),
-            (GROUPS[g][2] ? '<button type="button" class="btn quiet sm" data-fgkeep="' + g + '">Keep together</button>' : '') + '<button type="button" class="btn quiet sm" data-fgin="' + g + '">' + (lookBusy === g ? 'Looking…' : 'Look inside') + '</button><button type="button" class="btn quiet sm" data-fgno="' + g + '">Leave there</button>']);
+            (GROUPS[g][2] ? '<button type="button" class="btn quiet sm" data-fgkeep="' + g + '">Keep together</button>' : '') + '<button type="button" class="btn quiet sm" data-fgin="' + g + '">' + (lookBusy === g ? 'Looking…' : 'Look inside') + '</button><button type="button" class="btn quiet sm" data-fgno="' + g + '">Leave there</button>' + (g === 'cache' ? '<button type="button" class="btn quiet sm" data-fgrm="' + g + '">Remove</button>' : '')]);
         });
         if (big.copies && big.copies.n) L.push(['Probably in your ' + ONE + 's already', fl(big.copies.n) + ', ' + size(big.copies.b) + ': every video in these folders has the name and size of one that is filed', '<a class="btn quiet sm" href="/db/admin.php#dup=' + encodeURIComponent(ARCH) + '">Review copies</a>']);
         $('fgHead').hidden = !L.length || busyNow;
@@ -986,8 +987,36 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       }
       // an answer: remembered so Back takes back exactly it
       function answer(rels, said, change) {
-        past.push(JSON.stringify([plan, no, look, saidLast])); if (past.length > 50) past.shift();
+        past.push({was: JSON.stringify([plan, no, look, saidLast])}); if (past.length > 50) past.shift();
         rels.forEach(change); saidLast = said; save(); draw();
+      }
+      // Back: the last answer; if it was a Remove, the folder comes out of Recently Removed first
+      function back1(b) {
+        var p = past[past.length - 1], over = function () { past.pop(); var w = JSON.parse(p.was); plan = w[0]; no = w[1]; look = w[2]; saidLast = w[3]; save(); draw(); };
+        if (!p.rels) return over();
+        b.disabled = true; b.textContent = 'Putting back…';
+        p.rels.slice().reverse().reduce(function (q, r) { return q.then(function () { return hold({op: 'undo', expect: ARCH + '/' + r}).then(function () { delete gone[r]; p.rels.pop(); }); }); }, Promise.resolve())
+          .then(over).catch(function (e) { saidLast = 'Not put back: ' + esc(e.message); fqPaint(); });
+      }
+      var hold = function (o) { return fetch('/db/browse.php', {method: 'POST', body: new URLSearchParams(o)}).then(function (r) { return r.json(); }).then(function (d) { if (d.error) throw new Error(d.error); return d; }); };
+      // Remove: into Recently Removed, as in Tidy up. Asked first only when a video would have no other copy in the archive.
+      function takeOut(l, b) {
+        var word = b.textContent, stop = function (why) { b.disabled = false; b.textContent = word; if (why) { saidLast = 'Not removed: ' + esc(why); fqPaint(); } };
+        b.disabled = true; b.textContent = 'Checking…';
+        Promise.all(l.map(function (m) { return ask({alone: m.rel}); })).then(function (a) {
+          var n = 0, v = 0, eg = [], els = {}; a.forEach(function (d) { n += d.n; v += d.v; eg = eg.concat(d.eg); Object.keys(d.else).forEach(function (k) { els[k] = (els[k] || 0) + d.else[k]; }); });
+          var there = Object.keys(els).map(function (k) { return num(els[k]) + ' on ' + k; }).join(', ');
+          return !n ? true : window.askFirst({ title: (n < v ? num(n) + ' of its ' + num(v) + ' videos ' + (n === 1 ? 'has' : 'have') + ' no' : v > 1 ? 'Its ' + num(v) + ' videos have no' : 'Its video has no') + ' other copy in the archive', go: 'Remove',
+            body: eg.slice(0, 4).join(', ') + (n > 4 ? ' and ' + num(n - 4) + ' more' : '') + '. ' + (there ? 'Search knows a copy of ' + there + '. ' : 'Search knows no other copy anywhere. ') + 'The folder goes to Recently Removed; it is gone for good only with Delete All.' });
+        }).then(function (yes) {
+          if (!yes) return stop();
+          b.textContent = 'Removing…'; var was = JSON.stringify([plan, no, look, saidLast]), did = [], files = 0;
+          return l.reduce(function (q, m) { return q.then(function () { return hold({op: 'remove', items: JSON.stringify([ARCH + '/' + m.rel])}).then(function (d) {
+            if (!d.removed.length) throw new Error(d.notes.join(' ') || 'the drive did not let it go');
+            did.push(m.rel); files += d.files; gone[m.rel] = 1; Object.keys(plan).forEach(function (r) { if (r === m.rel || r.indexOf(m.rel + '/') === 0) delete plan[r]; }); }); }); }, Promise.resolve())
+            .then(function () { saidLast = '<b>' + esc(l.map(function (m) { return last(m.rel); }).join(', ')) + '</b> is in Recently Removed (' + fl(files) + ')'; }, function (e) { saidLast = 'Not removed: ' + esc(e.message); })
+            .then(function () { if (did.length) past.push({was: was, rels: did}); save(); draw(); });
+        }).catch(function (e) { stop(e.message); });
       }
       function put(m, d, y) { plan[m.rel] = {dept: d, keep: d === SHARED || !m.named, named: d !== SHARED && !!m.named, n: m.n, b: m.b, subs: m.subs, by: 'you', year: y || '', drop: m.same || []}; delete no[m.rel]; }
       // a folder (or a group's folders) opened: its own folders are asked about, in its place
@@ -999,13 +1028,15 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       }
       $('dragView').addEventListener('click', function (ev) {
         var t = ev.target, x, card = t.closest('[data-fq]'), m = card && sugg.filter(function (q) { return q.rel === card.dataset.fq; })[0];
-        if (t.closest('[data-fqback]')) { var w = JSON.parse(past.pop()); plan = w[0]; no = w[1]; look = w[2]; saidLast = w[3]; save(); return draw(); }
+        if (t.closest('[data-fqback]')) return back1(t.closest('[data-fqback]'));
         if (t.closest('[data-fqagain]')) return answer(Object.keys(no), 'Asked again', function (r) { delete no[r]; });
         if (t.closest('[data-fgsure]')) { var s = sugg.filter(function (q) { return q.sure && waits(q); }); return answer(s, num(s.length) + ' folders placed', function (q) { put(q, q.dept); }); }
         if ((x = t.closest('[data-fgkeep]'))) return answer(big[x.dataset.fgkeep].filter(waits), 'Kept together in ' + SHARED, function (q) { put(q, SHARED); });
         if ((x = t.closest('[data-fgno]'))) return answer(big[x.dataset.fgno].filter(waits), esc(GROUPS[x.dataset.fgno][0]) + ' stay where they are', function (q) { no[q.rel] = 1; });
         if ((x = t.closest('[data-fgin]'))) { var g = big[x.dataset.fgin].filter(waits); return inside(g.map(function (q) { return q.rel; }), x.dataset.fgin).then(function () { answer(g, 'Looking inside', function (q) { look[q.rel] = 1; }); }).catch(function (e) { lookBusy = ''; saidLast = 'Could not look inside: ' + esc(e.message); fqPaint(); }); }
+        if ((x = t.closest('[data-fgrm]'))) return takeOut(big[x.dataset.fgrm].filter(waits), x);
         if (!m) return;
+        if ((x = t.closest('[data-fqrm]'))) return takeOut([m], x);
         if ((x = t.closest('[data-fqto]'))) return fqGo(m, x.dataset.fqto, card);
         if (t.closest('[data-fqshow]')) return window.showInFinder(ARCH + '/' + m.rel, t.closest('[data-fqshow]'));
         if (t.closest('[data-fqno]')) return answer([m], esc(last(m.rel)) + ' stays where it is', function () { no[m.rel] = 1; });
@@ -1177,7 +1208,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
           var d = x[1]; busyNow = x[0]; depts = d.depts; tops = d.tops || []; sugg = busyNow ? [] : d.matches; big = busyNow ? {} : Object.assign({copies: d.copies}, d.groups);
           Object.keys(plan).forEach(function (r) { if (plan[r].dept !== SHARED && depts.indexOf(plan[r].dept) < 0) delete plan[r]; });   // a department taken out of Setup
           // what was opened before is opened again; a folder that is gone since is forgotten
-          var L = busyNow ? [] : Object.keys(look);
+          gone = {}; var L = busyNow ? [] : Object.keys(look);
           return Promise.all(L.map(function (r) { return inside([r], '').then(function () { if (!sugg.some(function (m) { return parent(m.rel) === r; })) delete look[r]; }).catch(function () {}); }));
         }).then(function () { asked = true; $('fqCard').dataset.k = ''; save(); draw(); })
           .catch(function (e) { $('fqCard').innerHTML = '<div class="banner bad"><div class="txt"><b>Could not read what waits.</b> ' + esc(e.message) + '</div></div>'; });
@@ -1186,7 +1217,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       }
 
       // the two views: Drag and drop first; the list (every row worked out at once) when asked for
-      var listRead = false, tuRead = false;
+      var listRead = false, tuRead = false, dragRead = false;
       function show(v) {
         window.driveBar($('dvBar'), DRV, v === 'tidy' ? 'tidy' : 'filein');
         $('pgWhat').innerHTML = { drag: 'Folders in the archive that are not in a department’s folder yet. Rushes asks where each one goes. Nothing moves until you press Review and move.',
@@ -1200,6 +1231,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
         document.querySelectorAll('.views button').forEach(function (b) { b.classList.toggle('on', b.dataset.view === v); });
         $('dragView').hidden = v !== 'drag'; $('listView').hidden = v !== 'list'; $('tuView').hidden = v !== 'tidy';
         window.tidyRefresh = v === 'drag' ? load : v === 'tidy' ? window.tuLoad : window.tidyList;
+        if (v === 'drag' && !dragRead) { dragRead = true; load(); }          // File in works out what to ask: only when it is opened (0.18.31)
         if (v === 'list' && !listRead) { listRead = true; window.tidyList(); }
         if (v === 'tidy' && !tuRead) { tuRead = true; window.tuLoad(); }
       }
@@ -1208,7 +1240,7 @@ $shelf = !shelf_chosen() ? '(the folder chosen in Setup)' : (shelf_is_top() ? (s
       var v = 'drag';              // the side menu says which (File in, Tidy up); with no address, File in
       var h = { '#tidy': 'tidy', '#filein': 'drag', '#list': 'list' }[location.hash]; if (h) v = h;
       window.addEventListener('hashchange', function () { var x = { '#tidy': 'tidy', '#filein': 'drag', '#list': 'list' }[location.hash]; if (x) show(x); });
-      show(v); load();
+      show(v);
     })();
     </script>
   </div>
